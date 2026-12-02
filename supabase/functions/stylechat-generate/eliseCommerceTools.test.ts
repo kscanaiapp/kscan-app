@@ -709,6 +709,16 @@ Deno.test('option C: stage OFF, incapable client, no cards, ambiguous choice or 
     const purchase = await turn(w, 0, A, CONV_A, 'save it', schemaPlanner({ action: 'unsupported_action' }).fn, { optionC: p.port });
     assert.equal(purchase.clientPayload?.status, 'unsupported_action');
     assert.equal(p.calls.propose.length, 0);
+    // Not a save after all: the turn continues exactly as without Option C
+    // (styling talk stays conversational; no decline, no proposal).
+    const chat = optionCPort();
+    const weather = await turn(w, 0, A, CONV_A, 'Should I watch the weather before picking a coat?', schemaPlanner({ action: 'none' }).fn, { optionC: chat.port });
+    assert.equal(weather.clientPayload, null);
+    assert.equal(weather.optionC, undefined);
+    assert.equal(chat.calls.propose.length, 0);
+    const withoutOptionC = await turn(w, 0, A, CONV_A, 'Should I watch the weather before picking a coat?', plannerReturning());
+    assert.equal(weather.ran, withoutOptionC.ran);
+    assert.equal(weather.kind, withoutOptionC.kind);
     // An ordinary styling turn with a capable client never reads the stage.
     const styling = optionCPort();
     await turn(w, 0, A, CONV_A, 'What goes with a navy blazer?', plannerReturning(), { optionC: styling.port });

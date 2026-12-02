@@ -541,7 +541,7 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
     port: OptionCTurnPort,
     previous: readonly (Product | undefined)[],
     preFilter: PreFilter,
-  ): Promise<Oc01TurnOutcome> {
+  ): Promise<Oc01TurnOutcome | null> {
     let plan: PlannedIntent | null = null;
     const tPlan = now();
     try {
@@ -566,7 +566,9 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
       plannerReject = 'call_failed';
     }
     timings.plannerMs = Math.round(now() - tPlan);
-    if (plan?.action !== 'save_watchlist') return decline(preFilter, plan?.action ?? 'invalid');
+    // Not a save after all ("watch the weather", "save the date"): the turn
+    // continues exactly as it would without Option C (B42-OC-INT-04).
+    if (plan?.action !== 'save_watchlist') return null;
     const n = plan.resultNumbers?.length === 1 ? plan.resultNumbers[0] : null;
     const product = n === null ? undefined : previous[n - 1];
     const outcome = product ? await port.propose(product.ref).catch(() => null) : null;
@@ -617,7 +619,8 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
     deps.optionC && previous.some(Boolean) && isWatchlistSaveRequest(deps.message) &&
     await deps.optionC.enabled().catch(() => false)
   ) {
-    return await optionCSave(deps, deps.optionC, previous, preFilter);
+    const saved = await optionCSave(deps, deps.optionC, previous, preFilter);
+    if (saved) return saved;
   }
   if (preFilter === 'none') return notRun(preFilter, usage, started, now);
   if (preFilter === 'unsupported_action') return decline(preFilter, 'not_run');

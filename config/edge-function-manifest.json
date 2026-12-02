@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-02T22:53:58.466Z",
-    "generatedFromGitSha": "0c4f5d691f94cf5911c17f5251d0efc5ca5eb669"
+    "generatedAtUtc": "2026-12-02T23:12:08.767Z",
+    "generatedFromGitSha": "7d513bead463e58a8ac0857bb1fc030ed311b45b"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1508,8 +1508,8 @@
         ],
         "bundleFileCount": 136,
         "treeFileCount": 169,
-        "bundleHash": "6624cc6fb164415bde650d6c6dbd7edd486b6d6d86b403affc64007dda08b364",
-        "treeHash": "76637efbb48180461fbb05b93d5e6f5ca32134cdad30cd2c7fc33f2f18bd4358",
+        "bundleHash": "d9007417ae7c6430a1a5562a1781a4c3a8860fdaa10d8e83f58eb32eaa0571ae",
+        "treeHash": "7679782ea5f65bc7ee2ebee3eba2d7b4a724dfbb0ee5a717030b0674fc45a79a",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -2023,12 +2023,12 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseCommerceTools.test.ts",
-            "sha256": "83a2fd81826b8a76faef0aa7b30f21c4570e6462927c97f6fa0995f87f2f7a8a",
+            "sha256": "d66692b564878b07f23daacda40538b5ae9b303a20b18b6c69465e5cbac87450",
             "bundle": false
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseCommerceTools.ts",
-            "sha256": "d2a10455ce66f5a30fd406685a74d9cf28240ef8ee4deec6d773bc8b6d0ed123",
+            "sha256": "44a934f60142789b3db2ed6fb02a09dd615067f22a8990260a4ca8801c42b466",
             "bundle": true
           },
           {
