@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-02T02:22:28.639Z",
-    "generatedFromGitSha": "4550bdb65e5c73555111604a8383630e4dfed55f"
+    "generatedAtUtc": "2026-12-02T02:44:48.839Z",
+    "generatedFromGitSha": "587351a13113a7b28aba2f47cd5ad42dd5a6ea48"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1505,9 +1505,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 109,
-        "treeFileCount": 141,
-        "bundleHash": "d80257bb7480d7fb02d991eda99ae3622ee92d9e9ee8f98efcadf1be557f462d",
-        "treeHash": "ccd0d1edfdf08b887199d9c796676527823ae2afb1bff209ce8c0b4f63d3050d",
+        "treeFileCount": 142,
+        "bundleHash": "75a103d03fb467f420df9467df0d7411828f0d61f86f694afba1c44b5e877b6d",
+        "treeHash": "08fc0f994decf9955799eda95e1a41e95b9a1c4417373d6c7d0b1729c4ea4dba",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1975,6 +1975,11 @@
             "bundle": true
           },
           {
+            "path": "supabase/functions/stylechat-generate/eliseFlatHandoffContext.test.ts",
+            "sha256": "b2e605954c35a07df092648323c21ab685ec91fe480d6a1122ea08f464175f02",
+            "bundle": false
+          },
+          {
             "path": "supabase/functions/stylechat-generate/eliseFocusResolution.ts",
             "sha256": "1b65bc6c39b0f3487e0346219e583264be78fc5a55b3556d7ea25cbc3dee1a2d",
             "bundle": true
@@ -2036,7 +2041,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseVisualContextPipeline.ts",
-            "sha256": "cd04746148c53f1944159b93d60f6d2645bb8c5e70a2e1b839c38799d16e35ec",
+            "sha256": "9512c1c526bc111ed75cd4ef0f4065d7f60c7e6776c96430319adfd987de3644",
             "bundle": true
           },
           {
