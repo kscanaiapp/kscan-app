@@ -548,10 +548,44 @@ async function run(env = process.env) {
   return report;
 }
 
-module.exports = { run, possessiveGarments, summarizeOffer };
+/** Zero-spend: tally provider-error codes in a window. Codes and counts only. */
+const DIAG_MARKERS = ['gemini_attempt_failed', 'gemini_http_error', 'gemini_error', 'gemini_parse_failure', 'gemini_empty', 'gemini_response', 'fallback_after_retry', 'empty_final_text_fallback', 'returned_best_effort', 'gemini_usage', 'commerce_only provider error', 'image commerce provider error', 'second_pass_shadow_v1', 'match_confidence_v1', 'elise_advice_outcome'];
+const DIAG_KEYS = ['mode', 'surface', 'attempt', 'model', 'httpStatus', 'kind', 'code', 'status', 'errorCode', 'errorStatus', 'attempts', 'retrying', 'finishReason', 'blockReason', 'request_mode'];
+async function diagnose(env = process.env) {
+  assertStagingOnly(env.SUPABASE_STAGING_PROJECT_REF, env.SUPABASE_STAGING_URL);
+  process.stderr.write(`${maskLine(env.SUPABASE_ACCESS_TOKEN)}\n`);
+  const { start, end } = PLAN.window ?? {};
+  if (!start || !end) throw new ProbeError('diagnose needs plan.window', 'PLAN');
+  const where = DIAG_MARKERS.map((m) => `event_message like '%${m}%'`).join(' or ');
+  const sql = `select timestamp, event_message from logs where source = 'function_logs' and (${where}) order by timestamp asc limit 1000`;
+  const url = new URL(`https://api.supabase.com/v1/projects/${env.SUPABASE_STAGING_PROJECT_REF}/analytics/endpoints/logs`);
+  url.searchParams.set('sql', sql);
+  url.searchParams.set('iso_timestamp_start', start);
+  url.searchParams.set('iso_timestamp_end', end);
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}` } });
+  const body = res.ok ? await res.json().catch(() => ({})) : {};
+  const rows = Array.isArray(body?.result) ? body.result : [];
+  const tally = {};
+  const timeline = [];
+  for (const row of rows) {
+    const m = String(row.event_message ?? '');
+    const fn = m.includes('[scan-identify]') ? 'scan' : m.includes('[stylechat-generate]') ? 'elise' : 'other';
+    const marker = DIAG_MARKERS.find((x) => m.includes(x)) ?? 'other';
+    const fields = pick(kv(m), DIAG_KEYS);
+    const keyStr = `${fn}:${marker}:${fields.httpStatus ?? ''}:${fields.kind ?? fields.errorStatus ?? fields.finishReason ?? ''}`;
+    tally[keyStr] = (tally[keyStr] ?? 0) + 1;
+    if (timeline.length < 80 && !/gemini_response|gemini_usage/.test(marker)) timeline.push({ t: String(row.timestamp).slice(0, 19), fn, marker, ...fields });
+  }
+  const report = { probe: 'b42-vi2-ctl-live-probe-v1', phase: 'diagnose', window: { start, end }, logQuery: { ok: res.ok, httpStatus: res.status, rows: rows.length }, tally, timeline };
+  assertEvidencePrivacy(report);
+  fs.writeFileSync(REPORT_FILE, `${JSON.stringify(report, null, 2)}\n`);
+  return { verdict: { pass: res.ok } };
+}
+
+module.exports = { run, diagnose, possessiveGarments, summarizeOffer };
 
 if (require.main === module) {
-  run().then((r) => {
+  (PLAN.phase === 'diagnose' ? diagnose() : run()).then((r) => {
     process.stdout.write(`verdict=${r.verdict.pass ? 'PASS' : 'FAIL'}\n`);
   }).catch((error) => {
     const out = { probe: 'b42-vi2-ctl-live-probe-v1', error: { code: error.code ?? 'UNEXPECTED', message: String(error.message).slice(0, 200) } };
