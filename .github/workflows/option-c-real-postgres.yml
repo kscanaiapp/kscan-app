@@ -1,0 +1,43 @@
+# Option C (OC-02/03/04) real multi-connection PostgreSQL certification.
+# ISOLATED: no environment, no repository secrets, read-only token. The harness
+# (tools/oc04-postgres) starts its own labelled loopback postgres:17 container on
+# the runner, refuses any external DSN, and removes the container afterwards.
+# No Staging or Production project, customer data or provider is contacted.
+name: Option C Real PostgreSQL Certification
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - test/option-c-real-postgres-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: option-c-real-postgres
+  cancel-in-progress: false
+
+jobs:
+  real-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+      - name: Install repository test dependencies (no scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install isolated harness dependencies (pg only)
+        run: npm ci --prefix tools/oc04-postgres --ignore-scripts --no-audit --no-fund
+      - name: Run real PostgreSQL suite (governed OC-02/OC-03 migrations)
+        run: node tools/oc04-postgres/run.cjs
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: option-c-real-postgres-${{ github.run_id }}
+          path: docs/build36/corporate-intelligence-v2/OC-04-POSTGRES-EVIDENCE.json
+          if-no-files-found: warn
+          retention-days: 30
