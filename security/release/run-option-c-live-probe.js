@@ -158,7 +158,9 @@ async function main(env = process.env) {
     // ── 1. Stages OFF ────────────────────────────────────────────────────────
     const randomPresent = () => ({ action: 'present', conversationId: uuid4(), proposalId: uuid4(), expectedRevision: 0, operationId: uuid4() });
     const anon = await http(CONFIRM, { body: randomPresent() });
-    record('off: unauthenticated call refused by the gateway', anon.status === 401, { status: anon.status });
+    // The gateway maps an apikey-only request to the anon role under verify_jwt;
+    // with the stage OFF the function answers 404 disabled before any identity or DB work.
+    record('off: unauthenticated call is refused (gateway 401, or 404 disabled with zero DB work)', anon.status === 401 || (anon.status === 404 && anon.json?.error === 'disabled'), { status: anon.status, code: anon.json?.error ?? null });
     const noCap = await http(CONFIRM, { bearer, body: randomPresent() });
     record('off: authenticated call without the client capability is refused', noCap.status >= 400 && noCap.status < 500, { status: noCap.status, code: noCap.json?.error ?? null });
     const browser = await http(CONFIRM, { bearer, headers: { [CAP_HEADER]: 'oc02-confirmation-v1', Origin: 'https://evil.invalid' }, body: randomPresent() });
@@ -200,6 +202,10 @@ async function main(env = process.env) {
     record('activate: authorization ON reaches OC-02 (unknown proposal 404 not_found) while execution OFF still refuses present', inspect.status === 404 && inspect.json?.error === 'not_found' && p2.status === 404 && p2.json?.error === 'disabled', { inspect: inspect.json?.error ?? inspect.status, present: p2.json?.error ?? p2.status });
     await setStage(STAGES[2]);
     record('activate: execution ON', true);
+    // Anonymous with every stage ON: never reaches OC-02 data or the executor.
+    const anonInspect = await http(`${CONFIRM}?proposalId=${uuid4()}&conversationId=${sessionId}`, { method: 'GET', headers: { [CAP_HEADER]: 'oc02-confirmation-v1' } });
+    const anonPresent = await http(CONFIRM, { headers: { [CAP_HEADER]: 'oc02-confirmation-v1' }, body: randomPresent() });
+    record('hostile: anonymous calls with all stages ON are refused before any proposal data', [401, 403].includes(anonInspect.status) && [401, 403].includes(anonPresent.status), { inspect: anonInspect.status, present: anonPresent.status, inspectCode: anonInspect.json?.error ?? null });
 
     // ── 4. Seed one server-held OC-01 reference, then the Elise save turn ───
     const now = Date.now();
