@@ -55,6 +55,13 @@ export const ELISE_LOADING_COPY = {
   restylingOutfit: 'Elise is finding another way to style this…',
 } as const;
 
+/** Build 42 — Complete the Look entry chip (see eliseCompleteTheLookEntry.ts). */
+export const ELISE_COMPLETE_THE_LOOK_COPY = {
+  chip: 'COMPLETE THE LOOK',
+  accessibilityLabel: 'Complete the look with Elise',
+  accessibilityHint: 'Adds the request to the message box. Nothing is sent until you tap send.',
+} as const;
+
 export const ELISE_ATTACHMENT_COPY = {
   selected: 'Preparing for Elise…',
   sanitizing: 'Checking image…',
