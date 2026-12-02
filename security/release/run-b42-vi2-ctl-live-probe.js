@@ -337,8 +337,31 @@ async function run(env = process.env) {
   const permission = await fetch(`${rest}/ai_processing_permissions?select=granted,policy_version&user_id=eq.${userId}`, { headers: restHeaders }).then((r) => r.json()).catch(() => null);
   const consent = { granted: Array.isArray(permission) && permission[0]?.granted === true };
   if (!consent.granted) throw new ProbeError('synthetic account lacks current AI consent', 'NOT_GRANTED');
-  const kplus = await fetch(`${rest}/rpc/has_active_k_plus`, { method: 'POST', headers: restHeaders, body: '{}' }).then((r) => r.json()).catch(() => null);
-  const hasKPlus = kplus === true;
+  const readKPlus = async () => (await fetch(`${rest}/rpc/has_active_k_plus`, { method: 'POST', headers: restHeaders, body: '{}' }).then((r) => r.json()).catch(() => null)) === true;
+  let hasKPlus = await readKPlus();
+  const kplusBefore = hasKPlus;
+  // Temporary Staging K+ fixture (precedent: scripts/vto-e2e/lib/actors.mjs
+  // seedVtoEntitlement). Only when the synthetic account has NO k_plus row at
+  // all; the exact row is deleted in `finally`. Entitlement policy is untouched.
+  let kplusFixture = false;
+  const ensureKPlusFixture = async () => {
+  if (!hasKPlus && PLAN.kplusFixture === true) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(userId))) throw new ProbeError('unexpected user id shape', 'USER_ID');
+    const existing = await managementQuery(ref, env.SUPABASE_ACCESS_TOKEN, `select count(*)::int as n from public.user_entitlements where user_id = '${userId}' and entitlement_key = 'k_plus'`);
+    if (Array.isArray(existing) && existing[0]?.n === 0) {
+      await managementQuery(ref, env.SUPABASE_ACCESS_TOKEN,
+        `insert into public.user_entitlements (user_id, entitlement_key, status, grant_reason, granted_at, expires_at, revoked_at, external_sync_status) `
+        + `values ('${userId}', 'k_plus', 'active', 'complimentary_early_access', now(), now() + interval '30 minutes', null, 'not_required')`);
+      kplusFixture = true;
+      hasKPlus = await readKPlus();
+    } else notes.push('K+ fixture skipped: a k_plus row already exists for the synthetic account');
+  }
+  };
+  const removeKPlusFixture = async () => {
+    if (!kplusFixture) return;
+    await managementQuery(ref, env.SUPABASE_ACCESS_TOKEN, `delete from public.user_entitlements where user_id = '${userId}' and entitlement_key = 'k_plus' and grant_reason = 'complimentary_early_access' and granted_at >= '${startIso}'::timestamptz`);
+    kplusFixture = false;
+  };
 
   // ── Scanner (paid, bounded) ───────────────────────────────────────────────
   const scan = async (kind, body) => { budget.take(kind); return post(scanUrl, auth, body); };
@@ -366,7 +389,14 @@ async function run(env = process.env) {
     });
     s.scan_commerce_jacket = summarizeScan(commerceRaw);
   }
-  s.scan_logo_top = summarizeScan(await scan('image', image('top.jpg')));
+  const logoRaw = await scan('image', image('top.jpg'));
+  s.scan_logo_top = summarizeScan(logoRaw);
+  if (logoRaw.body?.identification && typeof logoRaw.body.identification === 'object') {
+    s.scan_commerce_logo_top = summarizeScan(await scan('commerce', {
+      requestMode: 'commerce_only', identification: logoRaw.body.identification,
+      ...(logoRaw.body.attributes && typeof logoRaw.body.attributes === 'object' ? { attributes: logoRaw.body.attributes } : {}),
+    }));
+  }
   s.scan_footwear = summarizeScan(await scan('image', image('footwear.jpg')));
   s.scan_non_fashion = summarizeScan(await scan('image', image('non_fashion.jpg')));
 
@@ -406,7 +436,9 @@ async function run(env = process.env) {
   };
 
   let preSeedClosetCount = 0;
+  let leftover = null;
   try {
+    await ensureKPlusFixture();
     preSeedClosetCount = await refreshCloset();
     if (phase === 'activated' && hasKPlus && preSeedClosetCount === 0) {
       await elise('elise_scan_anchor_empty_closet', 'Complete the look', { activeContext: RELEASED_CAMERA_HANDOFF });
@@ -444,8 +476,10 @@ async function run(env = process.env) {
       await fetch(`${rest}/user_closet_items?id=eq.${row.id}`, { method: 'PATCH', headers: { ...restHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ deleted_at: new Date().toISOString() }) }).catch(() => {});
     }
     await fetch(`${rest}/style_chat_sessions?id=eq.${sessionId}`, { method: 'DELETE', headers: restHeaders }).catch(() => {});
+    leftover = hasKPlus ? await fetch(`${rest}/user_closet_items?select=id&deleted_at=is.null&client_id=like.b42probe-*`, { headers: restHeaders }).then((r) => r.json()).catch(() => null) : [];
+    await removeKPlusFixture().catch(() => {});
   }
-  const leftover = hasKPlus ? await fetch(`${rest}/user_closet_items?select=id&deleted_at=is.null&client_id=like.b42probe-*`, { headers: restHeaders }).then((r) => r.json()).catch(() => null) : [];
+  const kplusAfter = await readKPlus();
 
   await sleep(20_000);
   let logs = await queryLogs(ref, env.SUPABASE_ACCESS_TOKEN, startIso);
@@ -459,7 +493,7 @@ async function run(env = process.env) {
   const checks = [];
   const add = (name, pass, detail) => checks.push({ name, pass: Boolean(pass), detail: String(detail).slice(0, 300) });
   const scans = ['scan_detect_outerwear', 'scan_selected_jacket', 'scan_logo_top', 'scan_footwear', 'scan_non_fashion'].filter((k) => s[k]);
-  const allOffers = ['scan_selected_jacket', 'scan_commerce_jacket', 'scan_logo_top', 'scan_footwear'].flatMap((k) => s[k]?.offers ?? []);
+  const allOffers = ['scan_selected_jacket', 'scan_commerce_jacket', 'scan_logo_top', 'scan_commerce_logo_top', 'scan_footwear'].flatMap((k) => s[k]?.offers ?? []);
   add('auth_scan_unauthenticated_rejected', s.scan_unauthenticated.httpStatus === 401, s.scan_unauthenticated.httpStatus);
   add('auth_scan_bad_token_rejected', s.scan_bad_token.httpStatus === 401, s.scan_bad_token.httpStatus);
   add('auth_elise_unauthenticated_rejected', s.elise_unauthenticated.httpStatus === 401, s.elise_unauthenticated.httpStatus);
@@ -492,6 +526,7 @@ async function run(env = process.env) {
     add('missing_piece_commerce_read_only_real_links', !shop || shop.products.every((p) => p.https && p.host), JSON.stringify(shop ? { status: shop.status, n: shop.products.length } : null));
   }
   add('fixtures_cleaned_up', Array.isArray(leftover) && leftover.length === 0, JSON.stringify(Array.isArray(leftover) ? leftover.length : 'unreadable'));
+  add('kplus_state_restored', kplusAfter === kplusBefore, JSON.stringify({ kplusBefore, kplusAfter }));
 
   const scanLatency = scans.filter((k) => k !== 'scan_non_fashion').map((k) => s[k].elapsedMs);
   const report = {
@@ -500,7 +535,7 @@ async function run(env = process.env) {
     phase,
     startedAt: startIso,
     finishedAt: new Date().toISOString(),
-    account: { consentGranted: consent.granted, kplus: hasKPlus, preSeedClosetCount, seeded: seeded.length },
+    account: { consentGranted: consent.granted, kplusBefore, kplusDuringElise: hasKPlus, kplusAfter, preSeedClosetCount, seeded: seeded.length },
     budget: { limits: LIMITS, used: budget.used },
     latency: { scanImageMs: scanLatency, scanImageP50: percentile(scanLatency, 0.5), scanImageMax: Math.max(...scanLatency), commerceOnlyMs: s.scan_commerce_jacket?.elapsedMs ?? null },
     scenarios: s,
