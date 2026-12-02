@@ -1,0 +1,63 @@
+# Bounded Staging live probe for Build 42 Visual Intelligence 2.0 and Elise
+# Complete the Look. Follows the existing live-probe pattern
+# (staging-elise-dominant-garment-live-probe.yml): staging environment only,
+# one narrow script with a hard per-run call budget, sanitized JSON artifact.
+#
+# It deploys nothing and changes no flag. Its only writes are to the governed
+# synthetic account: one chat session (deleted at the end) and labelled Closet
+# fixture rows (soft-deleted at the end). The push trigger is scoped to this
+# test branch so the workflow self-registers; the phase comes from
+# security/release/b42-vi2-ctl-probe-plan.json.
+
+name: K Scan Staging B42 VI2 Complete the Look Live Probe
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - test/b42-vi2-ctl-live-probe-v1
+    paths:
+      - security/release/b42-vi2-ctl-probe-plan.json
+      - security/release/run-b42-vi2-ctl-live-probe.js
+      - .github/workflows/staging-b42-vi2-ctl-live-probe.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kscan-b42-vi2-ctl-live-probe
+  cancel-in-progress: false
+
+jobs:
+  live-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+
+      - name: Run the bounded Build 42 live probe
+        env:
+          SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+          SUPABASE_STAGING_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAGING_SYNTHETIC_ACTIVE_EMAIL: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_EMAIL }}
+          STAGING_SYNTHETIC_ACTIVE_PASSWORD: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_PASSWORD }}
+        run: node security/release/run-b42-vi2-ctl-live-probe.js
+
+      - name: Print sanitized evidence
+        if: always()
+        run: test -s b42-vi2-ctl-live-probe-report.json && cat b42-vi2-ctl-live-probe-report.json
+
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: b42-vi2-ctl-live-probe-${{ github.run_id }}
+          path: b42-vi2-ctl-live-probe-report.json
+          if-no-files-found: warn
+          retention-days: 30
