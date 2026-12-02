@@ -816,6 +816,20 @@
               "20261104220528"
             ],
             "evidence": "Independent ordinary source registry, append-only audit, aggregate coverage and default-OFF account preference. No discovery catalog changes or seed data. Actual-migration authorization tests: __tests__/brandSearchExpansionSql.test.js. Pending governed Staging execution; no Production activation approval."
+          },
+          {
+            "localVersion": "20261202052900",
+            "logicalName": "oc02_customer_authorization",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": [],
+            "evidence": "Option C OC-02 (Build 42 Option C convergence, PR #782). Private oc02_authorization schema: proposals, receipts, metadata audit, per-actor limits; RLS enabled and forced, service_role only, no customer access; proposals/limits cascade from auth.users. Reviewed from the historical docs/build36 proposal with the account-deletion cascade added. Source only: no environment holds it. Applying requires a single-version governed Staging migration, read-back, the Option C certification campaign and explicit Production approval; it activates nothing (all Option C stages default OFF in app_config)."
+          },
+          {
+            "localVersion": "20261202052906",
+            "logicalName": "oc03_governed_watch_execution",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261202052900"],
+            "evidence": "Option C OC-03 (PR #782). Private oc03_execution schema: immutable bindings, execution ledger (90-day retain_until pending final policy ratification), metadata audit, limits; terminal-only SECURITY DEFINER ledger purge (not scheduled); service_role has no direct DELETE. Requires 20261202052900. Source only; same governed Staging-first approval path; executes nothing by itself."
           }
         ]
       },
@@ -1666,6 +1680,20 @@
               "20261104220528"
             ],
             "evidence": "Independent ordinary source registry, append-only audit, aggregate coverage and default-OFF account preference. No discovery catalog changes or seed data. Actual-migration authorization tests: __tests__/brandSearchExpansionSql.test.js. Pending governed Staging execution; no Production activation approval."
+          },
+          {
+            "localVersion": "20261202052900",
+            "logicalName": "oc02_customer_authorization",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": [],
+            "evidence": "Option C OC-02 (Build 42 Option C convergence, PR #782). Private oc02_authorization schema: proposals, receipts, metadata audit, per-actor limits; RLS enabled and forced, service_role only, no customer access; proposals/limits cascade from auth.users. Reviewed from the historical docs/build36 proposal with the account-deletion cascade added. Source only: no environment holds it. Applying requires a single-version governed Staging migration, read-back, the Option C certification campaign and explicit Production approval; it activates nothing (all Option C stages default OFF in app_config)."
+          },
+          {
+            "localVersion": "20261202052906",
+            "logicalName": "oc03_governed_watch_execution",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261202052900"],
+            "evidence": "Option C OC-03 (PR #782). Private oc03_execution schema: immutable bindings, execution ledger (90-day retain_until pending final policy ratification), metadata audit, limits; terminal-only SECURITY DEFINER ledger purge (not scheduled); service_role has no direct DELETE. Requires 20261202052900. Source only; same governed Staging-first approval path; executes nothing by itself."
           }
         ],
         "remoteOnly": [

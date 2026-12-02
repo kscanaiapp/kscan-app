@@ -208,3 +208,9 @@ verify_jwt = false
 
 [functions.sponsorship-sandbox]
 verify_jwt = true
+
+# Governed Option C customer confirmation (Build 42). Native-client customer
+# route: JWT verified at the gateway and re-verified server-side per operation.
+# Every stage is an app_config control, default OFF (404 with no DB work).
+[functions.option-c-confirmation]
+verify_jwt = true
