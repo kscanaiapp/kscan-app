@@ -7,8 +7,8 @@
  * `createTransactionDatabase` — one physical connection from BEGIN to
  * COMMIT/ROLLBACK, bounded acquisition and whole-transaction deadlines, and an
  * uncertain COMMIT is reported, never replayed. MemoryRepository is never used
- * here. The physical pool (e.g. `pg` Pool over the project's reserved
- * SUPABASE_DB_URL) is constructed by the future governed entrypoint and passed
+ * here. The physical pool (the role-pinned `pg` pool in livePool.ts over the project's reserved
+ * database URL) is constructed by the governed entrypoint and passed
  * in; this module reads no credential and adds no dependency.
  *
  * Stages are independent: `proposals` gates proposal creation (Elise turn),

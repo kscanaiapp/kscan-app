@@ -2,7 +2,7 @@
  * Option C physical-connection pool binding (final integration, item 4).
  *
  * Adapts a `pg`-style pool (one physical connection per checkout) to OC-04's
- * `TransactionPool`. The project's reserved SUPABASE_DB_URL logs in as a
+ * `TransactionPool`. The project's reserved database URL logs in as a
  * privileged role, so every transaction is narrowed IMMEDIATELY after BEGIN to
  * the reviewed execution role with `SET LOCAL ROLE` and verified with
  * `current_user` before the transaction body may run. The reviewed privileges

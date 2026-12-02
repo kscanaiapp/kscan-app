@@ -84,11 +84,26 @@ Deno.test("F: Elise can only suggest; the bridge returns a closed summary with n
     suggestion: { capability: "save_watchlist", targetRef: REF },
   });
   assert.equal(r.status, "proposal_created");
-  const text = JSON.stringify(r);
+  const created = r as Extract<typeof r, { status: "proposal_created" }>;
+  // The MODEL part carries no ids, tokens, digests or target details.
+  const text = JSON.stringify(created.summary);
   assert.equal(
-    /aaaaaaaa|confirmationToken|snapshotHash|kickscrew\.com/.test(text),
+    /aaaaaaaa|confirmationToken|snapshotHash|kickscrew\.com|[0-9a-f]{8}-[0-9a-f]{4}/
+      .test(text),
     false,
     text,
+  );
+  // The client-only delivery carries exactly what opens the confirmation screen.
+  assert.deepEqual(Object.keys(created.delivery).sort(), [
+    "expiresAt",
+    "proposalId",
+    "revision",
+  ]);
+  assert.equal(
+    /aaaaaaaa|confirmationToken|snapshotHash|kickscrew\.com/.test(
+      JSON.stringify(created.delivery),
+    ),
+    false,
   );
   assert.equal(
     (r as { summary: { executed: boolean } }).summary.executed,

@@ -593,17 +593,30 @@ Deno.test('inventory: every manifest-governed privilege footprint is source-acco
 
 /**
  * Direct PostgreSQL connections are invisible to the REST/supabase-js privilege
- * observer above, so they are confined explicitly: only the governed Option C
- * confirmation entrypoint may open one, and only through the role-pinned pool.
+ * observer above, so they are confined explicitly: exactly ONE module may hold
+ * the driver or the reserved URL (the role-pinned Option C pool), and only the
+ * governed Option C entrypoint and the Elise turn (dynamic import, Option C
+ * stages only) may reach it.
  */
-Deno.test('inventory: direct database connections are confined to the governed Option C entrypoint', () => {
+Deno.test('inventory: direct database connections are confined to the role-pinned Option C pool', () => {
   const direct = /SUPABASE_DB_URL|['"]npm:pg(?:@|['"])/;
-  const holders = governedFunctionNames().filter((name) =>
-    bundleClosure(name).some((file) => direct.test(readRepoFile(file)))
-  );
-  assertEquals(holders, ['option-c-confirmation']);
-  const index = readRepoFile('supabase/functions/option-c-confirmation/index.ts');
-  assert(index.includes('rolePinnedTransactionPool'), 'direct connection must be role-pinned');
+  const POOL = 'supabase/functions/_shared/corporateIntelligence/optionCRuntime/livePool.ts';
+  const holders = new Set<string>();
+  const files = new Set<string>();
+  for (const name of governedFunctionNames()) {
+    for (const file of bundleClosure(name)) {
+      if (direct.test(readRepoFile(file))) {
+        holders.add(name);
+        files.add(file);
+      }
+    }
+  }
+  assertEquals([...files], [POOL]);
+  assertEquals([...holders].sort(), ['option-c-confirmation', 'stylechat-generate']);
+  assert(readRepoFile(POOL).includes('rolePinnedTransactionPool('), 'direct connection must be role-pinned');
+  const wiring = readRepoFile('supabase/functions/stylechat-generate/eliseOptionCWiring.ts');
+  assert(/await import\('\.\/eliseOptionCLive\.ts'\)/.test(wiring), 'Elise loads the pool lazily');
+  assert(!/from '\.\/eliseOptionCLive\.ts'/.test(readRepoFile('supabase/functions/stylechat-generate/index.ts')));
 });
 
 /**

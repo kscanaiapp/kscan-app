@@ -1,13 +1,18 @@
 /**
- * Elise → OC-02 proposal bridge (Phase F). Not wired into stylechat-generate.
+ * Elise → OC-02 proposal bridge (Phase F). Wired into stylechat-generate's
+ * OC-01 turn for compatible clients only (final integration items 5, 6).
  *
  * Elise (Gemini) may only SUGGEST `{ capability: "save_watchlist", targetRef }`
  * naming an OC-01 `p_<UUID>` card it showed. This bridge:
  *  - does nothing unless the `proposals` stage is ON;
  *  - creates the proposal only through the OC-02 service, which re-authenticates,
  *    re-checks lifecycle/consent/K+ and resolves the target server-side;
- *  - returns ONLY a closed model-safe summary (`modelProposalSummary`): never
- *    ids, tokens, snapshot digests or target details, and `executed: false`.
+ *  - returns a closed model-safe summary (`modelProposalSummary`) for the
+ *    model: never ids, tokens, snapshot digests or target details, and
+ *    `executed: false`;
+ *  - and, separately, a client `delivery` (proposal id, revision, expiry) that
+ *    the server sends ONLY to the confirmation-capable client, never to the
+ *    model. The client needs it to open the confirmation screen.
  *
  * Management decision (2026-12-02): only verified, supported, direct merchant
  * listings enter the governed path. When the card is not watchable (e.g. a
@@ -31,6 +36,8 @@ export type BridgeOutcome =
   | {
     status: "proposal_created";
     summary: ReturnType<typeof modelProposalSummary>;
+    /** Client-only (never model) fields to open the confirmation screen. */
+    delivery: { proposalId: string; revision: number; expiresAt: number };
   }
   | { status: "not_available"; executed: false }
   | {
@@ -92,6 +99,11 @@ export async function proposeFromElise(input: {
     return {
       status: "proposal_created",
       summary: modelProposalSummary(proposal),
+      delivery: {
+        proposalId: proposal.snapshot.id,
+        revision: proposal.revision,
+        expiresAt: proposal.snapshot.expiresAt,
+      },
     };
   } catch (e) {
     const code = e instanceof AuthorizationError ? e.code : "storage_failure";

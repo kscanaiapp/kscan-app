@@ -93,6 +93,8 @@ import {
   runOc01Turn,
 } from './eliseCommerceTools.ts';
 import { blackOwnedLaneAllowed, getOc01Broker, oc01Permits, ownershipLabelsAllowed } from './eliseCommerceWiring.ts';
+import { clientAdvertisesOptionC, enforceOptionCProse } from './eliseOptionCTurn.ts';
+import { optionCPortFor } from './eliseOptionCWiring.ts';
 import { emitEliseTelemetry, makeRequestId, stableActorHash } from './telemetry.ts';
 import { normalizeLegacyVisualContext, type NormalizedVisualContext } from './visualContext.ts';
 import {
@@ -2839,6 +2841,11 @@ Deno.serve(async (req) => {
         .filter((m) => m.sender === 'user' && typeof m.content === 'string')
         .map((m) => m.content)
         .slice(-3),
+      // Option C (default OFF): only a client that can show the confirmation
+      // screen gets a port; its stages are read lazily on a save turn only.
+      ...(clientAdvertisesOptionC(req.headers.get(CLIENT_CAPABILITIES_HEADER))
+        ? { optionC: optionCPortFor(req, sessionId) }
+        : {}),
     });
   }
   if (oc01Flag.reason !== 'off') {
@@ -3233,6 +3240,20 @@ Deno.serve(async (req) => {
         console.log('[stylechat-generate] oc01_prose %s', JSON.stringify({ field: 'why_this_works', dropped: true, status: authority.status }));
       }
     }
+  }
+
+  // Option C: Elise may only say a Watchlist save is ready for confirmation;
+  // completion is claimable solely from OC-03 evidence on the confirmation
+  // screen. A completion claim replaces the reply with server-authored copy.
+  if (oc01?.optionC && !usedFallback) {
+    const status = oc01.optionC.delivery.status;
+    const guarded = enforceOptionCProse(assistantText, status);
+    if (guarded.replaced) {
+      assistantText = guarded.text;
+      whyThisWorks = undefined;
+      console.log('[stylechat-generate] option_c_prose %s', JSON.stringify({ replaced: true, status }));
+    }
+    if (whyThisWorks && enforceOptionCProse(whyThisWorks, status).replaced) whyThisWorks = undefined;
   }
 
   // CI-04: validate the text AS IT WILL BE PERSISTED AND DISPLAYED (after the
@@ -3637,6 +3658,7 @@ Deno.serve(async (req) => {
           }
         : {}),
       ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
+    ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
     });
   }
 
@@ -3662,5 +3684,6 @@ Deno.serve(async (req) => {
         }
       : {}),
     ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
+    ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
   });
 });
