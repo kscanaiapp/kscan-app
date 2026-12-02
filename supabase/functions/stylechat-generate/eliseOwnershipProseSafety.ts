@@ -249,6 +249,43 @@ function wordVariants(value: string): string[] {
  * noun. This is the ONLY place a word becomes a garment, so the vocabulary and
  * the claim check can never disagree about what "shoes" is.
  */
+/**
+ * Build 42 Complete the Look -- POSSESSIVE ownership claims.
+ *
+ * "Pair it with your black heels" asserts that the customer owns heels as
+ * plainly as "you already have black heels", but contains none of the
+ * OWNERSHIP_ASSERTIONS phrases. Only the garment actually POSSESSED is
+ * checked: the words after "your" are read up to the first garment noun,
+ * stopping at a function word or a non-garment head ("your look with a
+ * jacket" possesses a look, not a jacket). Opt-in per call, so existing
+ * callers are byte-for-byte unchanged.
+ */
+const POSSESSIVE_STOP_WORDS = new Set([
+  'with', 'and', 'or', 'for', 'to', 'a', 'an', 'the', 'in', 'on', 'at', 'of', 'by', 'from',
+  'this', 'that', 'these', 'those', 'it', 'is', 'are', 'was', 'would', 'will', 'could', 'can',
+  'look', 'looks', 'outfit', 'outfits', 'style', 'closet', 'wardrobe', 'collection', 'piece',
+  'pieces', 'options', 'option', 'choice', 'choices', 'size', 'fit', 'budget', 'taste', 'day',
+]);
+const POSSESSIVE_MAX_MODIFIERS = 3;
+
+function possessedGarmentsIn(probe: string): string[] {
+  const words = probe.split(/[^A-Za-z0-9']+/).filter(Boolean);
+  const possessed: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    if (words[i].toLowerCase() !== 'your') continue;
+    for (let j = i + 1; j <= i + 1 + POSSESSIVE_MAX_MODIFIERS && j < words.length; j += 1) {
+      const word = words[j].toLowerCase();
+      if (POSSESSIVE_STOP_WORDS.has(word)) break;
+      const garment = garmentClassOf(word);
+      if (garment) {
+        possessed.push(garment);
+        break;
+      }
+    }
+  }
+  return possessed;
+}
+
 function garmentClassOf(word: string): string | null {
   for (const variant of wordVariants(word)) {
     if (GARMENT_NOUNS.includes(variant)) return variant;
@@ -416,6 +453,11 @@ export function enforceOwnershipProseSafety(input: {
    */
   focus?: EliseFocusedItem | null;
   /**
+   * Build 42 Complete the Look: also treat "your <garment>" as an ownership
+   * claim about the possessed garment. Default false -> unchanged behaviour.
+   */
+  possessiveClaims?: boolean;
+  /**
    * Neutral copy used when nothing safe survives. Supplied by the caller so the
    * wording lives with the rest of the product copy rather than being invented
    * here.
@@ -438,7 +480,13 @@ export function enforceOwnershipProseSafety(input: {
     const probe = foldApostrophes(sentence);
     const assertsOwnership = OWNERSHIP_ASSERTIONS.some((pattern) => pattern.test(probe));
     if (!assertsOwnership) {
-      kept.push(sentence);
+      const possessed = input.possessiveClaims ? possessedGarmentsIn(probe) : [];
+      const unsupportedPossessed = possessed.filter((garment) => !vocabulary.has(garment));
+      if (!unsupportedPossessed.length) {
+        kept.push(sentence);
+        continue;
+      }
+      for (const garment of unsupportedPossessed) conflictCodes.add(`unsupported_owned_${garment}`);
       continue;
     }
 

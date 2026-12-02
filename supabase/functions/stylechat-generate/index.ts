@@ -2323,6 +2323,12 @@ Deno.serve(async (req) => {
    */
   let adviceFocusForProseSafety: EliseFocusedItem | null = null;
   /**
+   * Build 42 Complete the Look. True only when this turn produced a Complete
+   * the Look result: the ownership guard then always runs (an empty Closet
+   * must not make it stand down) and also checks possessive claims.
+   */
+  let adviceCompleteTheLookForProseSafety = false;
+  /**
    * CON-ABSENCE-005. The authoritative Closet census, kept for the ABSENCE half
    * of the prose guard.
    *
@@ -2580,6 +2586,7 @@ Deno.serve(async (req) => {
         adviceMetadata = adviceResult.adviceMetadata as unknown as Record<string, unknown>;
         adviceShortlistForProseSafety = adviceResult.shortlist;
         adviceFocusForProseSafety = adviceResult.focused;
+        adviceCompleteTheLookForProseSafety = adviceResult.completeTheLook !== null;
         emitEliseTelemetry(config, 'elise_advice_outcome', {
           requestId,
           adviceIntent: adviceResult.telemetry.adviceIntent,
@@ -2643,6 +2650,7 @@ Deno.serve(async (req) => {
       adviceMetadata = null;
       adviceShortlistForProseSafety = [];
       adviceFocusForProseSafety = null;
+      adviceCompleteTheLookForProseSafety = false;
     }
   }
 
@@ -3484,7 +3492,11 @@ Deno.serve(async (req) => {
    * Losing presentation is strictly better than asserting a possession the
    * server never authorized.
    */
-  if (adviceShortlistForProseSafety.length > 0 || proseSafetyOwnedFocus) {
+  if (
+    adviceShortlistForProseSafety.length > 0 ||
+    proseSafetyOwnedFocus ||
+    adviceCompleteTheLookForProseSafety
+  ) {
     const verdict = enforceOwnershipProseSafety({
       // The absence-filtered text, not the raw model output: chaining is what
       // stops the ownership half from resurrecting a sentence the absence half
@@ -3492,6 +3504,7 @@ Deno.serve(async (req) => {
       text: assistantTextSafe,
       shortlist: adviceShortlistForProseSafety,
       focus: proseSafetyFocus,
+      ...(adviceCompleteTheLookForProseSafety ? { possessiveClaims: true } : {}),
       neutralFallback: CONCIERGE_NEUTRAL_OWNERSHIP_FALLBACK,
     });
     assistantTextSafe = verdict.safeText;

@@ -23,6 +23,7 @@ import { buildClosetCensus, CENSUS_ROW_CAP } from './eliseClosetCensus.ts';
 import { normalizeWardrobeCandidate } from './eliseFashionFeatures.ts';
 import { readEliseBackendConfig } from './eliseConfig.ts';
 import { escapePromptData } from './promptHardening.ts';
+import { enforceOwnershipProseSafety } from './eliseOwnershipProseSafety.ts';
 import type {
   EliseFocusedItem,
   EliseScoredCandidate,
@@ -588,4 +589,100 @@ Deno.test('CONFIG: ELISE_COMPLETE_THE_LOOK_V1_ENABLED defaults OFF and parses tr
   assert.equal(off.flags.completeTheLookV1, false);
   const on = readEliseBackendConfig({ get: (k: string) => (k === 'ELISE_COMPLETE_THE_LOOK_V1_ENABLED' ? 'true' : undefined) });
   assert.equal(on.flags.completeTheLookV1, true);
+});
+
+// ───────────── hostile: possessive ownership claims in generated prose ─────────
+
+async function ctlTurn(rows: Record<string, unknown>[]) {
+  return await runEliseAdvicePipeline({
+    message: 'Complete the look',
+    actorId: ACTOR,
+    envelope: scanEnvelope('Black leather jacket', 'jacket'),
+    data: dataSource(rows),
+    flags: { ...ADVICE_ON, completeTheLookV1: true },
+  });
+}
+
+function smallCloset() {
+  return [
+    closetRow({ id: uuid(), title: 'Blue jeans', clothingType: 'jeans', color: 'blue' }),
+    closetRow({ id: uuid(), title: 'White tee', clothingType: 'tshirt', color: 'white' }),
+    closetRow({ id: uuid(), title: 'White sneakers', clothingType: 'sneakers', color: 'white' }),
+  ];
+}
+
+Deno.test('DEFECT B42-CTL-05 (pre-existing): the default guard keeps possessive claims about garments never owned', async () => {
+  const r = (await ctlTurn(smallCloset()))!;
+  const v = enforceOwnershipProseSafety({
+    text: 'Pair it with your black heels for evening.',
+    shortlist: r.shortlist,
+    focus: r.focused,
+    neutralFallback: '[neutral]',
+  });
+  // Characterises the live gap that possessiveClaims closes on Complete the Look turns.
+  assert.equal(v.conflictDetected, false);
+});
+
+Deno.test('GUARD (possessiveClaims): unowned possessed garments are removed; owned ones and non-garment possessives stay', async () => {
+  const r = (await ctlTurn(smallCloset()))!;
+  const guard = (text: string) =>
+    enforceOwnershipProseSafety({
+      text,
+      shortlist: r.shortlist,
+      focus: r.focused,
+      possessiveClaims: true,
+      neutralFallback: '[neutral]',
+    });
+  for (const unsupported of [
+    'Pair it with your black heels for evening.',
+    'Add your brown loafers.',
+    'Your silk blouse would work here.',
+    'Grab your clutch.',
+    // The anchor was SCANNED, not owned.
+    'Wear your new leather jacket open.',
+  ]) {
+    assert.equal(guard(unsupported).conflictDetected, true, unsupported);
+  }
+  for (const supported of [
+    'Wear it with your white sneakers and blue jeans.',
+    'Your white tee keeps it simple.',
+    'Complete your look with a slim black belt.',
+    // Only "look" stops this span before the garment noun.
+    'Elevate your look instantly: black heels finish it.',
+    'This suits your style.',
+    'A leather jacket like this works with your outfit.',
+  ]) {
+    assert.equal(guard(supported).conflictDetected, false, supported);
+    assert.equal(guard(supported).safeText, supported);
+  }
+  const mixed = guard('Wear it with your blue jeans. Add your black heels. Want to see some options?');
+  assert.equal(mixed.safeText, 'Wear it with your blue jeans. Want to see some options?');
+  assert.deepEqual(mixed.conflictCodes, ['unsupported_owned_heel']);
+});
+
+Deno.test('GUARD (possessiveClaims): an empty Closet licenses no possessive garment at all', async () => {
+  const r = (await ctlTurn([]))!;
+  assert.equal(r.completeTheLook!.mode, 'generic');
+  const v = enforceOwnershipProseSafety({
+    text: 'Wear it with your jeans. A white tee and clean sneakers would work.',
+    shortlist: r.shortlist,
+    focus: r.focused,
+    possessiveClaims: true,
+    neutralFallback: '[neutral]',
+  });
+  assert.equal(v.safeText, 'A white tee and clean sneakers would work.');
+});
+
+const HANDLER = Deno.readTextFileSync(new URL('./index.ts', import.meta.url));
+
+Deno.test('WIRING: on Complete the Look turns the guard always runs and checks possessives; otherwise unchanged', () => {
+  assert.match(HANDLER, /adviceCompleteTheLookForProseSafety = adviceResult\.completeTheLook !== null;/);
+  assert.match(
+    HANDLER,
+    /adviceShortlistForProseSafety\.length > 0 \|\|\n\s+proseSafetyOwnedFocus \|\|\n\s+adviceCompleteTheLookForProseSafety\n/,
+  );
+  assert.match(HANDLER, /\.\.\.\(adviceCompleteTheLookForProseSafety \? \{ possessiveClaims: true \} : \{\}\),/);
+  assert.equal((HANDLER.match(/possessiveClaims/g) ?? []).length, 1);
+  // Reset on the fail-open path so a failed turn never inherits the previous one.
+  assert.match(HANDLER, /adviceFocusForProseSafety = null;\n\s+adviceCompleteTheLookForProseSafety = false;/);
 });

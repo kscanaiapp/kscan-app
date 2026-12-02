@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-02T00:22:07.700Z",
-    "generatedFromGitSha": "65c40a96525ada5c754009151f507403e1998d5a"
+    "generatedAtUtc": "2026-12-02T00:40:47.952Z",
+    "generatedFromGitSha": "d19dc9df89303ac821b8c08d7c3c1a2bb0b81e62"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1491,8 +1491,8 @@
         ],
         "bundleFileCount": 109,
         "treeFileCount": 141,
-        "bundleHash": "9587015181c8ee0d96922f012ce5c0102da1133c1564764c0310fad5c448c84f",
-        "treeHash": "40456130a96b067fe7242fa8703ec02e02a1342cad37860045db40834742c3c1",
+        "bundleHash": "d80257bb7480d7fb02d991eda99ae3622ee92d9e9ee8f98efcadf1be557f462d",
+        "treeHash": "ccd0d1edfdf08b887199d9c796676527823ae2afb1bff209ce8c0b4f63d3050d",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1906,7 +1906,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseCompleteTheLook.test.ts",
-            "sha256": "7f1325aae7efb4707c62ff4785197d823427c6a3e2969f030ae6fa99ad3024d5",
+            "sha256": "2271d8122222dfcd89d0a2b483dd66adbcf0a827f6df4ee62dbcef9ac64512e5",
             "bundle": false
           },
           {
@@ -1986,7 +1986,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseOwnershipProseSafety.ts",
-            "sha256": "aa5ae3afae6bbaf226ae2ffaf52981d424fa5da59b80950009ea45d3f8fe000a",
+            "sha256": "04b3cb457337a34ce22b10351ed70ab1ec59b3b53d4f091b8cccb0527a2a7554",
             "bundle": true
           },
           {
@@ -2071,7 +2071,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/index.ts",
-            "sha256": "83746093f3d19e302906ca7d99778ca9c659c10dbdc13d4a2d4c54d8b4b48c90",
+            "sha256": "40949e7442270b7ca361b95bceb5ef76d6f3b9a8e9d1a7287ec0337f2c43cd12",
             "bundle": true
           },
           {

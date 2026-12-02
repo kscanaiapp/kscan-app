@@ -22,7 +22,7 @@
       },
       {
         "path": "supabase/functions/stylechat-generate/index.ts",
-        "sha256": "83746093f3d19e302906ca7d99778ca9c659c10dbdc13d4a2d4c54d8b4b48c90"
+        "sha256": "40949e7442270b7ca361b95bceb5ef76d6f3b9a8e9d1a7287ec0337f2c43cd12"
       }
     ],
     "contract": [
