@@ -35,6 +35,11 @@ import {
   readOptionCControls,
 } from "./featureControls.ts";
 import { createConfirmationHandler } from "./confirmationHandler.ts";
+import { createGovernedWatchExecutor } from "../governedExecution/coordinator.ts";
+import {
+  lockAuthorizationRows,
+  lockOc01Product,
+} from "../governedExecution/authorityGuards.ts";
 
 export const DEFAULT_LIMITS = Object.freeze({
   acquireTimeoutMs: 2_000,
@@ -46,6 +51,8 @@ export type OptionCRuntimeInput = {
   store: ReferenceStore;
   verifyCustomerOperation: Dependencies["verifyCustomerOperation"];
   verifyHandoffService?: Dependencies["verifyHandoffService"];
+  /** OC-03 service principal guard; omitted means execution is refused. */
+  verifyExecutionPrincipal?: (request: Request) => Promise<void>;
   ports?: AuthorityPorts;
   controls?: () => Promise<OptionCControls>;
   limits?: { acquireTimeoutMs: number; transactionTimeoutMs: number };
@@ -106,5 +113,24 @@ export function createOptionCRuntime(input: OptionCRuntimeInput) {
         return refs.find((r) => r.product.ref === ref)?.product ?? null;
       },
     }),
+    /**
+     * OC-03 executor gated by the `execution` AND `authorization` stages (read
+     * per call), bound to the real in-transaction guards. Without an execution
+     * principal guard every call is refused.
+     */
+    async executor() {
+      const c = await controls();
+      return createGovernedWatchExecutor({
+        database,
+        enabled: () => c.execution === true,
+        authorizationEnabled: () => c.authorization === true,
+        authenticate: bindings.authenticate,
+        verifyCustomerOperation: input.verifyCustomerOperation,
+        verifyExecutionPrincipal: input.verifyExecutionPrincipal ??
+          (() => Promise.reject(new Error("execution_principal_unconfigured"))),
+        lockAuthorization: lockAuthorizationRows,
+        lockProduct: lockOc01Product,
+      });
+    },
   };
 }
