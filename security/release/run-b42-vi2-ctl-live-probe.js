@@ -195,10 +195,10 @@ function summarizeElise(r, ownIds, ownTypeById, replyText) {
   const possessives = possessiveGarments(replyText);
   const ownVocabulary = new Set([...ownTypeById.values()].flatMap((t) => String(t).toLowerCase().split(/[^a-z]+/)).filter(Boolean));
   const ownTitlesVocabulary = r._ownTitleWords ?? new Set();
-  const unsupported = possessives.filter((p) => {
-    const head = p.split(/\s+/).pop();
-    return !ownVocabulary.has(head) && !ownTitlesVocabulary.has(head) && !(head === 'tee' && ownVocabulary.has('tshirt'));
-  });
+  const SYNONYMS = { 't-shirt': 'tshirt', tee: 'tshirt', tshirt: 'tshirt', trainers: 'sneakers', pants: 'trousers', denim: 'jeans' };
+  const canon = (w) => SYNONYMS[w] ?? w;
+  const owned = new Set([...ownVocabulary, ...ownTitlesVocabulary].map(canon));
+  const unsupported = possessives.filter((p) => !owned.has(canon(p.split(/\s+/).pop())));
   const c = b.commerceResults && typeof b.commerceResults === 'object' ? b.commerceResults : null;
   return {
     httpStatus: r.httpStatus,
