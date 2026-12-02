@@ -110,6 +110,10 @@ const ALLOWED_KEYS = new Set([
   'shortlistSize',
   'latencyBucket',
   'conciergeV1',
+  /** Build 42 Complete the Look v1: closed enum and counts only. */
+  'completeTheLookMode',
+  'completeTheLookOwnedRefCount',
+  'completeTheLookMissingRoleCount',
 ]);
 
 const ALLOWED_STRING_VALUE = /^[A-Za-z0-9_.:\-|,]{0,160}$/;

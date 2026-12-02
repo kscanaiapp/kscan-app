@@ -2558,6 +2558,7 @@ Deno.serve(async (req) => {
           wardrobeGapV1: config.flags.wardrobeGapV1,
           purchaseAdviceV1: config.flags.purchaseAdviceV1,
           multiLookV1: config.flags.multiLookV1,
+          completeTheLookV1: config.flags.completeTheLookV1,
           conciergeV1: config.flags.conciergeV1,
         },
         census: closetCensus,
@@ -2590,6 +2591,14 @@ Deno.serve(async (req) => {
           purchaseVerdict: adviceResult.telemetry.purchaseVerdict,
           wardrobeGapCategoryCode: adviceResult.telemetry.wardrobeGapCategoryCode,
           multiLookCount: adviceResult.telemetry.multiLookCount,
+          ...(adviceResult.telemetry.completeTheLookMode
+            ? {
+              completeTheLookMode: adviceResult.telemetry.completeTheLookMode,
+              completeTheLookOwnedRefCount: adviceResult.telemetry.completeTheLookOwnedRefCount ?? 0,
+              completeTheLookMissingRoleCount:
+                adviceResult.telemetry.completeTheLookMissingRoleCount ?? 0,
+            }
+            : {}),
           candidateCountsBySource: Object.entries(adviceResult.telemetry.candidateCountsBySource)
             .map(([k, v]) => `${k}:${v}`)
             .join('|')

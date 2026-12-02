@@ -33,6 +33,12 @@ export interface EliseBackendFlags {
   wardrobeGapV1: boolean;
   purchaseAdviceV1: boolean;
   multiLookV1: boolean;
+  /**
+   * Build 42 Complete the Look v1 -- anchored, occasion-directed looks from
+   * owned pieces. Default OFF. Requires multiLookV1. Deterministic: adds no
+   * model call, no provider call and no storage.
+   */
+  completeTheLookV1: boolean;
   /** DR-2: allow owned dressing_room_item attachments (stable ID only). */
   dressingRoomAttachmentsV1: boolean;
   /** DR-2: allow shared_item / shared_room_item evidence attachments. */
@@ -187,6 +193,7 @@ export function readEliseBackendConfig(env: EnvReader): EliseBackendConfig {
       wardrobeGapV1: parseBooleanEnv(env, 'ELISE_WARDROBE_GAP_V1_ENABLED', false),
       purchaseAdviceV1: parseBooleanEnv(env, 'ELISE_PURCHASE_ADVICE_V1_ENABLED', false),
       multiLookV1: parseBooleanEnv(env, 'ELISE_MULTI_LOOK_V1_ENABLED', false),
+      completeTheLookV1: parseBooleanEnv(env, 'ELISE_COMPLETE_THE_LOOK_V1_ENABLED', false),
       dressingRoomAttachmentsV1: parseBooleanEnv(
         env,
         'ELISE_DRESSING_ROOM_ATTACHMENTS_V1_ENABLED',

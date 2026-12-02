@@ -3,6 +3,8 @@
  * Deterministic contracts only; no client ownership claims.
  */
 
+import type { EliseCompleteTheLook } from './eliseCompleteTheLook.ts';
+
 export const ELISE_ADVICE_CONTRACT_VERSION = 'elise_advice_v1';
 
 /**
@@ -326,6 +328,12 @@ export interface EliseAdviceOutput {
     /** Shared category the tie collapsed to, when the tied items agree on one. */
     sharedCategory: string | null;
   } | null;
+  /**
+   * Build 42 Complete the Look v1. Present ONLY when
+   * ELISE_COMPLETE_THE_LOOK_V1_ENABLED produced a result for this turn; absent
+   * otherwise, so flag-off payloads are byte-identical.
+   */
+  completeTheLook?: EliseCompleteTheLook;
   contractVersion: EliseAdviceContractVersion;
 }
 
@@ -355,6 +363,10 @@ export interface EliseAdviceTelemetry {
   censusTotalItems?: number;
   lookRoleRepairs?: number;
   ownershipProseConflict?: boolean;
+  /** Build 42 Complete the Look v1: closed enum + counts only. */
+  completeTheLookMode?: 'wardrobe' | 'generic' | 'none';
+  completeTheLookOwnedRefCount?: number;
+  completeTheLookMissingRoleCount?: number;
 }
 
 export interface EliseAdvicePipelineResult {
@@ -364,6 +376,8 @@ export interface EliseAdvicePipelineResult {
   wardrobeGap: EliseWardrobeGap | null;
   purchaseAdvice: ElisePurchaseAdvice | null;
   looks: EliseAdviceLook[] | null;
+  /** Build 42 Complete the Look v1. Null when the flag is off or no anchor resolved. */
+  completeTheLook: EliseCompleteTheLook | null;
   wardrobeContextMode: EliseWardrobeContextMode;
   census: EliseClosetCensus | null;
   promptBlock: string;

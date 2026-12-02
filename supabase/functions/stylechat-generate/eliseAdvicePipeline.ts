@@ -29,6 +29,11 @@ import {
   buildEliseAdvicePromptBlock,
   deriveWardrobeContextMode,
 } from './eliseAdvicePrompt.ts';
+import {
+  buildCompleteTheLook,
+  completeTheLookToAdviceLooks,
+  isCompleteTheLookRequest,
+} from './eliseCompleteTheLook.ts';
 
 export interface EliseAdviceFlagState {
   adviceIntentsV1: boolean;
@@ -42,6 +47,11 @@ export interface EliseAdviceFlagState {
    * this pipeline is bypassed and the result is the pre-Concierge one.
    */
   conciergeV1?: boolean;
+  /**
+   * Build 42 Complete the Look v1. Requires multiLookV1 as well; either off ->
+   * the pre-existing multi-look behaviour, byte-identical.
+   */
+  completeTheLookV1?: boolean;
 }
 
 function extractOccasionTokens(message: string): string[] {
@@ -102,10 +112,21 @@ export async function runEliseAdvicePipeline(input: {
   const conciergeV1 = Boolean(flags.conciergeV1);
 
   const noShopping = /\b(without\s+buying|no\s+shopping|closet\s+only)\b/i.test(input.message);
-  const intent: EliseAdviceIntent = classifyEliseAdviceIntent(input.message, {
-    preferClosetFirst: true,
-    noShopping,
-  });
+  // Build 42 Complete the Look v1. "Complete the look" does not match the
+  // existing wardrobe_gap phrase ("complete look" / "complete this look") and
+  // fell through to general_style_advice, which builds no looks. With the flag
+  // on, an explicit request is served by the existing build_outfit intent --
+  // owned-first retrieval, gap analysis, no unrequested commerce. Flag off ->
+  // classification is unchanged.
+  const completeTheLookRequested = Boolean(
+    flags.completeTheLookV1 && flags.multiLookV1 && isCompleteTheLookRequest(input.message),
+  );
+  const intent: EliseAdviceIntent = completeTheLookRequested
+    ? 'build_outfit'
+    : classifyEliseAdviceIntent(input.message, {
+      preferClosetFirst: true,
+      noShopping,
+    });
 
   let shortlist = [] as ReturnType<typeof rankAndBoundCandidates>;
   let retrievalLatencyMs = 0;
@@ -212,8 +233,22 @@ export async function runEliseAdvicePipeline(input: {
       ? buildPurchaseAdvice({ intent, focus: focused, shortlist, wardrobeGap })
       : null;
 
-  const looks =
-    flags.multiLookV1 && (intent === 'multi_look_generation' || intent === 'build_outfit')
+  // Build 42 Complete the Look v1. Any look-building turn that has a resolved
+  // anchor gets anchored, occasion-directed looks (an explicit request was
+  // routed to build_outfit above). When it produces a result, the existing
+  // `looks` payload is DERIVED from it, so released clients render the
+  // structurally valid looks without an update. No anchor -> null -> the
+  // pre-existing multi-look builder runs unchanged.
+  const completeTheLook =
+    flags.completeTheLookV1 &&
+    flags.multiLookV1 &&
+    (intent === 'multi_look_generation' || intent === 'build_outfit')
+      ? buildCompleteTheLook({ focused, shortlist, census: input.census ?? null })
+      : null;
+
+  const looks = completeTheLook
+    ? completeTheLookToAdviceLooks(completeTheLook)
+    : flags.multiLookV1 && (intent === 'multi_look_generation' || intent === 'build_outfit')
       ? buildMultiLooks({ intent, shortlist, wardrobeGap, conciergeV1 })
       : null;
 
@@ -225,6 +260,7 @@ export async function runEliseAdvicePipeline(input: {
     purchaseAdvice,
     looks,
     conciergeV1,
+    completeTheLook,
   });
 
   const adviceMetadata = buildEliseAdviceMetadata({
@@ -235,6 +271,7 @@ export async function runEliseAdvicePipeline(input: {
     purchaseAdvice,
     looks,
     conciergeV1,
+    completeTheLook,
   });
 
   const wardrobeContextMode: EliseWardrobeContextMode = conciergeV1
@@ -248,6 +285,7 @@ export async function runEliseAdvicePipeline(input: {
     wardrobeGap,
     purchaseAdvice,
     looks,
+    completeTheLook,
     wardrobeContextMode,
     census: conciergeV1 ? (input.census ?? null) : null,
     promptBlock,
@@ -272,6 +310,8 @@ export async function runEliseAdvicePipeline(input: {
         purchaseAdviceV1: flags.purchaseAdviceV1,
         multiLookV1: flags.multiLookV1,
         conciergeV1,
+        // Reported only when set, so flag-off telemetry keeps its shape.
+        ...(flags.completeTheLookV1 ? { completeTheLookV1: true } : {}),
       },
       stableErrorClass: partialFailure ? 'retrieval_partial_failure' : null,
       // Section 54: aggregate dimensions only. Every value below is an enum, a
@@ -281,6 +321,17 @@ export async function runEliseAdvicePipeline(input: {
       focusAmbiguous: focused.resolution === 'closet_text_ambiguous',
       censusExhaustive: input.census?.exhaustive ?? false,
       censusTotalItems: input.census?.totalItems ?? 0,
+      ...(flags.completeTheLookV1
+        ? {
+          completeTheLookMode: completeTheLook?.mode ?? 'none',
+          completeTheLookOwnedRefCount: completeTheLook
+            ? completeTheLook.looks.reduce((n, look) => n + look.ownedItems.length, 0)
+            : 0,
+          completeTheLookMissingRoleCount: completeTheLook
+            ? completeTheLook.looks.reduce((n, look) => n + look.missingRoles.length, 0)
+            : 0,
+        }
+        : {}),
     },
   };
 }
