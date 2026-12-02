@@ -17,6 +17,10 @@ import type {
   EliseWardrobeGap,
 } from './eliseAdviceTypes.ts';
 import {
+  buildCompleteTheLookPromptBlock,
+  type EliseCompleteTheLook,
+} from './eliseCompleteTheLook.ts';
+import {
   ELISE_ADVICE_CONTRACT_VERSION,
   ELISE_ADVICE_CONTRACT_VERSION_V2,
 } from './eliseAdviceTypes.ts';
@@ -56,6 +60,8 @@ export function buildEliseAdvicePromptBlock(input: {
   looks: EliseAdviceLook[] | null;
   /** Concierge capability. Off -> the pre-Concierge block, byte-identical. */
   conciergeV1?: boolean;
+  /** Build 42 Complete the Look v1. Null/absent -> block unchanged. */
+  completeTheLook?: EliseCompleteTheLook | null;
 }): string {
   const lines: string[] = [
     '[Elise Closet-Aware Advice Grounding]',
@@ -199,7 +205,11 @@ export function buildEliseAdvicePromptBlock(input: {
     lines.push('[/PURCHASE ADVICE — DETERMINISTIC]');
   }
 
-  if (input.looks?.length) {
+  if (input.completeTheLook) {
+    // Replaces the generic multi-look block: the looks below ARE the looks,
+    // and two differently worded descriptions of one set would invite drift.
+    lines.push(...buildCompleteTheLookPromptBlock(input.completeTheLook, escapePromptData));
+  } else if (input.looks?.length) {
     lines.push('[MULTI LOOK — GROUNDED]');
     for (const look of input.looks) {
       lines.push(
@@ -291,6 +301,8 @@ export function buildEliseAdviceMetadata(input: {
   looks: EliseAdviceLook[] | null;
   /** Concierge capability. Off -> a byte-identical v1 payload. */
   conciergeV1?: boolean;
+  /** Build 42 Complete the Look v1. Absent/null -> key omitted. */
+  completeTheLook?: EliseCompleteTheLook | null;
 }): Omit<EliseAdviceOutput, 'text'> {
   const base: Omit<EliseAdviceOutput, 'text'> = {
     adviceIntent: input.intent,
@@ -321,6 +333,7 @@ export function buildEliseAdviceMetadata(input: {
     wardrobeGap: input.wardrobeGap,
     purchaseAdvice: input.purchaseAdvice,
     looks: input.looks,
+    ...(input.completeTheLook ? { completeTheLook: input.completeTheLook } : {}),
     contractVersion: input.conciergeV1
       ? ELISE_ADVICE_CONTRACT_VERSION_V2
       : ELISE_ADVICE_CONTRACT_VERSION,
