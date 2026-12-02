@@ -18,7 +18,11 @@ import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
 import { CONVERSATION_MAX_WIDTH } from '../../services/responsiveLayout';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { STYLE_CHAT_COPY } from '../../constants/styleChat';
-import { ELISE_IDENTITY, STYLE_MEMORY_COPY } from '../../constants/elise';
+import { ELISE_COMPLETE_THE_LOOK_COPY, ELISE_IDENTITY, STYLE_MEMORY_COPY } from '../../constants/elise';
+import {
+  COMPLETE_THE_LOOK_PROMPT,
+  shouldOfferCompleteTheLook,
+} from '../../services/style-chat/eliseCompleteTheLookEntry';
 import {
   StyleChatHeader,
   useStyleChatHomeBackHandler,
@@ -27,7 +31,7 @@ import { StyleChatBubble } from '../../components/style-chat/StyleChatBubble';
 // Build 34 / K+ Wardrobe Concierge -- staged wait copy for a wardrobe turn.
 import { ConciergeProgressCopy } from '../../components/concierge/ConciergeProgressCopy';
 import { shouldShowConciergeProgress } from '../../services/concierge/conciergeProgress';
-import { ELISE_CONCIERGE_V1 } from '../../constants/featureFlags';
+import { ELISE_COMPLETE_THE_LOOK_V1, ELISE_CONCIERGE_V1 } from '../../constants/featureFlags';
 import { useKPlusEntitlement } from '../../hooks/useKPlusEntitlement';
 import { StyleChatInput } from '../../components/style-chat/StyleChatInput';
 import {
@@ -604,6 +608,29 @@ export default function StyleChatSessionScreen() {
     </View>
   ) : null;
 
+  // Build 42 Complete the Look entry (default OFF). Pre-fills the composer
+  // only; the customer decides whether to send.
+  const showCompleteTheLook = shouldOfferCompleteTheLook({
+    enabled: ELISE_COMPLETE_THE_LOOK_V1,
+    handoffSource: handoffContext?.source ?? null,
+    hasUserMessage: Boolean(latestUserMessage),
+    composerText,
+  });
+  const CompleteTheLookChip = showCompleteTheLook ? (
+    <View style={styles.styleMeWrap}>
+      <Pressable
+        onPress={() => setComposerText(COMPLETE_THE_LOOK_PROMPT)}
+        accessibilityRole="button"
+        accessibilityLabel={ELISE_COMPLETE_THE_LOOK_COPY.accessibilityLabel}
+        accessibilityHint={ELISE_COMPLETE_THE_LOOK_COPY.accessibilityHint}
+        style={styles.styleMeChip}
+        testID="complete-the-look-chip"
+      >
+        <Text style={styles.styleMeChipText}>{ELISE_COMPLETE_THE_LOOK_COPY.chip}</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   const composerControls = getStyleChatComposerControls({
     hasValidDraft: composerText.trim().length > 0,
     isSessionUnavailable: !stableSessionId || (!loadingSession && !session),
@@ -693,6 +720,7 @@ export default function StyleChatSessionScreen() {
           ) : null
         ) : null}
         {StyleMeForThisChip}
+        {CompleteTheLookChip}
         <EliseVisualContextBar
           entries={visualContextEntries}
           focusedEntryId={collection?.focusedEntryId ?? null}

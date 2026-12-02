@@ -703,6 +703,16 @@ export const ELISE_ADVICE_METADATA_CLIENT_V1 =
  */
 export const ELISE_CONCIERGE_V1 =
   process.env.EXPO_PUBLIC_ELISE_CONCIERGE_V1 === 'true';
+
+/**
+ * Build 42 — Elise Complete the Look entry chip. Default false; no EAS profile
+ * sets it. When true, an Elise conversation opened from a Scanner result offers
+ * one "Complete the look" chip that PRE-FILLS the composer (never auto-sends).
+ * Useful only with the server's ELISE_COMPLETE_THE_LOOK_V1_ENABLED,
+ * ELISE_MULTI_LOOK_V1_ENABLED and ELISE_CONTEXT_NORMALIZATION_V1_ENABLED.
+ */
+export const ELISE_COMPLETE_THE_LOOK_V1 =
+  process.env.EXPO_PUBLIC_ELISE_COMPLETE_THE_LOOK_V1 === 'true';
 /**
  * DEVELOPMENT-ONLY starting route, for runtime QA harnesses.
  *
