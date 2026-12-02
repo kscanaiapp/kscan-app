@@ -52,9 +52,9 @@ import { buildScannerModelEvidence, scannerVisualEvidencePrompt, validateScanner
 import { classifyCommerceMatch } from './matchTier.ts';
 import { annotateMatchConfidence, summarizeMatchConfidence } from './matchConfidence.ts';
 import { isMatchConfidenceEnabled } from './matchConfidenceConfig.ts';
+import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';
 import { evaluateSecondPassEligibility, formatSecondPassShadowLog } from './secondPassEligibility.ts';
 import { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';
-import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';
 import {
   fetchCatalogCandidates,
   adaptCatalogCandidate,

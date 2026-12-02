@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "scanner-b42-second-pass-shadow-primary-integrity-approval-v1",
+  "issue": "Build 42 Visual Intelligence 2.0 A1 selective second-pass eligibility (shadow only)",
+  "baseCommit": "ff2db9b6b85dc3b6473631b5a1a5441e25c0a4e1",
+  "authority": "Build 42 Visual Intelligence 2.0 owner brief (2026-12-01): source implementation behind default-OFF controls; release authority NOT granted. This record makes the exact Scanner-entrypoint edits reviewable; it does not approve merge, deployment or activation.",
+  "note": "Additive exact-digest record chained AFTER the B42 match-confidence record. It does not rewrite the Black-owned baseline, VRI-03, BOBSE, #612 or B42 match-confidence records. The invariant test proves the approved bytes equal the match-confidence-approved bytes plus exactly the edits listed below.",
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "41058333da9d162dbd9c9d07b9db25a8b67d65f738424186c0283bb82592faca",
+      "approvedSha256": "ba087ee0de7f7e003f6d79b62173e5f6fcd9a47919070f65c74e691f079a7c7a",
+      "reason": "B42 VI 2.0 A1: behind SCANNER_SECOND_PASS_SHADOW_V1_ENABLED (default OFF), evaluate second-pass eligibility from identification evidence already computed and write one closed-code log line. No model or provider call; response bytes, ranking, filtering, queries, providers, consent gate and deferred commerce are unchanged in both flag states.",
+      "edits": [
+        {
+          "from": "import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';\nimport {",
+          "to": "import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';\nimport { evaluateSecondPassEligibility, formatSecondPassShadowLog } from './secondPassEligibility.ts';\nimport { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';\nimport {"
+        },
+        {
+          "from": "    const completedNormalizedId = normalizeIdentification(\n      completedResponseWithAttributes.identification as Partial<NormalizedIdentification> | null | undefined,\n    );\n\n    // ── Canonical V2",
+          "to": "    const completedNormalizedId = normalizeIdentification(\n      completedResponseWithAttributes.identification as Partial<NormalizedIdentification> | null | undefined,\n    );\n\n    // B42 VI 2.0 selective second pass -- SHADOW ONLY (default OFF). Decides,\n    // from evidence already computed for this image, whether ONE extra pass\n    // would be justified, and logs closed codes. It makes no model or provider\n    // call and changes nothing in the response.\n    if (isSecondPassShadowEnabled()) {\n      console.log(formatSecondPassShadowLog(requestModeForRoute, evaluateSecondPassEligibility({\n        requestMode: requestModeForRoute,\n        identification: identification ?? null,\n        identity: intelligenceGate?.commerceIdentity ?? null,\n      })));\n    }\n\n    // ── Canonical V2"
+        }
+      ]
+    }
+  },
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "cc95fc5e545e6a6ecf07b0df644595e78d921536d450e62005cea77bb8fba43b",
+    "approvedConsentStrippedSha256": "e1689c9b0bbe36c91419d19c4b6e0a16904c33b1d1235133e6debd088c9d5762"
+  },
+  "evidence": [
+    "supabase/functions/scan-identify/secondPassEligibility.ts",
+    "supabase/functions/scan-identify/secondPassShadowConfig.ts",
+    "supabase/functions/scan-identify/secondPassEligibility.test.ts",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "No recognition-quality improvement is claimed: the shadow only measures trigger frequency",
+    "No execute mode exists; adding a real second inference pass requires a separate approved record and benchmark evidence",
+    "No Staging or Production deployment or activation approval"
+  ]
+}

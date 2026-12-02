@@ -40,6 +40,9 @@ const IDENTIFICATION_AND_RETRIEVAL = [
   'supabase/functions/scan-identify/identityRankingConfig.ts',
   'supabase/functions/scan-identify/listingBrandIdentity.ts',
   'supabase/functions/scan-identify/matchConfidence.ts',
+  // B42 VI 2.0 A1 decides which scans would justify extra identification effort.
+  'supabase/functions/scan-identify/secondPassEligibility.ts',
+  'supabase/functions/scan-identify/secondPassShadowConfig.ts',
   'services/scanIdentification.ts',
   'services/scanIdentificationMapper.ts',
   'services/multiItemCommerce.ts',
