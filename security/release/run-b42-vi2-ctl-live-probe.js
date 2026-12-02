@@ -248,7 +248,7 @@ async function managementQuery(projectRef, token, query) {
   return res.json().catch(() => null);
 }
 
-const LOG_MARKERS = ['second_pass_shadow_v1', 'match_confidence_v1', 'vri03_gemini_usage', '[shopping] provider=', 'elise_advice_outcome', 'elise_context_normalization_outcome', '[stylechat-generate] ok ', 'identity_ranking', 'oc01 '];
+const LOG_MARKERS = ['[stylechat-generate] timeout', 'gemini_attempt_failed', 'gemini_error', 'second_pass_shadow_v1', 'match_confidence_v1', 'vri03_gemini_usage', '[shopping] provider=', 'elise_advice_outcome', 'elise_context_normalization_outcome', '[stylechat-generate] ok ', 'identity_ranking', 'oc01 '];
 
 async function queryLogs(projectRef, token, startIso) {
   const where = LOG_MARKERS.map((m) => `event_message like '%${m.replace(/'/g, "''")}%'`).join(' or ');
@@ -289,6 +289,7 @@ function telemetryFrom(rows) {
       if (j) t.contextNormalization.push(pick(j, ['receivedCount', 'acceptedCount', 'rejectedCount', 'normalizedContextCount', 'sourceTypeCounts', 'warningCodes', 'resolverOutcomeCounts', 'normalizationLatencyMs']));
     } else if (m.includes('[stylechat-generate] ok ')) t.eliseOk.push(pick(kv(m), ['elapsedMs', 'retried', 'fallback', 'tokens']));
     else if (m.includes('identity_ranking')) t.identityRanking += 1;
+    else if (m.includes('[stylechat-generate] timeout') || m.includes('gemini_attempt_failed') || m.includes('gemini_error')) t.providerTimeoutsOrErrors = (t.providerTimeoutsOrErrors ?? 0) + 1;
     else if (m.includes('oc01 ')) t.oc01 += 1;
   }
   return t;
@@ -381,7 +382,7 @@ async function run(env = process.env) {
     s.scan_selected_jacket = summarizeScan(selectedRaw);
   } else notes.push('detection returned no candidate; selected_item skipped');
   const selectedIdent = selectedRaw?.body?.identification;
-  if (selectedIdent && typeof selectedIdent === 'object') {
+  if (selectedIdent && typeof selectedIdent === 'object' && selectedIdent.item_type) {
     const commerceRaw = await scan('commerce', {
       requestMode: 'commerce_only', identification: selectedIdent,
       ...(selectedRaw.body.attributes && typeof selectedRaw.body.attributes === 'object' ? { attributes: selectedRaw.body.attributes } : {}),
@@ -391,7 +392,7 @@ async function run(env = process.env) {
   }
   const logoRaw = await scan('image', image('top.jpg'));
   s.scan_logo_top = summarizeScan(logoRaw);
-  if (logoRaw.body?.identification && typeof logoRaw.body.identification === 'object') {
+  if (logoRaw.body?.identification && typeof logoRaw.body.identification === 'object' && logoRaw.body.identification.item_type) {
     s.scan_commerce_logo_top = summarizeScan(await scan('commerce', {
       requestMode: 'commerce_only', identification: logoRaw.body.identification,
       ...(logoRaw.body.attributes && typeof logoRaw.body.attributes === 'object' ? { attributes: logoRaw.body.attributes } : {}),
@@ -549,7 +550,7 @@ async function run(env = process.env) {
 }
 
 /** Zero-spend: tally provider-error codes in a window. Codes and counts only. */
-const DIAG_MARKERS = ['gemini_attempt_failed', 'gemini_http_error', 'gemini_error', 'gemini_parse_failure', 'gemini_empty', 'gemini_response', 'fallback_after_retry', 'empty_final_text_fallback', 'returned_best_effort', 'gemini_usage', 'commerce_only provider error', 'image commerce provider error', 'second_pass_shadow_v1', 'match_confidence_v1', 'elise_advice_outcome'];
+const DIAG_MARKERS = ['[stylechat-generate] timeout', '[stylechat-generate] error elapsedMs', 'gemini_attempt_failed', 'gemini_http_error', 'gemini_error', 'gemini_parse_failure', 'gemini_empty', 'gemini_response', 'fallback_after_retry', 'empty_final_text_fallback', 'returned_best_effort', 'gemini_usage', 'commerce_only provider error', 'image commerce provider error', 'second_pass_shadow_v1', 'match_confidence_v1', 'elise_advice_outcome'];
 const DIAG_KEYS = ['mode', 'surface', 'attempt', 'model', 'httpStatus', 'kind', 'code', 'status', 'errorCode', 'errorStatus', 'attempts', 'retrying', 'finishReason', 'blockReason', 'request_mode'];
 async function diagnose(env = process.env) {
   assertStagingOnly(env.SUPABASE_STAGING_PROJECT_REF, env.SUPABASE_STAGING_URL);

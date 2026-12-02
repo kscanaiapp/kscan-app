@@ -1,5 +1,4 @@
 {
-  "phase": "diagnose",
-  "kplusFixture": true,
-  "window": { "start": "2026-12-02T02:40:00Z", "end": "2026-12-02T03:30:00Z" }
+  "phase": "activated",
+  "kplusFixture": true
 }
