@@ -474,6 +474,37 @@ Deno.test('PIPELINE: flag OFF is byte-identical to the pre-change pipeline (no k
   assert.equal(before!.looks, null);
 });
 
+Deno.test('PIPELINE: no visual envelope (context normalization OFF) -> flag ON is byte-identical to OFF', async () => {
+  const rows = closetRows();
+  const run = (flags: Record<string, boolean>) =>
+    runEliseAdvicePipeline({
+      message: 'Complete the look',
+      actorId: ACTOR,
+      envelope: null,
+      data: dataSource(rows),
+      flags: flags as typeof ADVICE_ON,
+    });
+  const strip = (r: Awaited<ReturnType<typeof run>>) =>
+    JSON.stringify({
+      ...r,
+      telemetry: {
+        ...r!.telemetry,
+        retrievalLatencyMs: 0,
+        scoringLatencyMs: 0,
+        flagState: { ...r!.telemetry.flagState, completeTheLookV1: undefined },
+        completeTheLookMode: undefined,
+        completeTheLookOwnedRefCount: undefined,
+        completeTheLookMissingRoleCount: undefined,
+      },
+    });
+  const off = await run(ADVICE_ON);
+  const on = await run({ ...ADVICE_ON, completeTheLookV1: true });
+  assert.equal(strip(on), strip(off));
+  assert.equal(on!.intent, 'general_style_advice');
+  assert.equal(on!.completeTheLook, null);
+  assert.equal(on!.telemetry.completeTheLookMode, 'none');
+});
+
 Deno.test('PIPELINE: multiLookV1 OFF keeps Complete the Look OFF even with its own flag on', async () => {
   const result = await runEliseAdvicePipeline({
     message: 'Complete the look',

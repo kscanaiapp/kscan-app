@@ -118,8 +118,16 @@ export async function runEliseAdvicePipeline(input: {
   // on, an explicit request is served by the existing build_outfit intent --
   // owned-first retrieval, gap analysis, no unrequested commerce. Flag off ->
   // classification is unchanged.
+  //
+  // Only when the turn carries visual evidence that can anchor the look (the
+  // envelope exists only with ELISE_CONTEXT_NORMALIZATION_V1). Without one there
+  // is nothing to build around, and rerouting would swap the pre-existing
+  // answer for anchor-less generic looks -- so the turn stays byte-identical.
   const completeTheLookRequested = Boolean(
-    flags.completeTheLookV1 && flags.multiLookV1 && isCompleteTheLookRequest(input.message),
+    flags.completeTheLookV1 &&
+      flags.multiLookV1 &&
+      (input.envelope?.evidence?.length ?? 0) > 0 &&
+      isCompleteTheLookRequest(input.message),
   );
   const intent: EliseAdviceIntent = completeTheLookRequested
     ? 'build_outfit'
