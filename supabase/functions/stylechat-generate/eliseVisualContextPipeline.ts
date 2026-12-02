@@ -196,7 +196,57 @@ function extractCandidates(raw: Record<string, unknown>): unknown[] {
   const collection = isRecord(raw.visualCollection) ? raw.visualCollection : null;
   if (collection && Array.isArray(collection.evidence)) return collection.evidence;
   if (isRecord(raw.visualContext)) return [raw.visualContext];
-  return [];
+  const flat = flatHandoffCandidate(raw);
+  return flat ? [flat] : [];
+}
+
+const FLAT_HANDOFF_DEFAULT_TITLE: Partial<Record<EliseRequestSource, string>> = {
+  camera: 'Scanned item',
+  upload: 'Uploaded item',
+  text_scan: 'TextScan result',
+};
+
+const flatText = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value : null;
+
+/**
+ * B42-CTL-06. The released Scanner, TextScan and room-detail handoffs send a
+ * FLAT context: top-level category / color / silhouette / material /
+ * descriptors / analysisText / query, and no visualContext or
+ * visualCollection. The legacy parser renders those fields, but without this
+ * projection the typed envelope saw zero evidence, so turning context
+ * normalization on silently dropped the scanned garment from the prompt.
+ *
+ * The projection is ONE evidence item carrying no ids, so it can never be
+ * resolved to a server resource and never becomes owned: applyResolution
+ * keeps it at its provisional relationship (scanned / uploaded / discovered,
+ * or unknown for Closet and room labels) with client-metadata trust. Every
+ * field still passes through parseRawEvidence's bounds; nothing image-shaped
+ * is copied.
+ */
+function flatHandoffCandidate(raw: Record<string, unknown>): Record<string, unknown> | null {
+  const category = flatText(raw.category);
+  const color = flatText(raw.color);
+  const silhouette = flatText(raw.silhouette);
+  const material = flatText(raw.material);
+  const analysisText = flatText(raw.analysisText);
+  const query = flatText(raw.query);
+  const descriptors = Array.isArray(raw.descriptors)
+    ? raw.descriptors.filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
+    : [];
+  if (!category && !color && !silhouette && !material && !analysisText && !query && !descriptors.length) {
+    return null;
+  }
+  const title = category ?? query ?? FLAT_HANDOFF_DEFAULT_TITLE[mapRequestSource(raw)] ?? 'Shared item';
+  return {
+    title,
+    ...(analysisText ? { summary: analysisText } : query && query !== title ? { summary: query } : {}),
+    ...(category ? { category } : {}),
+    ...(color ? { colors: [color] } : {}),
+    ...(material ? { materials: [material] } : {}),
+    ...(silhouette ? { silhouette } : {}),
+    ...(descriptors.length ? { styleAttributes: descriptors } : {}),
+  };
 }
 
 function emptyEvidence(): Omit<
