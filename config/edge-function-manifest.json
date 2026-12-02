@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-11-23T18:37:28.177Z",
-    "generatedFromGitSha": "27c3a0d80e3299bd7d445aa72a6ca7a724b21e91"
+    "generatedAtUtc": "2026-12-02T00:09:15.065Z",
+    "generatedFromGitSha": "ff2db9b6b85dc3b6473631b5a1a5441e25c0a4e1"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -732,10 +732,10 @@
         "remoteSpecifiers": [
           "npm:@supabase/supabase-js@2"
         ],
-        "bundleFileCount": 58,
-        "treeFileCount": 99,
-        "bundleHash": "b79e192f3b7b6c79dd397075f49a9539a73f3b69a69c58e95e28fede334e0800",
-        "treeHash": "6cd1be6bb926746c5adb805b6ab21b6fe2975b486e7f3b005e2bfd62b3d695c4",
+        "bundleFileCount": 60,
+        "treeFileCount": 102,
+        "bundleHash": "e73ed797febcb43e7368f07bb4c5489728605ffe093bad77f739b2b3b8f27b88",
+        "treeHash": "601d3a97724920df9be27da28bb37d56674b302f1d8f1d02b5b9deafaad4b084",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -974,7 +974,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/index.ts",
-            "sha256": "41058333da9d162dbd9c9d07b9db25a8b67d65f738424186c0283bb82592faca",
+            "sha256": "ce566b3fbb1356293e01849c455229f373ace5dba4344604f80ec87db9a8b918",
             "bundle": true
           },
           {
@@ -1160,6 +1160,21 @@
           {
             "path": "supabase/functions/scan-identify/scannerVisualEvidence.ts",
             "sha256": "b9c888ad412968492504ffdceafe8c9f4db7dd13b59476df3d2cd058e80686b7",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/secondPassEligibility.test.ts",
+            "sha256": "b945f11e3ad1c8520c305bb0f3c51c18eabd0c2e52aa046cbd2a920cc9a91d79",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/scan-identify/secondPassEligibility.ts",
+            "sha256": "f46feda740e5ae0874e05df9ba68c5f475a7e8bc3758ea520334eac8e08b9f9e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/secondPassShadowConfig.ts",
+            "sha256": "b8016fb943898e0fa4ef80d770884be1941488b7864b2efdffe71bbb3c27bab7",
             "bundle": true
           },
           {

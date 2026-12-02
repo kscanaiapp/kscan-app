@@ -52,6 +52,8 @@ import { buildScannerModelEvidence, scannerVisualEvidencePrompt, validateScanner
 import { classifyCommerceMatch } from './matchTier.ts';
 import { annotateMatchConfidence, summarizeMatchConfidence } from './matchConfidence.ts';
 import { isMatchConfidenceEnabled } from './matchConfidenceConfig.ts';
+import { evaluateSecondPassEligibility, formatSecondPassShadowLog } from './secondPassEligibility.ts';
+import { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';
 import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';
 import {
   fetchCatalogCandidates,
@@ -3602,6 +3604,18 @@ Deno.serve(async (req) => {
     const completedNormalizedId = normalizeIdentification(
       completedResponseWithAttributes.identification as Partial<NormalizedIdentification> | null | undefined,
     );
+
+    // B42 VI 2.0 selective second pass -- SHADOW ONLY (default OFF). Decides,
+    // from evidence already computed for this image, whether ONE extra pass
+    // would be justified, and logs closed codes. It makes no model or provider
+    // call and changes nothing in the response.
+    if (isSecondPassShadowEnabled()) {
+      console.log(formatSecondPassShadowLog(requestModeForRoute, evaluateSecondPassEligibility({
+        requestMode: requestModeForRoute,
+        identification: identification ?? null,
+        identity: intelligenceGate?.commerceIdentity ?? null,
+      })));
+    }
 
     // ── Canonical V2 normalization (Phase 2B.1) ─────────────────────────────
     // ONE normalized result. The legacy fields built above and the V2 result
