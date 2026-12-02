@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { parseEliseCommerceResults, toEliseCommerceBlock } from '../services/style-chat/eliseCommerceResults';
+import { parseOptionCDelivery, toOptionCBlock } from '../services/style-chat/optionCConfirmation';
 import { EdgeStyleChatProvider } from '../services/style-chat/providers/edgeStyleChatProvider';
 import { ELISE_CONCIERGE_V1 } from '../constants/featureFlags';
 import { buildConciergeResult } from '../services/concierge/conciergeModel';
@@ -849,6 +850,14 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
           explanationBlocks.push(
             toEliseCommerceBlock(commerceResults) as unknown as StyleChatUiBlock,
           );
+        }
+
+        // Option C (default OFF): a proposed Watchlist save awaiting the
+        // customer's confirmation. Validated here once; nothing is saved
+        // until the customer approves on the inline card.
+        const optionCProposal = parseOptionCDelivery(result.optionCProposal);
+        if (optionCProposal) {
+          explanationBlocks.push(toOptionCBlock(optionCProposal) as unknown as StyleChatUiBlock);
         }
 
         // v2 validated structured actions persist alongside the assistant

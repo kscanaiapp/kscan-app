@@ -194,6 +194,8 @@ function createHarness(options = {}) {
     '../services/actorScope': actorScope,
     // OC-01 product results: not under test here (covered by eliseCommerceResults.test.js).
     '../services/style-chat/eliseCommerceResults': { parseEliseCommerceResults: () => null, toEliseCommerceBlock: (r) => r },
+    // Option C delivery: not under test here (covered by optionCConfirmationClient.test.js).
+    '../services/style-chat/optionCConfirmation': { parseOptionCDelivery: () => null, toOptionCBlock: (d) => d },
     '../services/style-chat/eliseConversationFrame': loadTsModule(
       'services/style-chat/eliseConversationFrame.ts',
       {},

@@ -740,6 +740,8 @@ function createHookHarness({ history = [], reply = 'Loafers keep it polished.', 
     '../services/style-chat/eliseConversationFrame': frameModule,
     // OC-01 product results: not under test here (covered by eliseCommerceResults.test.js).
     '../services/style-chat/eliseCommerceResults': { parseEliseCommerceResults: () => null, toEliseCommerceBlock: (r) => r },
+    // Option C delivery: not under test here (covered by optionCConfirmationClient.test.js).
+    '../services/style-chat/optionCConfirmation': { parseOptionCDelivery: () => null, toOptionCBlock: (d) => d },
     '../services/style-chat/eliseConversationTelemetry': telemetryModule,
     '../services/commerceHydration': {
       fetchDeferredCommerce: async () => { throw new Error('Commerce transport must not be reached directly'); },

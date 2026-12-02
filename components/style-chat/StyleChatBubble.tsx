@@ -7,6 +7,8 @@ import type { StyleChatMessage } from '../../services/style-chat/types';
 import { StyleChatUiBlockView } from './StyleChatUiBlock';
 import { StyleChatActionCards } from './StyleChatActionCards';
 import { EliseCommerceResultsBlock } from './EliseCommerceResultsBlock';
+import { EliseOptionCProposalBlock } from './EliseOptionCProposalBlock';
+import { OPTION_C_BLOCK_TYPE, parseOptionCBlock } from '../../services/style-chat/optionCConfirmation';
 import {
   ELISE_COMMERCE_BLOCK_TYPE,
   parseEliseCommerceBlock,
@@ -30,7 +32,7 @@ import { isEligibleForStyleFeedback } from '../../services/signature-style/signa
 // /legacy, like every Closet media module: the Concierge image resolver needs the
 // async getInfoAsync contract, which the bare SDK 54 entry only stubs with a throw.
 import * as FileSystem from 'expo-file-system/legacy';
-import { ELISE_CONCIERGE_V1 } from '../../constants/featureFlags';
+import { ELISE_CONCIERGE_V1, OPTION_C_CONFIRMATION_CLIENT_V1 } from '../../constants/featureFlags';
 import { ConciergeEvidenceBlock } from '../concierge/ConciergeEvidenceBlock';
 import {
   conciergeOwnerIdFromUserKey,
@@ -281,6 +283,14 @@ export function StyleChatBubble({
                 const results = parseEliseCommerceBlock(block);
                 return results ? (
                   <EliseCommerceResultsBlock key={`commerce-${i}`} results={results} />
+                ) : null;
+              }
+
+              // Option C: re-validated on render; flag OFF renders nothing.
+              if (block?.type === OPTION_C_BLOCK_TYPE) {
+                const delivery = OPTION_C_CONFIRMATION_CLIENT_V1 ? parseOptionCBlock(block) : null;
+                return delivery ? (
+                  <EliseOptionCProposalBlock key={`option-c-${i}`} delivery={delivery} />
                 ) : null;
               }
 
