@@ -20,16 +20,13 @@
  * lifetime; there is no rehydration from an unverified source).
  */
 import {
+  type Actor,
   AuthorizationError,
-  canonical,
   type Intent,
   type Target,
 } from "./contracts.ts";
-import type { Actor } from "./contracts.ts";
+import { targetFromProduct } from "./authorityEvidence.ts";
 import type { ReferenceStore } from "../readOnlyTools/sessionStore.ts";
-import { watchProviderForUrl } from "../../../scan-identify/watchlistCapability.ts";
-import { normalizeUrl } from "../../../scan-identify/shoppingProvider.ts";
-import { canonicalizeUrlForIdentity } from "../../../scan-identify/qualityTuneCommerce.ts";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,14 +34,6 @@ const REF =
   /^p_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const LOAD_TIMEOUT_MS = 3_000;
 
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 const unavailable = (): never => {
   throw new AuthorizationError("stale_target");
 };
@@ -85,24 +74,7 @@ export function createOc01TargetResolver(input: TargetResolverInput) {
     }
     const match = refs.find((r) => r.product.ref === ref);
     if (!match) return unavailable();
-    const product = match.product;
-    const t = now();
-    if (!(product.provenance.expiresAt > t)) return unavailable();
-    const url = normalizeUrl(product.productUrl);
-    const identityUrl = canonicalizeUrlForIdentity(url);
-    if (!url || !identityUrl || !watchProviderForUrl(url)) return unavailable();
-    return {
-      kind: "product",
-      recordId: product.ref,
-      productId: `url_sha256:${await sha256Hex(identityUrl)}`,
-      accountId: null,
-      revision: `record_sha256:${await sha256Hex(canonical(product))}`,
-      checkedAt: t,
-      validUntil: product.provenance.expiresAt,
-      provenance: {
-        provider: product.provenance.provider,
-        sourceId: product.provenance.sourceId,
-      },
-    };
+    const target = await targetFromProduct(match.product, now());
+    return target ?? unavailable();
   };
 }

@@ -35,29 +35,17 @@ import {
 import {
   type Actor,
   AuthorizationError,
-  canonical,
   type Capability,
-  POLICY,
   REGISTRY,
 } from "./contracts.ts";
+import {
+  AUTHORITY_BINDING_VERSION,
+  type ConsentEpoch,
+  type EntitlementEpoch,
+  permissionEpoch,
+} from "./authorityEvidence.ts";
+export { AUTHORITY_BINDING_VERSION, type ConsentEpoch, type EntitlementEpoch };
 import type { PolicyDecision } from "./service.ts";
-
-export const AUTHORITY_BINDING_VERSION = "oc02-authority-v1" as const;
-
-/** Consent permission row identity (ai_processing_permissions). */
-export type ConsentEpoch = {
-  granted: boolean;
-  policyVersion: string;
-  revision: number;
-} | null;
-/** Entitlement identity: the boolean authority plus the row fields that change on grant/lapse/revoke. */
-export type EntitlementEpoch = {
-  active: boolean;
-  status: string | null;
-  expiresAt: string | null;
-  revokedAt: string | null;
-  updatedAt: string | null;
-};
 
 export type AuthorityPorts = {
   requireUser: (
@@ -72,15 +60,6 @@ export type AuthorityPorts = {
 
 /** Capabilities this binding will ever report as permitted. Execution is a separate authority. */
 const PERMITTED: readonly Capability[] = Object.freeze(["save_watchlist"]);
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 const deny = (): never => {
   throw new AuthorizationError("unauthorized");
@@ -144,12 +123,10 @@ export function createAuthorityBindings(ports: AuthorityPorts) {
       consent.revision > 0;
     const entitled = entitlement?.active === true;
     if (!aiConsent || (definition!.entitlement && !entitled)) deny();
-    const permissionRevision = await sha256Hex(canonical({
-      binding: AUTHORITY_BINDING_VERSION,
-      policy: POLICY,
+    const permissionRevision = await permissionEpoch(
       consent,
-      entitlement: definition!.entitlement ? entitlement : null,
-    }));
+      definition!.entitlement ? entitlement : null,
+    );
     return {
       allowed: true,
       permissionRevision,
