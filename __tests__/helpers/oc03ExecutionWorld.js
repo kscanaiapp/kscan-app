@@ -81,6 +81,12 @@ function loadModules() {
         "_shared/corporateIntelligence/optionCRuntime/executionPrincipal.ts",
       ),
     ),
+    ...load(
+      path.join(
+        base,
+        "_shared/corporateIntelligence/optionCRuntime/rolePinnedPool.ts",
+      ),
+    ),
   };
 }
 async function world(
