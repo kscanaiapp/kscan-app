@@ -115,7 +115,7 @@ All 21 real-PostgreSQL scenarios pass. Evidence: `docs/build36/corporate-intelli
 1. Re-converge #782 with the then-current authority tip and re-run exact-head CI and the real-PostgreSQL workflow.
 2. Merge #782 to the authority only when no governed deploy is waiting (authority-tip rule).
 3. **Staging migrations** (single-version governed runs, read-back after each): `20261202052900`, then `20261202052906`.
-4. **Governed entrypoint.** A new Edge Function, or a route in an existing one, that:
+4. **Governed entrypoint** (DONE in the final-integration pass, see §9). A new Edge Function, or a route in an existing one, that:
    - builds `createOptionCRuntime` with a `pg` Pool over the reserved `SUPABASE_DB_URL`;
    - mounts `confirmationHandler`;
    - binds `proposeFromElise` into the Elise turn;
@@ -145,3 +145,57 @@ All 21 real-PostgreSQL scenarios pass. Evidence: `docs/build36/corporate-intelli
 | OTA update | NO |
 | Store submission | NO |
 | Existing parallel Production campaign modified | NO |
+
+## 9. Final integration pass (2026-12-02)
+
+Backend: #782 head after this pass (see the PR). Mobile: draft #783 (base `integration/build35-v1-convergence`).
+
+### What was added
+
+- **`option-c-confirmation`** is a new governed Edge Function: `verify_jwt = true`, 33 governed functions in total.
+  - The channel check requires a Bearer token and the `X-KScan-Client-Capabilities: oc02-confirmation-v1` header, and refuses browser `Origin`.
+  - Identity is memoized per request. Logging is metadata-only, and failure is closed with a 503.
+- **Governed confirmation** (`optionCRuntime/governedConfirmation.ts`):
+  - `present` and `decide` go through the OC-03 executor, so the exact Watchlist write is bound at presentation.
+  - The screen renders only that bound write. Approval must echo `executionHash`.
+  - After approval, and only while the execution stage is ON, the server hands off and executes. `execute` resumes after a lost response, and `status` never writes.
+- **Execution principal** (`executionPrincipal.ts`): an in-process principal. A request minted by the server carries the purpose. No secret exists, and a customer request can never act as the principal.
+- **Physical connections** (`livePool.ts` + `rolePinnedPool.ts`): this is the only module that holds the driver or the reserved database URL.
+  - Every transaction runs `SET LOCAL ROLE service_role` after `BEGIN` and verifies it with `current_user`.
+  - A privilege-inventory test pins the module and its two reachers.
+- **Elise bridge in `stylechat-generate`:**
+  - A capable client with live OC-01 cards, a save request (nothing else unsupported), the `proposals` stage ON and a save-mode planner that names exactly one card together produce an OC-02 proposal.
+  - The model receives guidance only. The client receives `optionCProposal` (`oc02-proposal-delivery-v1`).
+  - A completion claim in the reply is replaced by server copy.
+- **Mobile (#783):** an inline confirmation card behind `OPTION_C_CONFIRMATION_CLIENT_V1` (default OFF). It shows "Saved" only with OC-03 evidence.
+
+### Ledger additions
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| B42-OC-INT-03 | P2 | The runtime composed the OC-02-only confirmation handler, which approves without creating the OC-03 binding, so every approval would end in `confirmation_required` | Repaired: the governed handler goes through the executor's present and decide |
+| B42-OC-INT-04 | P2 | A turn the save-mode planner judged NOT to be a save returned the commerce decline, hijacking ordinary styling talk | Repaired: falls through to the unchanged path; regression test |
+| B42-OC-ERR-01 | P4 | The OC-03 coordinator collapses OC-02 error codes to `authorization_invalid` (409) | Recorded. The client shows generic "expired or handled" copy |
+| B42-OC-DB-01 | P5 | The login's membership in `service_role` and the TLS mode on the reserved URL are proven only on real PostgreSQL 17, not on the managed host | Verify at the first Staging call. A failure is closed (`execution_role_unverified`) |
+| B42-OC-LEGACY-01 | P6 | The OC-02-only `confirmationHandler.ts` is retained but no longer composed | Cleanup candidate |
+| B42-OC-REPLAY-01 | P6 | Replaying `decide` after the approval was consumed returns 409 | By design. The client resumes with `execute` (same operation id) |
+
+### Evidence
+
+- **Real PostgreSQL 17.12** (isolated Actions workflow `option-c-real-postgres.yml`): 23/23. This adds two scenarios:
+  - **Role-pinned pool:** a privileged login runs as `service_role` inside each transaction and is never leaked. Ledger and audit DELETE, audit UPDATE and DDL are denied with 42501.
+  - **Governed confirmation over the pinned pool:** executes once, the written row equals the displayed title, and resume is idempotent with status 200. With execution OFF, approval is refused with 404 and nothing is written.
+- **Deno:**
+  - stylechat-generate: 499 at the bridge checkpoint, plus the INT-04 regression test.
+  - Shared Option C and entrypoint: 513/513.
+  - Privilege inventory: 20/20.
+- **Node:** PGlite governed confirmation 11/11; OC-03 14/14.
+- **Mobile:** 3157 pass, 0 fail across every affected suite; `tsc` clean.
+
+### Remaining (in order)
+
+1. Exact-head CI on #782. Owner approval in chat, then merge to the authority (authority-tip rule).
+2. Staging migrations `20261202052900`, then `20261202052906`, each with a read-back.
+3. Staging deploy of `option-c-confirmation` and `stylechat-generate`.
+4. Synthetic-account activation and live hostile certification. Then roll the stages back to OFF.
+5. Production promotion package (private) and the Build 42 manager handoff.
