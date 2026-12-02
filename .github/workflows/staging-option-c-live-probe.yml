@@ -1,0 +1,63 @@
+# Option C (Build 42) Staging live certification: Elise-proposed Watchlist
+# save -> customer confirmation -> OC-03 execution, with hostile controls,
+# kill switches and an unconditional rollback (security/release/run-option-c-live-probe.js).
+#
+# Follows the live-probe pattern (staging-elise-dominant-garment-live-probe.yml):
+# staging environment, one narrow script, sanitized JSON artifact. The push
+# trigger is scoped to exactly this test branch so the workflow self-registers;
+# it cannot be pointed at Production (the script refuses the production ref
+# and URL before any network call).
+#
+# Side effects are temporary and reverted in a finally block: the three
+# Option C app_config stages, one synthetic chat session and reference, one
+# Watchlist row, a temporary K+ grant only if the synthetic account lacks one.
+# Paid calls: one Elise turn.
+
+name: K Scan Staging Option C Live Certification
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - test/option-c-staging-live-probe-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kscan-option-c-live-probe
+  cancel-in-progress: false
+
+jobs:
+  live-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+
+      - name: Run the Option C live certification
+        env:
+          SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+          SUPABASE_STAGING_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAGING_SYNTHETIC_ACTIVE_EMAIL: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_EMAIL }}
+          STAGING_SYNTHETIC_ACTIVE_PASSWORD: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_PASSWORD }}
+        run: node security/release/run-option-c-live-probe.js
+
+      - name: Print sanitized evidence
+        if: always()
+        run: test -s option-c-live-probe-report.json && cat option-c-live-probe-report.json
+
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: option-c-live-probe-${{ github.run_id }}
+          path: option-c-live-probe-report.json
+          if-no-files-found: warn
+          retention-days: 30
