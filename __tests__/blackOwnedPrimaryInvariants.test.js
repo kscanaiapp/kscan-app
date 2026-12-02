@@ -10,6 +10,7 @@ const bobseApproval = require('../config/bobse-primary-integrity-approval.json')
 const scanner612Approval = require('../config/scanner-612-primary-integrity-approval.json');
 const b42Approval = require('../config/scanner-b42-match-confidence-primary-integrity-approval.json');
 const rankingApproval = require('../config/scanner-b42-identity-ranking-primary-integrity-approval.json');
+const secondPassApproval = require('../config/scanner-b42-second-pass-shadow-primary-integrity-approval.json');
 const digest = (source) => crypto.createHash('sha256').update(source).digest('hex');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 
@@ -44,6 +45,31 @@ function stripB42(file, source) {
     out = out.replace(edit.to, edit.from);
   }
   return out;
+}
+
+/**
+ * B42 VI 2.0 second-pass SHADOW is an additive record chained AFTER the B42
+ * match-confidence record. Reversing exactly its listed edits (each must occur
+ * once) must reproduce the match-confidence-approved bytes, so it cannot hide
+ * any other Scanner entrypoint change.
+ */
+function stripSecondPass(file, source) {
+  const record = secondPassApproval.approvedFiles[file];
+  if (!record) return source;
+  let out = source;
+  for (const edit of record.edits) {
+    assert.equal(out.split(edit.to).length - 1, 1, 'second-pass edit must occur exactly once: ' + file);
+    out = out.replace(edit.to, edit.from);
+  }
+  return out;
+}
+
+function restoreSecondPass(file, source, approvedSha256) {
+  assert.equal(digest(source), approvedSha256, 'unapproved second-pass Scanner source drift: ' + file);
+  const restored = stripSecondPass(file, source);
+  assert.equal(digest(restored), b42Approval.approvedFiles[file].approvedSha256,
+    'second-pass record hides additional edits: ' + file);
+  return restored;
 }
 
 function restoreScanner612(file, source, approvedSha256) {
@@ -89,6 +115,8 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
   assert.deepEqual(Object.keys(scanner612Approval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
   assert.equal(b42Approval.baseCommit, 'e58125a2002efc0d494c329c0a766486b847666f');
   assert.deepEqual(Object.keys(b42Approval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
+  assert.equal(secondPassApproval.baseCommit, 'ff2db9b6b85dc3b6473631b5a1a5441e25c0a4e1');
+  assert.deepEqual(Object.keys(secondPassApproval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
   assert.equal(rankingApproval.baseCommit, '9fdf4e2c01cb883b02cb70d9b5502218dab57adc');
   assert.deepEqual(Object.keys(rankingApproval.approvedFiles), ['supabase/functions/scan-identify/qualityTuneCommerce.ts']);
   assert.deepEqual(Object.keys(bobseApproval.approvedFiles).sort(), [
@@ -111,7 +139,14 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
         let pre612 = source;
         if (b42) {
           assert.equal(b42.priorSha256, scanner612.approvedSha256, 'B42 must chain from the #612 snapshot: ' + file);
-          pre612 = restoreScanner612(file, source, b42.approvedSha256);
+          const secondPass = secondPassApproval.approvedFiles[file];
+          let preSecondPass = source;
+          if (secondPass) {
+            assert.equal(secondPass.priorSha256, b42.approvedSha256, 'second pass must chain from the B42 snapshot: ' + file);
+            preSecondPass = restoreSecondPass(file, source, secondPass.approvedSha256);
+            assert.ok(secondPass.reason.length > 40);
+          }
+          pre612 = restoreScanner612(file, preSecondPass, b42.approvedSha256);
           assert.ok(b42.reason.length > 40);
         }
         assert.equal(scanner612.priorSha256, expansion.bobseSha256, '#612 must chain from the BOBSE snapshot: ' + file);
@@ -155,7 +190,7 @@ test('B42 identity-ranking restoration rejects unlisted and duplicated changes',
 
 test('B42 source restoration rejects unlisted and duplicated changes', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = read(file);
+  const source = stripSecondPass(file, read(file));
   const approval = b42Approval.approvedFiles[file];
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
   assert.throws(() => restoreScanner612(file, changed, approval.approvedSha256), /unapproved B42 Scanner source drift/);
@@ -188,8 +223,12 @@ test('consent promotion stays byte-pinned with explicitly approved VRI-03 additi
   assert.equal(bobseApproval.consentPromotion.priorConsentStrippedSha256, vriApproval.consentPromotion.vri03ConsentStrippedSha256);
   assert.equal(scanner612Approval.consentPromotion.priorConsentStrippedSha256, bobseApproval.consentPromotion.bobseConsentStrippedSha256);
   assert.equal(b42Approval.consentPromotion.priorConsentStrippedSha256, scanner612Approval.consentPromotion.approvedConsentStrippedSha256);
-  assert.equal(digest(original), b42Approval.consentPromotion.approvedConsentStrippedSha256);
-  const pre612 = stripB42('supabase/functions/scan-identify/index.ts', original);
+  assert.equal(secondPassApproval.consentPromotion.priorConsentStrippedSha256, b42Approval.consentPromotion.approvedConsentStrippedSha256);
+  assert.equal(digest(original), secondPassApproval.consentPromotion.approvedConsentStrippedSha256);
+  const preSecondPass = stripSecondPass('supabase/functions/scan-identify/index.ts', original);
+  assert.equal(digest(preSecondPass), b42Approval.consentPromotion.approvedConsentStrippedSha256,
+    'the B42 consent snapshot must remain reproducible after reversing the second-pass record');
+  const pre612 = stripB42('supabase/functions/scan-identify/index.ts', preSecondPass);
   assert.equal(digest(pre612), scanner612Approval.consentPromotion.approvedConsentStrippedSha256,
     'the #612 consent snapshot must remain reproducible after reversing B42');
   assert.equal(
@@ -206,4 +245,19 @@ test('consent promotion stays byte-pinned with explicitly approved VRI-03 additi
   assert.match(flags, /const inCohort = masterEnabled && cohortBucket !== null && cohortBucket < cohortPercent/);
   assert.match(flags, /subFlags\[sub\] = inCohort && strictTrue\(envGet\(VRI03_SUB_FLAG_ENV\[sub\]\)\)/);
   assert.equal(source.includes("from '../_shared/vri03/scanImprovementsFlag.ts'"), true);
+});
+
+test('B42 second-pass shadow restoration rejects unlisted and duplicated changes', () => {
+  const file = 'supabase/functions/scan-identify/index.ts';
+  const source = read(file);
+  const approval = secondPassApproval.approvedFiles[file];
+  assert.equal(digest(restoreSecondPass(file, source, approval.approvedSha256)), b42Approval.approvedFiles[file].approvedSha256);
+  const changed = source + '\n// unexpected Scanner entrypoint edit\n';
+  assert.throws(() => restoreSecondPass(file, changed, approval.approvedSha256), /unapproved second-pass Scanner source drift/);
+  assert.throws(() => restoreSecondPass(file, changed, digest(changed)), /second-pass record hides additional edits/);
+  const duplicate = source + approval.edits[1].to;
+  assert.throws(() => restoreSecondPass(file, duplicate, digest(duplicate)), /second-pass edit must occur exactly once/);
+  // The shadow record may only touch the Scanner entrypoint, and only additively.
+  for (const edit of approval.edits) assert.ok(edit.to.startsWith(edit.from.split('\n')[0]));
+  assert.doesNotMatch(approval.edits.map((e) => e.to).join('\n'), /callGemini|fetch\(|await /);
 });
