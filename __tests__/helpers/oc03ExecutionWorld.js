@@ -171,12 +171,12 @@ async function world(
     );
     await db.exec(
       read(
-        "docs/build36/corporate-intelligence-v2/20261104163311_oc02_customer_authorization_proposed.sql",
+        "supabase/migrations/20261202052900_oc02_customer_authorization.sql",
       ),
     );
     await db.exec(
       read(
-        "docs/build36/corporate-intelligence-v2/20261104171120_oc03_governed_watch_execution_proposed.sql",
+        "supabase/migrations/20261202052906_oc03_governed_watch_execution.sql",
       ),
     );
   }
@@ -278,10 +278,11 @@ async function world(
   const verifyExecutionPrincipal = async () => {
     if (!principal) throw Error("not_execution_principal");
   };
+  const repository = new modules.PostgresRepository(database);
   const authorization = modules.createAuthorizationService({
     enabled: () => authEnabled,
     database,
-    repository: new modules.PostgresRepository(database),
+    repository,
     authenticate,
     assertActive: async (a) => {
       const p = await database.transaction((sql) => lockAuthorization(sql, a));
@@ -361,6 +362,7 @@ async function world(
   return {
     db,
     database,
+    repository,
     deps,
     authorization,
     get executor() {

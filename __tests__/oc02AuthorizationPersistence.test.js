@@ -70,14 +70,15 @@ async function database(location) {
   await db.exec(
     "create role anon; create role authenticated; create role service_role",
   );
-  const schema = await fs.readFile(
-    path.join(
-      ROOT,
-      "docs/build36/corporate-intelligence-v2/20261104163311_oc02_customer_authorization_proposed.sql",
-    ),
-    "utf8",
+  // Governed migrations (Option C convergence). OC-02 proposals cascade from auth.users.
+  await db.exec(
+    `create schema auth; create table auth.users(id uuid primary key);
+     insert into auth.users values('${A}'),('${B}');`,
   );
-  await db.exec(schema);
+  for (const file of [
+    "supabase/migrations/20261202052900_oc02_customer_authorization.sql",
+    "supabase/migrations/20261202052906_oc03_governed_watch_execution.sql",
+  ]) await db.exec(await fs.readFile(path.join(ROOT, file), "utf8"));
   await db.exec("set role service_role");
   return db;
 }

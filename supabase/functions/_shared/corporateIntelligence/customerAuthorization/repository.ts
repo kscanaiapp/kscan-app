@@ -246,8 +246,13 @@ export class PostgresRepository implements Repository {
   }
   async purge(_now: number): Promise<number> {
     return await this.db.transaction(async (sql) => {
+      // Retention cleanup never removes a proposal whose OC-03 execution is not yet
+      // terminal: the cascade would drop the binding that reconciliation needs.
+      // Execution evidence (oc03_execution.ledger) has no FK to proposals and keeps
+      // its own retention; a purged proposal can never be presented, approved,
+      // handed off or executed again (every path loads it first).
       const result = await sql.query(
-        "delete from oc02_authorization.proposals where retain_until <= extract(epoch from clock_timestamp())*1000 returning id",
+        "delete from oc02_authorization.proposals p where p.retain_until <= extract(epoch from clock_timestamp())*1000 and not exists (select 1 from oc03_execution.ledger l where l.proposal_id = p.id and l.state in ('reserved','executing','outcome_uncertain')) returning p.id",
       );
       await sql.query(
         "delete from oc02_authorization.limits where minute < date_trunc('minute',clock_timestamp())",
