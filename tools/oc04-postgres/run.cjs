@@ -929,6 +929,166 @@ async function main() {
       }
       return { droppedHttpResponses: 1, mutationCalls: c.w.rpcCalls };
     });
+    await test("role-pinned pool: a privileged login is narrowed to service_role per transaction and never leaks", async () => {
+      const c = await env.createCase("rolepin", { rolePinned: true });
+      const inside = await c.driver.transaction(async (sql) =>
+        (await sql.query(
+          "select current_user as role, session_user as login",
+        )).rows[0]
+      );
+      assert.deepEqual(inside, { role: "service_role", login: "postgres" });
+      // SET LOCAL ends with the transaction: the same physical connections
+      // are back to the bootstrap login with no session role.
+      const raw = await c.pool.connect();
+      try {
+        assert.equal(
+          (await raw.query("select current_user as role")).rows[0].role,
+          "postgres",
+        );
+      } finally {
+        raw.release();
+      }
+      // The reviewed grants apply inside every transaction.
+      const denied = [];
+      for (const statement of [
+        "delete from oc03_execution.ledger",
+        "delete from oc03_execution.audit",
+        "update oc03_execution.audit set metadata = metadata",
+        "create table public.oc_rolepin_probe(x int)",
+      ]) {
+        await assert.rejects(
+          c.driver.transaction((sql) => sql.query(statement)),
+          (e) => {
+            denied.push({ statement, code: e.code });
+            return e.code === "42501";
+          },
+          statement,
+        );
+      }
+      return { inside, denied };
+    });
+    await test("governed confirmation over the role-pinned pool: present, approve, execute once; replay and kill switch", async () => {
+      const c = await env.createCase("confirm", { rolePinned: true });
+      const { w, modules: m } = c;
+      const current = actor(A);
+      const controls = { proposals: true, authorization: true, execution: true };
+      const principal = m.createExecutionPrincipal();
+      const service = m.createAuthorizationService({
+        enabled: () => true,
+        repository: new m.PostgresRepository(w.database),
+        authenticate: async () => current,
+        assertActive: async () => {
+          assert.equal(
+            (await w.database.transaction((sql) =>
+              w.deps.lockAuthorization(sql, current)
+            )).accountActive,
+            true,
+          );
+        },
+        authorize: () =>
+          w.database.transaction((sql) => w.deps.lockAuthorization(sql, current)),
+        resolveTarget: (_a, _intent, previous) =>
+          w.database.transaction((sql) =>
+            w.deps.lockProduct(sql, current, previous ?? { recordId: "record-1" })
+          ).then((p) => p.target),
+        verifyCustomerOperation: async () => {},
+        verifyHandoffService: principal.verifyHandoffService,
+      });
+      const executor = () =>
+        Promise.resolve(m.createGovernedWatchExecutor({
+          ...w.deps,
+          authenticate: async () => current,
+          enabled: () => controls.execution && w.deps.enabled(),
+          authorizationEnabled: () => controls.authorization,
+          verifyExecutionPrincipal: principal.verifyExecutionPrincipal,
+        }));
+      const handle = m.createGovernedConfirmationHandler({
+        controls: async () => ({ ...controls }),
+        serviceFor: () => service,
+        executor,
+        principal,
+      });
+      const CONV = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+      const post = async (body) => {
+        const res = await handle(
+          new Request("https://synthetic.invalid/option-c-confirmation", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer synthetic",
+            },
+            body: JSON.stringify({ conversationId: CONV, ...body }),
+          }),
+        );
+        return { status: res.status, body: await res.json() };
+      };
+      const presented = async () => {
+        const p = await service.propose(request(), {
+          version: "oc02-authorization-v1",
+          capability: "save_watchlist",
+          arguments: { targetRef: REF },
+        }, crypto.randomUUID());
+        const r = await post({
+          action: "present",
+          proposalId: p.snapshot.id,
+          expectedRevision: 0,
+          operationId: crypto.randomUUID(),
+        });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        return r.body;
+      };
+      const approve = (view, operationId = crypto.randomUUID()) =>
+        post({
+          action: "decide",
+          proposalId: view.proposalId,
+          expectedRevision: view.revision,
+          snapshotHash: view.snapshotHash,
+          operationId,
+          decision: "approve",
+          confirmationToken: view.confirmationToken,
+          executionHash: view.executionHash,
+        });
+      // 1. Approval executes exactly once; the written row is what was displayed.
+      const view = await presented();
+      const approvalOperationId = crypto.randomUUID();
+      const decided = await approve(view, approvalOperationId);
+      assert.equal(decided.status, 200, JSON.stringify(decided.body));
+      assert.equal(decided.body.execution.state, "completed");
+      assert.equal(decided.body.execution.canClaimCompletion, true);
+      assert.equal(await w.count(), 1);
+      const row = (await c.db.query(
+        "select display_title, canonical_url from public.user_commerce_watches",
+      )).rows[0];
+      assert.equal(row.display_title, view.display.title);
+      // 2. A lost response resumes idempotently through `execute`.
+      const resumed = await post({
+        action: "execute",
+        proposalId: view.proposalId,
+        approvalOperationId,
+        approvedRevision: decided.body.revision,
+        snapshotHash: view.snapshotHash,
+        executionHash: view.executionHash,
+      });
+      assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
+      assert.equal(resumed.body.execution.state, "completed");
+      assert.equal(await w.count(), 1);
+      // 3. Kill switch: execution OFF leaves a fresh approval un-executed.
+      const offView = await presented();
+      controls.execution = false;
+      const off = await approve(offView);
+      assert.notEqual(off.body?.execution?.state, "completed");
+      assert.equal(await w.count(), 1);
+      const ledgerRows = (await c.db.query(
+        "select count(*)::int as n from oc03_execution.ledger",
+      )).rows[0].n;
+      assert.equal(ledgerRows, 1);
+      return {
+        executed: decided.body.execution.effect,
+        resumeStatus: resumed.status,
+        killSwitchStatus: off.status,
+        ledgerRows,
+      };
+    });
     await test("PostgreSQL restart preserves reserved ledger and resumes exactly once", async () => {
       const c = await env.createCase("restart");
       const s = await scoped(c, A);

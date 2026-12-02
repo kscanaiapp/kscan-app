@@ -53,7 +53,14 @@ async function* walk(dir: URL): AsyncGenerator<URL> {
 // OC-01 (Build 35 integration, docs/build36/corporate-intelligence-v2/OC-01-READ-ONLY-TOOL-BROKER.md): the read-only
 // broker is reached ONLY through the StyleChat OC-01 orchestration (eliseCommerceTools.ts) and its isolate wiring
 // (eliseCommerceWiring.ts), behind its own default-OFF flag. Never OC-02/OC-03 modules.
+// Build 42 final integration (Option C) adds exactly: the governed confirmation
+// entrypoint (option-c-confirmation/*) and the Elise proposal wiring
+// (eliseOptionC*.ts). index.ts still never imports corporateIntelligence directly.
 const CI04_AUTHORIZED_IMPORTERS = [
+  'option-c-confirmation/handler.test.ts',
+  'option-c-confirmation/index.ts',
+  // Reads the Option C pool's source text for the direct-database confinement test.
+  'scan-identify/phase2b4CrossPath.test.ts',
   'stylechat-generate/corporateIntelligenceV2.handler.test.ts',
   'stylechat-generate/corporateIntelligenceV2.test.ts',
   'stylechat-generate/corporateIntelligenceV2.ts',
@@ -61,6 +68,9 @@ const CI04_AUTHORIZED_IMPORTERS = [
   'stylechat-generate/eliseCommerceTools.test.ts',
   'stylechat-generate/eliseCommerceTools.ts',
   'stylechat-generate/eliseCommerceWiring.ts',
+  'stylechat-generate/eliseOptionCLive.ts',
+  'stylechat-generate/eliseOptionCTurn.ts',
+  'stylechat-generate/eliseOptionCWiring.ts',
   'stylechat-generate/index.ts',
 ];
 

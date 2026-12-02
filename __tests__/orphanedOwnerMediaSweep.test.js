@@ -263,7 +263,10 @@ test('only explicitly governed Edge Functions exist; retained-media sweep stays 
   // HMAC-only offer-code ingestion boundary. Neither belongs to this sweep.
   // Secondary commerce V1 adds black-owned-discovery independently of deletion.
   // Now 32: black-owned-catalog-sync, its scheduled catalog worker, is likewise unrelated.
-  assert.equal(dirs.length, 32, 'no unexplained Edge Function has appeared');
+  // Now 33: option-c-confirmation (Build 42 governed Option C confirmation); it
+  // holds no media and its rows cascade from auth.users, so it is unrelated too.
+  assert.equal(dirs.length, 33, 'no unexplained Edge Function has appeared');
+  assert.ok(dirs.includes('option-c-confirmation'));
   assert.ok(dirs.includes('black-owned-discovery'));
   assert.ok(dirs.includes('black-owned-catalog-sync'));
   assert.ok(dirs.includes('sponsorship-sandbox'));

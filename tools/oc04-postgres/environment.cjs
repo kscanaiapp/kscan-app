@@ -130,8 +130,15 @@ async function createEnvironment() {
     const cases = [];
     async function createCase(
       label,
-      { poolMax = 8, transactionTimeoutMs = 5000, acquireTimeoutMs = 3000 } =
-        {},
+      {
+        poolMax = 8,
+        transactionTimeoutMs = 5000,
+        acquireTimeoutMs = 3000,
+        // Final integration: the worker logs in as the privileged bootstrap
+        // user with NO session role; the production rolePinnedTransactionPool
+        // narrows every transaction to service_role (SET LOCAL after BEGIN).
+        rolePinned = false,
+      } = {},
     ) {
       const database = `oc04_${nonce.slice(0, 8)}_${++caseNumber}`;
       assert.match(database, /^oc04_[a-f0-9]+_\d+$/);
@@ -192,7 +199,7 @@ async function createEnvironment() {
               nonce,
               "Not this disposable database",
             );
-            await c.query("set role service_role");
+            if (!rolePinned) await c.query("set role service_role");
           } catch (e) {
             c.release(true);
             throw e;
@@ -232,11 +239,14 @@ async function createEnvironment() {
           };
         },
       };
-      const driver = modules.createTransactionDatabase(adapterPool, {
-        acquireTimeoutMs,
-        transactionTimeoutMs,
-        emit: (e) => observations.events.push(e),
-      });
+      const driver = modules.createTransactionDatabase(
+        rolePinned ? modules.rolePinnedTransactionPool(adapterPool) : adapterPool,
+        {
+          acquireTimeoutMs,
+          transactionTimeoutMs,
+          emit: (e) => observations.events.push(e),
+        },
+      );
       const db = {
         exec: (sql) =>
           root.query(

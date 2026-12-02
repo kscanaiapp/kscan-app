@@ -153,6 +153,7 @@ const GOVERNED_FUNCTIONS = [
   'vto-generate',
   'reconcile-orphan-media',
   'purchase-import-extract',
+  'option-c-confirmation',
 ];
 
 const FUNCTIONS_ROOT = path.join('supabase', 'functions');

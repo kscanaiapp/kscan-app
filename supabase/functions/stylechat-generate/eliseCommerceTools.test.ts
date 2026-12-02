@@ -577,3 +577,175 @@ Deno.test('live repair: search-handoff destinations are labelled, never presente
   assert.equal(direct.destinationKind, 'merchant');
   assert.equal(handoff.destinationKind, 'shopping_search');
 });
+
+// ── Option C: Elise proposes one Watchlist save; she never performs it ────────
+
+import {
+  enforceOptionCProse,
+  isWatchlistSaveRequest,
+  OPTION_C_FALLBACK_COPY,
+  type OptionCTurnPort,
+} from './eliseOptionCTurn.ts';
+import {
+  PLANNER_RESPONSE_SCHEMA,
+  PLANNER_SAVE_RESPONSE_SCHEMA,
+  PLANNER_SAVE_SYSTEM_TEXT,
+  PLANNER_SYSTEM_TEXT,
+} from './eliseCommerceTools.ts';
+
+function optionCPort(opts: { enabled?: boolean; outcome?: unknown } = {}) {
+  const calls = { enabled: 0, propose: [] as string[] };
+  const port: OptionCTurnPort = {
+    enabled: async () => {
+      calls.enabled++;
+      return opts.enabled ?? true;
+    },
+    propose: async (ref) => {
+      calls.propose.push(ref);
+      return (opts.outcome ?? {
+        status: 'proposal_created',
+        summary: { version: 'oc02-authorization-v1', capability: 'save_watchlist', proposalStatus: 'proposed', requiresCustomerConfirmation: true, executed: false },
+        delivery: { proposalId: '22222222-2222-4222-8222-222222222222', revision: 0, expiresAt: 1_900_000_000_000 },
+      }) as never;
+    },
+  };
+  return { port, calls };
+}
+function schemaPlanner(...outs: Record<string, unknown>[]) {
+  const seen: { system: string; schema: unknown }[] = [];
+  const fn = (async (system: string, _user: string, _t: number, schema?: unknown) => {
+    seen.push({ system, schema });
+    const o = outs.shift() ?? { action: 'none' };
+    return { text: JSON.stringify(o), usage: { promptTokens: 10, outputTokens: 5, thoughtsTokens: 0 } };
+  }) as unknown as PlannerCall;
+  return { fn, seen };
+}
+
+Deno.test('option C: save-request detection excludes every other unsupported action', () => {
+  for (const m of ['Save the second one to my watchlist', 'save it', 'track #2 for me', 'Add the first one to my Watchlist', 'watch number 3', 'save the black one']) {
+    assert.equal(isWatchlistSaveRequest(m), true, m);
+  }
+  for (const m of ['Buy it for me now', 'save it to my closet', 'add it to my cart', 'save #2 and set a price alert', 'order it and save it', 'What goes with a navy blazer?', 'save me some time']) {
+    assert.equal(isWatchlistSaveRequest(m), false, m);
+  }
+});
+
+Deno.test('option C: the default planner text and schema are unchanged; save mode adds exactly one action', () => {
+  assert.equal(PLANNER_RESPONSE_SCHEMA.properties.action.enum.includes('save_watchlist' as never), false);
+  assert.deepEqual(
+    PLANNER_SAVE_RESPONSE_SCHEMA.properties.action.enum,
+    [...PLANNER_RESPONSE_SCHEMA.properties.action.enum, 'save_watchlist'],
+  );
+  assert.notEqual(PLANNER_SAVE_SYSTEM_TEXT, PLANNER_SYSTEM_TEXT);
+  assert.match(PLANNER_SAVE_SYSTEM_TEXT, /"save_watchlist": the customer asks to save/);
+  assert.match(PLANNER_SYSTEM_TEXT, /buy, order, check out, pay, save, track, add to a cart, Watchlist or Closet/);
+  // The default parser never accepts the save action.
+  assert.equal(parsePlannerOutput('{"action":"save_watchlist","result_numbers":[1]}'), null);
+  assert.deepEqual(parsePlannerOutputDetailed('{"action":"save_watchlist","result_numbers":[2]}', { allowSave: true }).plan, { action: 'save_watchlist', resultNumbers: [2] });
+});
+
+Deno.test('option C: a capable client with live cards gets a proposal for exactly the named card, never an effect', T, async () => {
+  const w = world({ env: {} });
+  try {
+    await turn(w, 0, A, CONV_A, 'Find a bomber jacket', plannerReturning({ action: 'find', item_type: 'outerwear', subtype: 'bomber' }));
+    const stored = await w.store.load(A, CONV_A, AbortSignal.timeout(1000));
+    const second = stored.find((r) => r.position === 2)!.product.ref;
+    const { port, calls } = optionCPort();
+    const planner = schemaPlanner({ action: 'save_watchlist', result_numbers: [2] });
+    const r = await turn(w, 0, A, CONV_A, 'Save the second one to my watchlist', planner.fn, { optionC: port });
+    assert.equal(r.plannerAction, 'save_watchlist');
+    assert.equal(r.clientPayload, null, 'no product cards and no read-only decline');
+    assert.deepEqual(calls.propose, [second]);
+    assert.equal(planner.seen[0].system, PLANNER_SAVE_SYSTEM_TEXT);
+    assert.equal(planner.seen[0].schema, PLANNER_SAVE_RESPONSE_SCHEMA);
+    assert.deepEqual(r.optionC?.delivery, {
+      version: 'oc02-proposal-delivery-v1',
+      status: 'awaiting_confirmation',
+      conversationId: CONV_A,
+      proposalId: '22222222-2222-4222-8222-222222222222',
+      revision: 0,
+      expiresAt: 1_900_000_000_000,
+      resultNumber: 2,
+      executed: false,
+    });
+    // The model sees guidance only: no ids, refs, URLs or tokens.
+    assert.match(r.systemAddendum, /PREPARED, not done/);
+    assert.equal(/22222222|p_[0-9a-f]{8}|https?:|token/i.test(r.systemAddendum + r.untrustedSection), false);
+  } finally {
+    w.restore();
+  }
+});
+
+Deno.test('option C: stage OFF, incapable client, no cards, ambiguous choice or other actions keep today\'s behaviour', T, async () => {
+  const w = world({ env: {} });
+  try {
+    // No live cards: the read-only decline, and the stage is never even read.
+    const none = optionCPort();
+    const cold = await turn(w, 0, A, CONV_A, 'save it to my watchlist', plannerReturning(), { optionC: none.port });
+    assert.equal(cold.clientPayload?.status, 'unsupported_action');
+    assert.equal(none.calls.enabled, 0);
+    await turn(w, 0, A, CONV_A, 'Find a bomber jacket', plannerReturning({ action: 'find', item_type: 'outerwear', subtype: 'bomber' }));
+    // Incapable client (no port): unchanged decline.
+    const legacy = await turn(w, 0, A, CONV_A, 'Add it to my Watchlist', plannerReturning());
+    assert.equal(legacy.clientPayload?.status, 'unsupported_action');
+    assert.equal(legacy.optionC, undefined);
+    // Stage OFF: unchanged decline, no proposal.
+    const off = optionCPort({ enabled: false });
+    const offTurn = await turn(w, 0, A, CONV_A, 'Add it to my Watchlist', plannerReturning(), { optionC: off.port });
+    assert.equal(offTurn.clientPayload?.status, 'unsupported_action');
+    assert.equal(off.calls.propose.length, 0);
+    // Buying is never a proposal, and the stage is not read for it.
+    const buy = optionCPort();
+    const bought = await turn(w, 0, A, CONV_A, 'Buy it for me now', plannerReturning(), { optionC: buy.port });
+    assert.equal(bought.clientPayload?.status, 'unsupported_action');
+    assert.equal(buy.calls.enabled, 0);
+    // Two results named: ask which one; nothing proposed.
+    const two = optionCPort();
+    const ambiguous = await turn(w, 0, A, CONV_A, 'save the black one', schemaPlanner({ action: 'save_watchlist', result_numbers: [1, 2] }).fn, { optionC: two.port });
+    assert.equal(ambiguous.optionC?.delivery.status, 'needs_selection');
+    assert.equal(two.calls.propose.length, 0);
+    // Planner says it is really a purchase: read-only decline.
+    const p = optionCPort();
+    const purchase = await turn(w, 0, A, CONV_A, 'save it', schemaPlanner({ action: 'unsupported_action' }).fn, { optionC: p.port });
+    assert.equal(purchase.clientPayload?.status, 'unsupported_action');
+    assert.equal(p.calls.propose.length, 0);
+    // An ordinary styling turn with a capable client never reads the stage.
+    const styling = optionCPort();
+    await turn(w, 0, A, CONV_A, 'What goes with a navy blazer?', plannerReturning(), { optionC: styling.port });
+    assert.equal(styling.calls.enabled, 0);
+  } finally {
+    w.restore();
+  }
+});
+
+Deno.test('option C: non-watchable cards and denied accounts map to closed deliveries', T, async () => {
+  const w = world({ env: {} });
+  try {
+    await turn(w, 0, A, CONV_A, 'Find a bomber jacket', plannerReturning({ action: 'find', item_type: 'outerwear', subtype: 'bomber' }));
+    const nw = optionCPort({ outcome: { status: 'not_watchable', fallback: 'use_existing_save_control', executed: false } });
+    const r1 = await turn(w, 0, A, CONV_A, 'save #1', schemaPlanner({ action: 'save_watchlist', result_numbers: [1] }).fn, { optionC: nw.port });
+    assert.deepEqual(r1.optionC?.delivery, { version: 'oc02-proposal-delivery-v1', status: 'not_watchable', fallback: 'use_existing_save_control', resultNumber: 1, executed: false });
+    const denied = optionCPort({ outcome: { status: 'denied', reason: 'consent_or_entitlement_required', executed: false } });
+    const r2 = await turn(w, 0, A, CONV_A, 'save #1', schemaPlanner({ action: 'save_watchlist', result_numbers: [1] }).fn, { optionC: denied.port });
+    assert.equal(r2.optionC?.delivery.status, 'denied');
+    const throwing: OptionCTurnPort = { enabled: async () => true, propose: () => Promise.reject(new Error('db down')) };
+    const r3 = await turn(w, 0, A, CONV_A, 'save #1', schemaPlanner({ action: 'save_watchlist', result_numbers: [1] }).fn, { optionC: throwing });
+    assert.equal(r3.optionC?.delivery.status, 'unavailable');
+    const enabledThrows: OptionCTurnPort = { enabled: () => Promise.reject(new Error('cfg')), propose: async () => { throw new Error('never'); } };
+    const r4 = await turn(w, 0, A, CONV_A, 'save #1', plannerReturning(), { optionC: enabledThrows });
+    assert.equal(r4.clientPayload?.status, 'unsupported_action', 'control read failure fails closed to today\'s decline');
+  } finally {
+    w.restore();
+  }
+});
+
+Deno.test('option C: Elise can never claim a save happened', () => {
+  for (const claim of ["Done! I've saved it to your Watchlist.", 'It has been added.', 'The jacket is now in your watchlist.', "I'm now tracking it for you.", 'I saved it to your list.']) {
+    const g = enforceOptionCProse(claim, 'awaiting_confirmation');
+    assert.equal(g.replaced, true, claim);
+    assert.equal(g.text, OPTION_C_FALLBACK_COPY.awaiting_confirmation);
+  }
+  for (const ok of ['I\'ve set that up for your Watchlist. Review and confirm to save it.', 'Great pick, it pairs well with dark denim.']) {
+    assert.equal(enforceOptionCProse(ok, 'awaiting_confirmation').replaced, false, ok);
+  }
+});

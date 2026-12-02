@@ -177,6 +177,7 @@ test('committed manifest governs every governed function and the approved projec
     'kplus-revenuecat-pull-reconcile',
     'kplus-revenuecat-webhook',
     'nike-shoe-details',
+    'option-c-confirmation',
     'privacy-correction-request',
     'privacy-data-export',
     'process-account-deletions',
