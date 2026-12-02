@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-02T02:44:48.839Z",
-    "generatedFromGitSha": "587351a13113a7b28aba2f47cd5ad42dd5a6ea48"
+    "generatedAtUtc": "2026-12-02T22:47:44.198Z",
+    "generatedFromGitSha": "303c3ff4d7dacf806e6f9a2f6c5a798f119fb7f4"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -22,6 +22,7 @@
       "kplus-revenuecat-pull-reconcile",
       "kplus-revenuecat-webhook",
       "nike-shoe-details",
+      "option-c-confirmation",
       "privacy-correction-request",
       "privacy-data-export",
       "process-account-deletions",
@@ -735,7 +736,7 @@
         "bundleFileCount": 60,
         "treeFileCount": 102,
         "bundleHash": "d552463d650f838c4b45f68ce7281c7523a129632d4a836a89ffa789c1bdd077",
-        "treeHash": "9b77396c61636e1d4c130daea31897d1e692a84e4d1c762532907eb33ef4b2c6",
+        "treeHash": "1dd51370eb08c81766f4ca64f0c071bd5550d351212d61bf187060d3c4952068",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1059,7 +1060,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/phase2b4CrossPath.test.ts",
-            "sha256": "a12c65e7a3afd871fdb269b28fc66f09036055670ce2d6c6514a1a957fa6272f",
+            "sha256": "dba64da0ae893ebf1c0309944b0c831cde2eb590363a51b724846baef460e268",
             "bundle": false
           },
           {
@@ -3344,6 +3345,330 @@
           {
             "path": "supabase/functions/purchase-import-extract/sensitive.ts",
             "sha256": "b1e81b7dea745fe268d66452dee0765f78e26d60b7474e31940299e719a9fca4",
+            "bundle": true
+          }
+        ]
+      },
+      {
+        "name": "option-c-confirmation",
+        "entry": "supabase/functions/option-c-confirmation/index.ts",
+        "remoteSpecifiers": [
+          "npm:@supabase/supabase-js@2",
+          "npm:pg@8.23.1"
+        ],
+        "bundleFileCount": 61,
+        "treeFileCount": 62,
+        "bundleHash": "8af14753e3c5234f245fc6793f619e6a4ea72f94c45d7f8513171d30050b69f4",
+        "treeHash": "96aada7ae440feae5b651e7041304ff3f24749f66cd7a0b14fc8c3cc83467f51",
+        "files": [
+          {
+            "path": "supabase/functions/_shared/brandSearchExpansion.ts",
+            "sha256": "9148fd9ef95543c6654eada32a3230b363b3b9f0947396ed3c32ee93ebc83616",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/authorityBindings.ts",
+            "sha256": "81745988c17115ac8e8b04ec6776a55063fda83e3d1508ce717d44953a2afc2c",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/authorityEvidence.ts",
+            "sha256": "fd4804a5b466d43c9cff6148456c229ef1dd8d856f7fbeee534be720c2e8d2c7",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/contracts.ts",
+            "sha256": "36a830efa0d05e9f876ff019abcefe8aeaaf77fafd4b8b9460a5611029d21571",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/repository.ts",
+            "sha256": "3f09d35f7bcd6e216a05d85291d3aa6dc9982cb184e8004bf0058b5288d38c02",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/service.ts",
+            "sha256": "531da86544496573e75c82c420c7c8469d10b795e03ae92dfec0c2dd285ec670",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/customerAuthorization/targetResolver.ts",
+            "sha256": "737666fc7babc78369cca442614bd82b24a64bc906a7a3390e6890048e1356b6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/authorityGuards.ts",
+            "sha256": "54c51e6c148eaa8dfe9407b4a27c5eecf8657cb946ce023f508a355c79b01341",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/contracts.ts",
+            "sha256": "046637e6330757669666c2eac43c6e318ae88354863585a88425a8f525974fb6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/coordinator.ts",
+            "sha256": "0b74a4e2714651bf2a0ea535cd34d9f62883f184a3418dc3139ad9198a37d074",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/store.ts",
+            "sha256": "046514289b9043f38f8f87bd0cc11b03504c48981f1f97452d00b59f229b1d3c",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/transactionDriver.ts",
+            "sha256": "7ba745adfe9f6548be8c0abee61eeeaf01f5d9d492bab251aff927090ce9566d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/governedExecution/watchlist.ts",
+            "sha256": "f684def288a68c6ed054744ddbc18af5763b00ab38361cb1cbb4e3bed0857f6d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/optionCRuntime/executionPrincipal.ts",
+            "sha256": "b18fba7592e96134bc175bf8204809c96d8a60fcbb1d03e308dafabbf23186d0",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/optionCRuntime/featureControls.ts",
+            "sha256": "49edeb57dd92209d0162933f3d3decbafd3919c0cf1e326156f6db8e87fe2bf7",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/optionCRuntime/governedConfirmation.ts",
+            "sha256": "26701f54540c20aa87b9f9f572860a62dfb779eb317d642cdcadffaa51cbd7bf",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/optionCRuntime/rolePinnedPool.ts",
+            "sha256": "96114b48dcb8e0fad78c65e6f84f4ba3a04239de68ac9e4c6b70cfe54f1f7d2e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/optionCRuntime/runtime.ts",
+            "sha256": "dff5e6998c9bf5f8896d4e899b744cc338bb0ab41253d0d2830327bfef94bf83",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/readOnlyTools/adapters.ts",
+            "sha256": "82fe21b776f00089a9b6f7453aa46ebdedab42258381e35ab0603c604eee833c",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/readOnlyTools/products.ts",
+            "sha256": "938303ac5278a7106810923257d0e90069a62e15a78062cf02c46bd72aee75b5",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/readOnlyTools/request.ts",
+            "sha256": "89b8b36f4ecfd2ed98b9679be4ee148fd7e8efc3f3865e6b93d91b8bec445058",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/corporateIntelligence/readOnlyTools/sessionStore.ts",
+            "sha256": "702c79f8829d4ca24cadb4c416c23f81f14def5606668727aa042cfd944db9d6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/deletion/common.ts",
+            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/geminiConsent.ts",
+            "sha256": "d1fe78df48e94088a6e8a160eae6d7b4f82655c96dea8313c8f62bcdc6cf72e6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/net/publicHost.ts",
+            "sha256": "d49f6e6d2c7bf0230d4caa6ca1a12f4a6c52451f0fd19f8e5d3fb4092cab8009",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/scanHelpers.ts",
+            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/black-owned-discovery/contracts.ts",
+            "sha256": "fe22c7053c9fe8837d411ae09e7801687d923b5b8fb34ebb91697e9742383022",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/black-owned-discovery/engine.ts",
+            "sha256": "c2a7157ce32ff55275743303b38cc8e7f6cd9545895082cbfded48c33d3c5d76",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/black-owned-discovery/validation.ts",
+            "sha256": "eed59e4f31c9f520d733db0bbb3dc6f49ffc41e4667ef6d8f8ec6185bac57bc9",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/commerce-watch-refresh/watchCurrency.ts",
+            "sha256": "9a0e59509897a4b6be5554a38b37dd1cb294dd67f74c8c20e3552928d56de7fe",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/commerce-watch-refresh/watchRefreshConfig.ts",
+            "sha256": "bdb5a51b52f8de1b1d9032fa31d60488832b9c13de392d5978eb42664b67b7d6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/option-c-confirmation/handler.test.ts",
+            "sha256": "135c4a8a9d61838e6b619c656700cdb39610fd84bf6d8cd0caa1683d8cd8214c",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/option-c-confirmation/handler.ts",
+            "sha256": "5cf2dd582f08216100f60a0f77c54e811a14c948fee4d243646e6687533d6280",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/option-c-confirmation/index.ts",
+            "sha256": "7589eecdd70ffe7b43afa2af3178a46e6c66c6f2839e0120730576ac157fe04e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/brandEvidence.ts",
+            "sha256": "c78b9686331160c46fdaa020a911d7b8c24f40f4d7685e734d9a267358805c7a",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/canonicalCommerce.ts",
+            "sha256": "5848570a2121494800839bcc053d68c182cd8e2376e0b4761f4dbbc779c191f3",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceIdentityConfig.ts",
+            "sha256": "95b7cff9563ab738c7259a5a057e6d708f00d0b38e84ab9863f699e7de25a9e4",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceAgreement.ts",
+            "sha256": "02abec82e5454a255ddc24b4dcdc50455ade1f3b31a60f0e0a7ac22b0b201e00",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceColorMaterial.ts",
+            "sha256": "a30ccc822b96e3a94a681a0edfc8be0d278e9b44947475f6f0140c48bfe42bcf",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceConfig.ts",
+            "sha256": "5415c9b9ce779a5121da64a7c30fdc3484cd0cc7769492d0297aa1f73c18ae17",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceDiversity.ts",
+            "sha256": "8d3594f1c83c4361053ed8814144d927e29306c07553b3e9438ac62e46f96fe6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceFailure.ts",
+            "sha256": "bba5af55a404e6ab16427469651c12315c926721c95c065d9732d4302188771e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
+            "sha256": "5aa2e86906e62304b5fcd05b57f5a211c428c92a2b81b25ead585c44d195768c",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/commerceRetrievalConfig.ts",
+            "sha256": "f14e3f5b363834e39b8ccf353bfbc60ffe5101bf198456ef752f04238daee2a3",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/farfetch3Provider.ts",
+            "sha256": "98c9cafb574e55d969c5cdd4ffa86c209f55629bd69954f56a3868eaba88a792",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/identityRanking.ts",
+            "sha256": "d4729ae0e580ac1853569840fae3bee6a77a9de55bf835a627edf3e8a2d0cfc6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/identityRankingCategory.ts",
+            "sha256": "d58e203cdd8f9f759c4caaf9a71a3e75465795615eb30b82a63503e9e92b773e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/identityRankingConfig.ts",
+            "sha256": "d50850d8486e9a513e53b2fdf8a02a33481405f9b4c3493712e36bd9e2d72c36",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/kicksCrewProvider.ts",
+            "sha256": "e71cc9b2cc1e0dc9e95bd200a5e46c1b22f382c43c1fd7af0c7d1c3b1ae69536",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/listingBrandIdentity.ts",
+            "sha256": "e8379554d5f1fa0f7da0505f859ae04fe1d358a0cac20582f1adf3e1cbf4f011",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/matchConfidence.ts",
+            "sha256": "c368ec218cf4b4022c43bb782870c7b23954fdde14695e4206de4997da515b21",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/matchConfidenceConfig.ts",
+            "sha256": "5bc37e9736b67bede5feb5a8dcca4a1a5d36bac12039227250892a37ef77656f",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/matchTier.ts",
+            "sha256": "d91ee638a69d98e09968f19004c58376c2cb9c82e6e9a67f6b542076f7b91771",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/offerCurrency.ts",
+            "sha256": "617f75b22e66678758d209d48277470f990c971e68b71a4edad232c52f0436ef",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/qualityTuneCommerce.ts",
+            "sha256": "cf615abb8a7a73cf7339b5d184cc917e2a32c5e98431c9389a42ddbcdbb1ecca",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/qualityTuneConfig.ts",
+            "sha256": "a42b08d900327d3cf8d6713aef9d074d5b2680c73ae3b244b767ed814c0aff70",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
+            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/scannerCategoryRoute.ts",
+            "sha256": "27fa543783719298c1bb10c799098ed349b131c8646814a30ba6a07e515eb7a0",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
+            "sha256": "df12749cd97205d781e860f6f5f06725856282e2f1208c232f249c467dc263a5",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/shoppingProvider.ts",
+            "sha256": "4ef824539ecf93dc543297d5eaf5d577ca98ad835ddfdaa74d2cacbb6ac65272",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/vri03ScanImprovements.ts",
+            "sha256": "ee5c93ee9558d6180c47e118a904e8ce2a51e4d4beedffce09ec6d8bfc50035e",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/watchlistCapability.ts",
+            "sha256": "fe85ca7b7258a7e00059e2c06103a2ff036cd034e4389e80a0f3446c89baa960",
             "bundle": true
           }
         ]

@@ -1,5 +1,7 @@
 /**
- * Option C runtime composition (B6). Not imported by any deployed entrypoint.
+ * Option C runtime composition (B6; final integration items 1-4). Composed by
+ * the governed `option-c-confirmation` entrypoint and, for proposal creation
+ * only, by the Elise turn.
  *
  * Durable persistence: `PostgresRepository` over OC-04's
  * `createTransactionDatabase` — one physical connection from BEGIN to
@@ -34,7 +36,14 @@ import {
   type OptionCControls,
   readOptionCControls,
 } from "./featureControls.ts";
-import { createConfirmationHandler } from "./confirmationHandler.ts";
+import {
+  createGovernedConfirmationHandler,
+  type GovernedConfirmationDeps,
+} from "./governedConfirmation.ts";
+import {
+  createExecutionPrincipal,
+  type ExecutionPrincipal,
+} from "./executionPrincipal.ts";
 import { createGovernedWatchExecutor } from "../governedExecution/coordinator.ts";
 import {
   lockAuthorizationRows,
@@ -50,8 +59,12 @@ export type OptionCRuntimeInput = {
   pool: TransactionPool;
   store: ReferenceStore;
   verifyCustomerOperation: Dependencies["verifyCustomerOperation"];
+  /**
+   * Separate execution principal (OC-02 handoff + OC-03 executor). Defaults to
+   * a fresh in-process principal: only requests this runtime mints itself pass.
+   */
+  principal?: ExecutionPrincipal;
   verifyHandoffService?: Dependencies["verifyHandoffService"];
-  /** OC-03 service principal guard; omitted means execution is refused. */
   verifyExecutionPrincipal?: (request: Request) => Promise<void>;
   ports?: AuthorityPorts;
   controls?: () => Promise<OptionCControls>;
@@ -60,6 +73,8 @@ export type OptionCRuntimeInput = {
   emitDriver?: (event: DriverEvent) => void;
   emit?: Dependencies["emit"];
   emitDenied?: Dependencies["emitDenied"];
+  emitConfirmation?: GovernedConfirmationDeps["emit"];
+  emitExecution?: (event: Record<string, unknown>) => void;
 };
 
 export function createOptionCRuntime(input: OptionCRuntimeInput) {
@@ -73,6 +88,11 @@ export function createOptionCRuntime(input: OptionCRuntimeInput) {
   );
   const controls = input.controls ??
     (() => readOptionCControls(appConfigControlReader));
+  const principal = input.principal ?? createExecutionPrincipal();
+  const verifyHandoffService = input.verifyHandoffService ??
+    principal.verifyHandoffService;
+  const verifyExecutionPrincipal = input.verifyExecutionPrincipal ??
+    principal.verifyExecutionPrincipal;
 
   function serviceFor(conversationId: string, enabled: boolean) {
     return createAuthorizationService({
@@ -84,7 +104,7 @@ export function createOptionCRuntime(input: OptionCRuntimeInput) {
         now: input.now,
       }),
       verifyCustomerOperation: input.verifyCustomerOperation,
-      verifyHandoffService: input.verifyHandoffService,
+      verifyHandoffService,
       repository,
       now: input.now,
       emit: input.emit,
@@ -99,38 +119,39 @@ export function createOptionCRuntime(input: OptionCRuntimeInput) {
     async proposalService(conversationId: string) {
       return serviceFor(conversationId, (await controls()).proposals);
     },
-    /** Customer confirmation API gated by the `authorization` stage only. */
-    confirmationHandler: createConfirmationHandler({
+    principal,
+    /**
+     * Governed customer confirmation API (authorization stage). Presentation and
+     * approval bind the exact OC-03 Watchlist write; execution after approval
+     * runs only through `principal` and only while the execution stage is ON.
+     */
+    confirmationHandler: createGovernedConfirmationHandler({
       controls,
       serviceFor: (conversationId) => serviceFor(conversationId, true),
-      displayFor: async (conversationId, request, ref) => {
-        const actor = await bindings.authenticate(request);
-        const refs = await input.store.load(
-          actor.actorId,
-          conversationId,
-          AbortSignal.timeout(3_000),
-        );
-        return refs.find((r) => r.product.ref === ref)?.product ?? null;
-      },
+      executor: () => executor(),
+      principal,
+      emit: input.emitConfirmation,
     }),
-    /**
-     * OC-03 executor gated by the `execution` AND `authorization` stages (read
-     * per call), bound to the real in-transaction guards. Without an execution
-     * principal guard every call is refused.
-     */
-    async executor() {
-      const c = await controls();
-      return createGovernedWatchExecutor({
-        database,
-        enabled: () => c.execution === true,
-        authorizationEnabled: () => c.authorization === true,
-        authenticate: bindings.authenticate,
-        verifyCustomerOperation: input.verifyCustomerOperation,
-        verifyExecutionPrincipal: input.verifyExecutionPrincipal ??
-          (() => Promise.reject(new Error("execution_principal_unconfigured"))),
-        lockAuthorization: lockAuthorizationRows,
-        lockProduct: lockOc01Product,
-      });
-    },
+    executor,
   };
+
+  /**
+   * OC-03 executor gated by the `execution` AND `authorization` stages (read
+   * per call), bound to the real in-transaction guards and the execution
+   * principal: a request the principal did not mint is always refused.
+   */
+  async function executor() {
+    const c = await controls();
+    return createGovernedWatchExecutor({
+      database,
+      enabled: () => c.execution === true,
+      authorizationEnabled: () => c.authorization === true,
+      authenticate: bindings.authenticate,
+      verifyCustomerOperation: input.verifyCustomerOperation,
+      verifyExecutionPrincipal,
+      lockAuthorization: lockAuthorizationRows,
+      lockProduct: lockOc01Product,
+      emit: input.emitExecution,
+    });
+  }
 }

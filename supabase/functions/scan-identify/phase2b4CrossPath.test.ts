@@ -300,6 +300,16 @@ const GOVERNED_PRIVILEGE_INVENTORY: Record<string, PrivilegeProfile> = {
     serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
     privilegedBackend: true, actorBoundary: true,
   },
+  // Build 42 governed Option C confirmation. Customer identity only from the
+  // verified bearer (requireUser, gateway verify_jwt=true); service-role REST
+  // reads of the existing consent/entitlement/app_config/OC-01 reference
+  // authorities. Its Option C writes do NOT go through REST: they run over the
+  // reserved SUPABASE_DB_URL, narrowed per transaction to service_role by
+  // rolePinnedPool.ts (see the direct-database confinement test below).
+  'option-c-confirmation': {
+    serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
+    privilegedBackend: true, actorBoundary: true,
+  },
   // Same audited common auth/REST closure, with an additional server-side
   // protected staff lookup and explicit non-production sandbox controls.
   'sponsorship-sandbox': {
@@ -579,6 +589,21 @@ Deno.test('inventory: every manifest-governed privilege footprint is source-acco
       );
     }
   }
+});
+
+/**
+ * Direct PostgreSQL connections are invisible to the REST/supabase-js privilege
+ * observer above, so they are confined explicitly: only the governed Option C
+ * confirmation entrypoint may open one, and only through the role-pinned pool.
+ */
+Deno.test('inventory: direct database connections are confined to the governed Option C entrypoint', () => {
+  const direct = /SUPABASE_DB_URL|['"]npm:pg(?:@|['"])/;
+  const holders = governedFunctionNames().filter((name) =>
+    bundleClosure(name).some((file) => direct.test(readRepoFile(file)))
+  );
+  assertEquals(holders, ['option-c-confirmation']);
+  const index = readRepoFile('supabase/functions/option-c-confirmation/index.ts');
+  assert(index.includes('rolePinnedTransactionPool'), 'direct connection must be role-pinned');
 });
 
 /**

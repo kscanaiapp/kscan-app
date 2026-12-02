@@ -69,6 +69,18 @@ function loadModules() {
         "_shared/corporateIntelligence/governedExecution/coordinator.ts",
       ),
     ),
+    ...load(
+      path.join(
+        base,
+        "_shared/corporateIntelligence/optionCRuntime/governedConfirmation.ts",
+      ),
+    ),
+    ...load(
+      path.join(
+        base,
+        "_shared/corporateIntelligence/optionCRuntime/executionPrincipal.ts",
+      ),
+    ),
   };
 }
 async function world(
