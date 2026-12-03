@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import * as ExpoCrypto from 'expo-crypto';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
@@ -48,23 +48,47 @@ export function EliseOptionCProposalBlock({ delivery, testID = 'elise-option-c',
     [client],
   );
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  // Synchronous guard: `busy` only takes effect on the next render, so a fast
+  // double tap could send two decisions and let the losing 409 overwrite the
+  // real outcome. One request at a time, one decision per card.
+  const inFlight = useRef(false);
+  const decided = useRef(false);
 
   if (delivery.status !== 'awaiting_confirmation') {
     const body = OPTION_C_NOTICE[delivery.status];
     return <InlineNotice variant="info" body={body} testID={`${testID}-${delivery.status}`} accessibilityLabel={body} />;
   }
+  // A stored card from an earlier conversation: the proposal has lapsed, so no
+  // review is offered (the server would refuse it anyway).
+  if (phase.kind === 'idle' && Date.now() >= delivery.expiresAt) {
+    const body = 'This Watchlist request has expired. Nothing was saved. Ask Elise again if you still want it.';
+    return <InlineNotice variant="info" body={body} testID={`${testID}-expired`} accessibilityLabel={body} />;
+  }
 
   const review = async () => {
+    if (inFlight.current || decided.current) return;
+    inFlight.current = true;
     setPhase({ kind: 'loading' });
-    const r = await api.present(delivery);
-    setPhase(r.ok ? { kind: 'review', view: r.view } : { kind: 'error', message: failureCopy(r.code) });
+    try {
+      const r = await api.present(delivery);
+      setPhase(r.ok ? { kind: 'review', view: r.view } : { kind: 'error', message: failureCopy(r.code) });
+    } finally {
+      inFlight.current = false;
+    }
   };
   const decide = async (approve: boolean, view: OptionCPresented) => {
+    if (inFlight.current || decided.current) return;
+    inFlight.current = true;
+    decided.current = true;
     setPhase({ kind: 'saving', view });
-    const outcome = approve
-      ? await api.approve(delivery.conversationId, view)
-      : await api.reject(delivery.conversationId, view);
-    setPhase({ kind: 'done', outcome });
+    try {
+      const outcome = approve
+        ? await api.approve(delivery.conversationId, view)
+        : await api.reject(delivery.conversationId, view);
+      setPhase({ kind: 'done', outcome });
+    } finally {
+      inFlight.current = false;
+    }
   };
 
   if (phase.kind === 'done') {

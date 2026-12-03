@@ -294,3 +294,38 @@ test('card: non-actionable deliveries render a notice only, with no confirmation
     assert.equal(byTestId(tree, 'elise-option-c-review-open').length, 0);
   }
 });
+
+test('card: a fast double tap sends exactly one decision; the real outcome is never overwritten', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { invoke, calls } = fakeInvoke([
+    { data: presented(), error: null },
+    async () => { await gate; return { data: decided(completed), error: null }; },
+    { data: null, error: httpError(409, 'conflict') },
+  ]);
+  const card = renderCard(contract.parseOptionCDelivery(delivery()), contract.createOptionCClient(invoke, opId));
+  let tree = card.render();
+  press(tree, 'elise-option-c-review-open');
+  await settle();
+  tree = card.render();
+  const approve = byTestId(tree, 'elise-option-c-approve')[0].props.onPress;
+  approve();
+  approve(); // same stale handler, before any re-render
+  byTestId(tree, 'elise-option-c-reject')[0].props.onPress();
+  release();
+  await settle();
+  tree = card.render();
+  assert.equal(calls.filter((c) => c.body.action === 'decide').length, 1);
+  assert.equal(notices(tree, 'elise-option-c-saved').length, 1);
+});
+
+test('card: a stored card whose proposal has lapsed offers no review and does no I/O', () => {
+  const card = renderCard(
+    contract.parseOptionCDelivery(delivery({ expiresAt: Date.now() - 1 })),
+    contract.createOptionCClient(async () => { throw new Error('no I/O'); }, opId),
+  );
+  const tree = card.render();
+  assert.equal(notices(tree, 'elise-option-c-expired').length, 1);
+  assert.match(notices(tree, 'elise-option-c-expired')[0].props.body, /Nothing was saved/);
+  assert.equal(byTestId(tree, 'elise-option-c-review-open').length, 0);
+});
