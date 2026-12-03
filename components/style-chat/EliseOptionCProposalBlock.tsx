@@ -26,6 +26,8 @@ function newOperationId(): string {
   return ExpoCrypto.randomUUID();
 }
 
+const STALE_CARD_GRACE_MS = 10 * 60_000;
+
 type Phase =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -59,8 +61,10 @@ export function EliseOptionCProposalBlock({ delivery, testID = 'elise-option-c',
     return <InlineNotice variant="info" body={body} testID={`${testID}-${delivery.status}`} accessibilityLabel={body} />;
   }
   // A stored card from an earlier conversation: the proposal has lapsed, so no
-  // review is offered (the server would refuse it anyway).
-  if (phase.kind === 'idle' && Date.now() >= delivery.expiresAt) {
+  // review is offered (the server would refuse it anyway). Proposals live about
+  // two minutes; the grace keeps a device clock that runs fast from hiding a
+  // fresh card. The server stays the authority on expiry.
+  if (phase.kind === 'idle' && Date.now() > delivery.expiresAt + STALE_CARD_GRACE_MS) {
     const body = 'This Watchlist request has expired. Nothing was saved. Ask Elise again if you still want it.';
     return <InlineNotice variant="info" body={body} testID={`${testID}-expired`} accessibilityLabel={body} />;
   }

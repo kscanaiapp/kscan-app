@@ -321,11 +321,21 @@ test('card: a fast double tap sends exactly one decision; the real outcome is ne
 
 test('card: a stored card whose proposal has lapsed offers no review and does no I/O', () => {
   const card = renderCard(
-    contract.parseOptionCDelivery(delivery({ expiresAt: Date.now() - 1 })),
+    contract.parseOptionCDelivery(delivery({ expiresAt: Date.now() - 11 * 60_000 })),
     contract.createOptionCClient(async () => { throw new Error('no I/O'); }, opId),
   );
   const tree = card.render();
   assert.equal(notices(tree, 'elise-option-c-expired').length, 1);
   assert.match(notices(tree, 'elise-option-c-expired')[0].props.body, /Nothing was saved/);
   assert.equal(byTestId(tree, 'elise-option-c-review-open').length, 0);
+});
+
+test('card: a just-lapsed card (device clock skew) still offers review; the server decides', () => {
+  const card = renderCard(
+    contract.parseOptionCDelivery(delivery({ expiresAt: Date.now() - 60_000 })),
+    contract.createOptionCClient(async () => { throw new Error('no I/O'); }, opId),
+  );
+  const tree = card.render();
+  assert.ok(byTestId(tree, 'elise-option-c-review-open').length >= 1);
+  assert.equal(notices(tree, 'elise-option-c-expired').length, 0);
 });
