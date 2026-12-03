@@ -514,3 +514,28 @@ test('fresh Production runners install locked parser dependencies before recover
     assert.ok(node >= 0 && install > node && use > install, `${name} installs before importing candidate verifier`);
   }
 });
+
+test('option-c-confirmation reachable probe: only its own 405 invalid_request passes; a CORS 2xx or gateway 405 fails', async () => {
+  const { checkProductionContract } = await load('scripts/lib/production-contract-check.mjs');
+  const run = (options) => checkProductionContract({
+    functionName: 'option-c-confirmation', url: 'https://example.invalid', anonKey: 'anon', verifyJwt: true,
+    fetchImpl: async (_url, init) => {
+      if (init.method === 'OPTIONS') {
+        if (options === 'cors') return new Response('ok', { status: 200 });
+        if (options === 'gateway') return new Response('Method Not Allowed', { status: 405 });
+        return Response.json({ error: 'invalid_request' }, { status: 405 });
+      }
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    },
+  });
+  assert.equal((await run('function')).ok, true);
+  assert.equal((await run('cors')).ok, false);
+  assert.equal((await run('gateway')).ok, false);
+  const other = await checkProductionContract({
+    functionName: 'stylechat-generate', url: 'https://example.invalid', anonKey: 'anon', verifyJwt: true,
+    fetchImpl: async (_url, init) => init.method === 'OPTIONS'
+      ? Response.json({ error: 'invalid_request' }, { status: 405 })
+      : Response.json({ error: 'unauthorized' }, { status: 401 }),
+  });
+  assert.equal(other.ok, false, 'other functions still require a 2xx OPTIONS');
+});
