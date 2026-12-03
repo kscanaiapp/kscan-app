@@ -1,0 +1,48 @@
+# Owner-directed, non-destructive Option C Production compatibility smoke (2026-12-03).
+# Runs behind the `production` environment reviewer gate. Review account only;
+# 1 scan + 4 Elise turns; no K+ grant, no Watchlist/Closet writes; chat session deleted.
+# All Option C controls are OFF; this run observes that and never activates anything.
+name: K Scan Production Option C Smoke
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - test/option-c-prod-smoke-v1
+    paths:
+      - security/release/run-option-c-prod-smoke.js
+      - .github/workflows/production-option-c-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kscan-option-c-prod-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+      - name: Run the bounded Production smoke
+        env:
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF }}
+          SUPABASE_PRODUCTION_URL: ${{ vars.SUPABASE_PRODUCTION_URL }}
+          SUPABASE_PRODUCTION_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PRODUCTION_PUBLISHABLE_KEY }}
+          PRODUCTION_REVIEW_EMAIL: ${{ secrets.PRODUCTION_REVIEW_EMAIL }}
+          PRODUCTION_REVIEW_PASSWORD: ${{ secrets.PRODUCTION_REVIEW_PASSWORD }}
+        run: node security/release/run-option-c-prod-smoke.js
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: option-c-prod-smoke-${{ github.run_id }}
+          path: option-c-prod-smoke-report.json
+          if-no-files-found: warn
+          retention-days: 30
