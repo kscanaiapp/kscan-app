@@ -464,6 +464,9 @@ function loadBubble(world, graph, { mutate } = {}) {
       // OC-01 product results: not under test here (covered by eliseCommerceResults.test.js).
       './EliseCommerceResultsBlock': { EliseCommerceResultsBlock: () => null },
       '../../services/style-chat/eliseCommerceResults': { ELISE_COMMERCE_BLOCK_TYPE: 'elise_commerce_results', parseEliseCommerceBlock: () => null },
+      // Option C confirmation card: not under test here (covered by optionCConfirmationClient.test.js).
+      './EliseOptionCProposalBlock': { EliseOptionCProposalBlock: () => null },
+      '../../services/style-chat/optionCConfirmation': { OPTION_C_BLOCK_TYPE: 'elise_option_c_proposal', parseOptionCBlock: () => null },
       '../../services/style-chat/eliseVtoOffer': runModule(
         'services/style-chat/eliseVtoOffer.ts',
         {},

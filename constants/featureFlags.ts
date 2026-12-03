@@ -689,6 +689,20 @@ export const ELISE_ADVICE_METADATA_CLIENT_V1 =
   process.env.EXPO_PUBLIC_ELISE_ADVICE_METADATA_CLIENT_V1 === 'true';
 
 /**
+ * Build 42 / Option C — Elise-proposed Watchlist save with customer
+ * confirmation. Default OFF; exact-string opt-in only, and no governed EAS
+ * profile sets it (enabling it on a certification profile is an owner edit).
+ *
+ * ON: the client advertises `oc02-confirmation-v1`, so a server whose own
+ * Option C stages are ON may return an `optionCProposal` and the inline
+ * confirmation card renders. OFF: the header and the card are absent and the
+ * Elise turn is byte-identical to today. Saving is never possible without the
+ * customer's approval on the card, and only `save_watchlist` exists.
+ */
+export const OPTION_C_CONFIRMATION_CLIENT_V1 =
+  process.env.EXPO_PUBLIC_OPTION_C_CONFIRMATION_CLIENT_V1 === 'true';
+
+/**
  * Build 34 / K+ Wardrobe Concierge V1 (section 14). Default OFF.
  *
  * Gates the customer-visible Concierge PRESENTATION only: the "From your

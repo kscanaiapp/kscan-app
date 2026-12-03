@@ -12,6 +12,7 @@ import { supabase } from '../../supabaseClient';
 import { STYLE_CHAT_COPY, STYLE_CHAT_DAILY_MESSAGE_LIMIT } from '../../../constants/styleChat';
 import {
   ELISE_ADVICE_METADATA_CLIENT_V1,
+  OPTION_C_CONFIRMATION_CLIENT_V1,
 } from '../../../constants/featureFlags';
 import { getFriendlyStyleChatError } from '../styleChatErrors';
 import type { WeatherLocationInput } from '../../../constants/weatherStyling';
@@ -113,6 +114,12 @@ export interface EdgeChatResult {
    * ordinary replies and from any backend that predates the contract.
    */
   commerceResults?: unknown;
+  /**
+   * Option C proposal delivery (`oc02-proposal-delivery-v1`). Passed through
+   * UNVALIDATED, only while OPTION_C_CONFIRMATION_CLIENT_V1 is on; the hook's
+   * `parseOptionCDelivery` is the single validation point.
+   */
+  optionCProposal?: unknown;
 }
 
 /**
@@ -121,6 +128,12 @@ export interface EdgeChatResult {
  */
 export const ELISE_CLIENT_CAPABILITIES_HEADER = 'X-KScan-Client-Capabilities';
 export const ELISE_CLIENT_CAPABILITIES = 'oc01-products-v1';
+/** Advertised additionally only while OPTION_C_CONFIRMATION_CLIENT_V1 is on. */
+export const ELISE_OPTION_C_CAPABILITY = 'oc02-confirmation-v1';
+const eliseClientCapabilities = () =>
+  OPTION_C_CONFIRMATION_CLIENT_V1
+    ? `${ELISE_CLIENT_CAPABILITIES}, ${ELISE_OPTION_C_CAPABILITY}`
+    : ELISE_CLIENT_CAPABILITIES;
 
 // ── Safe fallback ─────────────────────────────────────────────────────────────
 
@@ -382,7 +395,7 @@ export class EdgeStyleChatProvider {
     try {
       const { data, error } = await supabase.functions.invoke<EdgeChatResult>(EDGE_FN, {
         // Header, not body: every request body keeps its exact existing shape.
-        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: ELISE_CLIENT_CAPABILITIES },
+        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: eliseClientCapabilities() },
         body: {
           sessionId: input.sessionId,
           message: input.message,
@@ -651,6 +664,9 @@ export class EdgeStyleChatProvider {
       // predates this field simply omits it and nothing changes.
       const rawWeather = (data as unknown as Record<string, unknown>).weatherContext;
       const rawCommerce = (data as unknown as Record<string, unknown>).commerceResults;
+      const rawOptionC = OPTION_C_CONFIRMATION_CLIENT_V1
+        ? (data as unknown as Record<string, unknown>).optionCProposal
+        : undefined;
       const weatherContextVersion = (data as unknown as Record<string, unknown>)
         .weatherContextVersion;
 
@@ -674,6 +690,7 @@ export class EdgeStyleChatProvider {
             }
           : {}),
         ...(isRecord(rawCommerce) ? { commerceResults: rawCommerce } : {}),
+        ...(isRecord(rawOptionC) ? { optionCProposal: rawOptionC } : {}),
       };
 
     } catch (err: unknown) {
