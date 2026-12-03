@@ -1,7 +1,14 @@
 /** Bounded, provider-free checks. These do not certify authenticated paid Scanner behavior. */
 export async function checkProductionContract({ functionName, url, anonKey, verifyJwt, fetchImpl = fetch }) {
   const endpoint = `${url.replace(/\/$/, '')}/functions/v1/${functionName}`;
-  const probes = [{ name: 'reachable', method: 'OPTIONS', statuses: [200, 204] },
+  // option-c-confirmation is mobile-only by design: it has no CORS path and
+  // answers every method but GET/POST with its own 405 `invalid_request`. That
+  // body proves the deployed function (not the gateway) answered; a CORS 2xx
+  // from it would itself be a regression.
+  const reachable = functionName === 'option-c-confirmation'
+    ? { name: 'reachable', method: 'OPTIONS', statuses: [405], error: 'invalid_request' }
+    : { name: 'reachable', method: 'OPTIONS', statuses: [200, 204] };
+  const probes = [reachable,
     { name: 'unauthorized', method: 'POST', statuses: [401, 403],
       // No image, text, identification or search evidence: cannot invoke a provider even if routing regresses.
       body: JSON.stringify({ requestMode: 'commerce_only', mode: 'text' }) }];
