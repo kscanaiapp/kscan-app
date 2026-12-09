@@ -911,6 +911,10 @@ const VTO_ALLOWED_IMPORTS = {
   // Outfit Transfer candidates. Receives Scanner detection candidates only --
   // never the inspiration photo -- and offers Closet / verified commerce garments.
   'services/vto/vtoInspiration.ts': ['../../types/vto', './vtoEligibility', './vtoLookComposition', './vtoOutfitSelection'],
+  // Garment Replacement: closed intent contract + before/after proposal. It
+  // never generates; applying is setVtoStudioActiveSelection, restoring is
+  // revertVtoStudioToOriginal. The inspiration import is type-only.
+  'services/vto/vtoReplacement.ts': ['../../types/vto', './vtoInspiration', './vtoOutfitSelection'],
   'services/vto/vtoStudioSessionStore.ts': [
     '../../types/vto', '../actorScope', './vtoOutfitSelection', './vtoStudioSession',
   ],
