@@ -26,7 +26,39 @@ import {
   VTO_21_JOURNEYS_MOUNTED,
 } from '../../services/vto/vtoResultStyling';
 import type { VtoStudioLook } from '../../services/vto/vtoStudioSession';
+import type { VtoOrigin } from '../../types/vto';
 import { VtoLookCompare } from './VtoLookCompare';
+import { VtoSaveToDressingRoom } from './VtoSaveToDressingRoom';
+
+const SAVE_ORIGIN: Record<VtoStudioLook['garments'][number]['kind'], VtoOrigin> = {
+  commerce: 'commerce_product',
+  closet: 'closet_item',
+  // User-supplied garments reach a try-on only through Elise's offer.
+  user_supplied: 'elise',
+};
+
+/** The look's anchor garment: its top or one-piece, else its first piece. */
+function primaryGarment(look: VtoStudioLook) {
+  return look.garments.find((g) => g.slot === 'top' || g.slot === 'full_body') ?? look.garments[0] ?? null;
+}
+
+/**
+ * Studio -> Dressing Room: the SAME quarantined, explicit save the try-on sheet
+ * uses (nothing is written until the customer taps it and picks a room).
+ */
+export function renderVtoStudioLookSave(look: VtoStudioLook): React.ReactNode {
+  const primary = primaryGarment(look);
+  return (
+    <VtoSaveToDressingRoom
+      dataUri={look.dataUri}
+      requestId={look.requestId}
+      brand={primary?.kind === 'commerce' ? primary.brand : null}
+      productRef={primary?.kind === 'commerce' ? primary.productRef : null}
+      origin={primary ? SAVE_ORIGIN[primary.kind] : 'commerce_product'}
+      testID={`vto-look-${look.id}-save`}
+    />
+  );
+}
 
 /** Seeds Elise's composer with the metadata-only draft, then opens Elise. */
 export function styleVtoLookWithElise(look: VtoStudioLook): void {
@@ -45,7 +77,9 @@ export function VtoStudioLooks({ testID = 'try-on-studio-looks' }: { testID?: st
   const stylingOn = VTO_21_JOURNEYS_MOUNTED.style_item && experiences.resultAwareStyling === true;
   return (
     <View style={styles.block} testID={testID}>
-      <VtoLookCompare testID={`${testID}-compare`} onStyleLook={stylingOn ? styleLook : undefined} />
+      <VtoLookCompare testID={`${testID}-compare`} onStyleLook={stylingOn ? styleLook : undefined}
+        renderSave={renderVtoStudioLookSave}
+      />
     </View>
   );
 }

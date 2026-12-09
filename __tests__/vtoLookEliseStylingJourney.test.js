@@ -79,6 +79,7 @@ function mountLooks({ resultAwareStyling, mounted = true, actor = 'user:1#3' }) 
     '../../services/vto/vtoOutfitSelection': selection,
     '../../services/vto/vtoResultStyling': rs,
     './VtoLookCompare': { VtoLookCompare: 'VtoLookCompare' },
+    './VtoSaveToDressingRoom': { VtoSaveToDressingRoom: 'VtoSaveToDressingRoom' },
   });
   const tree = r.render({ type: mod.VtoStudioLooks, props: {}, key: null });
   const compare = findAll(tree, (n) => n.type === 'VtoLookCompare')[0];
@@ -127,4 +128,24 @@ test('the seed is not the server-bound handoff context and has no deep-link surf
   for (const rel of ['app/+native-intent.ts', 'app/_layout.tsx']) {
     assert.doesNotMatch(read(rel), /eliseComposerSeed|seedEliseComposer/, `${rel} must not reach the seed`);
   }
+});
+
+test('Studio -> Dressing Room: each look gets the SAME explicit save the try-on sheet uses; no Closet id leaves', () => {
+  const { compare } = mountLooks({ resultAwareStyling: false });
+  assert.equal(typeof compare.props.renderSave, 'function', 'save is offered whenever the looks section is');
+  const el = compare.props.renderSave(LOOK);
+  assert.equal(el.type, 'VtoSaveToDressingRoom');
+  assert.equal(el.props.dataUri, LOOK.dataUri, 'the in-memory result, exported only on tap by the save component');
+  assert.equal(el.props.origin, 'commerce_product');
+  assert.equal(el.props.productRef, 'p1');
+  const closetFirst = { ...LOOK, garments: [{ ...LOOK.garments[1], slot: 'top' }] };
+  const owned = compare.props.renderSave(closetFirst);
+  assert.equal(owned.props.origin, 'closet_item');
+  assert.equal(owned.props.productRef, null, 'a Closet id is never written into the Dressing Room item');
+  assert.equal(owned.props.brand, null);
+});
+
+test('VtoLookCompare keeps zero persistence imports; the save lives only in the quarantined component', () => {
+  const src = read('components/vto/VtoLookCompare.tsx');
+  assert.doesNotMatch(src, /VtoSaveToDressingRoom|AddScanToDressingRoomModal|vtoResultExport|AsyncStorage|supabase/);
 });

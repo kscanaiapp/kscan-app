@@ -954,6 +954,9 @@ const VTO_ALLOWED_IMPORTS = {
     // actor key that binds it, and navigation to the existing Elise route.
     '../../services/actorScope', '../../services/style-chat/eliseComposerSeed',
     '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSession', 'expo-router',
+    // Studio -> Dressing Room reuses the ONE quarantined explicit save component
+    // (VtoLookCompare stays persistence-free; it only renders the slot).
+    './VtoSaveToDressingRoom', '../../types/vto',
   ],
   // VTO 2.1 Outfit Transfer (Recreate this look). Closet reads go through the
   // same actor-scoped loader/resolver as the 2.0 tray; commerce is READ from the
