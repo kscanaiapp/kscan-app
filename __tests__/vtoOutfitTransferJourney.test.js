@@ -252,9 +252,9 @@ test('Try-On Studio: "Recreate a look" appears only with the gates and switch op
   };
   none(build(GATES, { ...OPEN_EXPERIENCES, outfitTransfer: false }), 'try-on-studio-21');
   none(build({ ...GATES, remoteEnabled: false }, OPEN_EXPERIENCES), 'try-on-studio-21');
-  const tree = build(GATES, OPEN_EXPERIENCES, 2);
+  const tree = build(GATES, { ...OPEN_EXPERIENCES, resultAwareStyling: true }, 2);
   const buttons = findAll(tree, (n) => n.type === 'SecondaryButton');
-  assert.deepEqual(buttons.map((b) => b.props.testID), ['try-on-studio-21-recreate_look'], 'only mounted journeys; compare keeps its own section');
+  assert.deepEqual(buttons.map((b) => b.props.testID), ['try-on-studio-21-recreate_look'], 'only mounted journeys; compare and style live on the looks');
   assert.match(buttons[0].props.accessibilityHint, /Recreate this look/);
   buttons[0].props.onPress();
   assert.deepEqual(pushed, ['/scan']);

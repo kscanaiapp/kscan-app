@@ -52,9 +52,9 @@ test('draft states grounding distinctions and makes no fit/size claim', () => {
 
 test('entry readiness: an operator switch alone never surfaces an unmounted journey', () => {
   const ALL_ON = { outfitTransfer: true, garmentReplacement: true, wardrobeGap: true, resultAwareStyling: true };
-  // With the real table, every switch on surfaces ONLY mounted journeys: style_item and
-  // explore_wardrobe stay hidden however their switches are set.
-  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 2 })), ['recreate_look', 'compare_looks']);
+  // With the real table, every switch on surfaces ONLY mounted journeys: explore_wardrobe
+  // stays hidden however its switch is set.
+  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 2 })), ['recreate_look', 'style_item', 'compare_looks']);
   assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: false, experiences: ALL_ON, looksInSession: 2 })), []);
   assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 0 })), ['recreate_look']);
   assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: { ...ALL_ON, outfitTransfer: false }, looksInSession: 0 })), []);
@@ -67,8 +67,9 @@ test('entry readiness: an operator switch alone never surfaces an unmounted jour
 });
 
 test('the mounted table is honest about what has landed', () => {
-  // recreate_look is mounted (Scanner result entry + vtoOutfitTransferJourney); the rest are not yet.
-  assert.deepEqual(plain(rs.VTO_21_JOURNEYS_MOUNTED), { recreate_look: true, style_item: false, explore_wardrobe: false, compare_looks: true });
+  // recreate_look (Scanner result entry, vtoOutfitTransferJourney) and style_item (Studio look ->
+  // Elise composer, vtoLookEliseStylingJourney) are mounted; explore_wardrobe is not yet.
+  assert.deepEqual(plain(rs.VTO_21_JOURNEYS_MOUNTED), { recreate_look: true, style_item: true, explore_wardrobe: false, compare_looks: true });
 });
 
 test('module never reaches a model, transport or image API', () => {

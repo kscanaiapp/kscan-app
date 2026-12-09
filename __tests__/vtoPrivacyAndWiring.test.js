@@ -949,6 +949,11 @@ const VTO_ALLOWED_IMPORTS = {
   'components/vto/VtoStudioLooks.tsx': [
     '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
     './VtoLookCompare', 'react', 'react-native',
+    // VTO 2.1 "Style with Elise": the metadata-only draft (vtoResultStyling), an
+    // in-memory actor-bound composer seed (never sent, never a deep link), the
+    // actor key that binds it, and navigation to the existing Elise route.
+    '../../services/actorScope', '../../services/style-chat/eliseComposerSeed',
+    '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSession', 'expo-router',
   ],
   // VTO 2.1 Outfit Transfer (Recreate this look). Closet reads go through the
   // same actor-scoped loader/resolver as the 2.0 tray; commerce is READ from the

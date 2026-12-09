@@ -2,7 +2,7 @@
 //
 // Shows only journeys that are mounted in this build AND whose remote
 // experience switch is on, while both outfit gates are open (all default OFF).
-// Compare has its own Studio section (VtoStudioLooks), so it is not repeated.
+// Compare and Style with Elise live on the looks themselves (VtoStudioLooks).
 // Every entry goes to an existing route; nothing here starts a try-on.
 
 import React, { useSyncExternalStore } from 'react';
@@ -39,7 +39,9 @@ export function VtoStudio21Entries({ testID = 'try-on-studio-21' }: { testID?: s
     outfitAvailable: isVtoOutfitAvailable(gates),
     experiences,
     looksInSession: session.looks.length,
-  }).filter((action) => action !== 'compare_looks');
+  // Compare and "Style with Elise" act on a specific look, so they live in the
+  // looks section (VtoStudioLooks), not here.
+  }).filter((action) => action !== 'compare_looks' && action !== 'style_item');
   if (actions.length === 0) return null;
   return (
     <View style={styles.block} testID={testID}>

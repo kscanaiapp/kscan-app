@@ -53,7 +53,8 @@ import {
 } from '../../services/style-chat/styleChatHandoffContext';
 import type { StyleChatMessage } from '../../services/style-chat/types';
 import { useAuthSession } from '../../contexts/AuthSessionContext';
-import { captureActorScope, isActorScopeCurrent } from '../../services/actorScope';
+import { captureActorScope, currentActorScopeKey, isActorScopeCurrent } from '../../services/actorScope';
+import { takeEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
 import { useEliseVisualContext } from '../../hooks/useEliseVisualContext';
 import { EliseVisualContextBar } from '../../components/style-chat/EliseVisualContextBar';
 import { EliseVisualSourceMenu } from '../../components/style-chat/EliseVisualSourceMenu';
@@ -215,6 +216,16 @@ export default function StyleChatSessionScreen() {
     },
     [stableSessionId, actorKey, user?.id, interruptSpeech],
   );
+
+  // A composer seed (VTO 2.1 "Style with Elise") goes into an EMPTY composer
+  // only, once, for the actor that set it. It is never sent: the customer
+  // edits, sends or discards it. A typed or recovered draft always wins.
+  useEffect(() => {
+    if (getDraftComposerText(stableSessionId, actorKey)) return;
+    const seed = takeEliseComposerSeed(currentActorScopeKey());
+    if (seed) setComposerText(seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per conversation
+  }, [stableSessionId]);
 
   // Consume handoff context on mount and clear it when leaving the session.
   useEffect(() => {

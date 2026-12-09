@@ -86,14 +86,15 @@ export type Vto21EntryAction = (typeof VTO_21_ENTRY_ACTIONS)[number];
  * - recreate_look: MOUNTED. The Studio entry opens the Scanner; a multi-item
  *   result offers "Recreate this look" (VtoOutfitTransferEntry), tested by
  *   __tests__/vtoOutfitTransferJourney.test.js.
- * - style_item: needs Elise to accept the look-styling draft -- Elise-lane
- *   mount, not landed.
+ * - style_item: MOUNTED. Each Studio look offers "Style with Elise", which
+ *   seeds Elise's EMPTY composer with the metadata-only draft (in-memory,
+ *   actor-bound, never sent) -- __tests__/vtoLookEliseStylingJourney.test.js.
  * - explore_wardrobe: needs the Wardrobe Gap sheet on a product surface --
  *   not landed.
  */
 export const VTO_21_JOURNEYS_MOUNTED: Readonly<Record<Vto21EntryAction, boolean>> = Object.freeze({
   recreate_look: true,
-  style_item: false,
+  style_item: true,
   explore_wardrobe: false,
   compare_looks: true,
 });
