@@ -31,6 +31,7 @@ import {
   placeVtoOutfitGarment,
   resolveVtoOutfitRequestPlan,
   vtoGarmentIdentity,
+  vtoOutfitSelectionKey,
   type VtoOutfitGates,
   type VtoOutfitRequestPlan,
   type VtoOutfitSelection,
@@ -111,7 +112,7 @@ export interface VtoLookComposition {
   visualizable: boolean;
   label: VtoLookLabel;
   pieces: VtoLookPieceOutcome[];
-  /** Identity of the visualizable selection (VTO 2.0 key), or '' when none. */
+  /** vtoOutfitSelectionKey of the visualizable selection, or '' when none. */
   selectionKey: string;
   /** Pieces dropped because the look exceeded VTO_LOOK_MAX_PIECES. */
   truncated: number;
@@ -275,15 +276,9 @@ export function composeVtoLook(input: VtoLookPieceInput[], gates: VtoOutfitGates
     visualizable,
     label,
     pieces,
-    selectionKey: visualizable ? selectionKeyOf(requestPlan) : '',
+    selectionKey: visualizable ? vtoOutfitSelectionKey(selection) : '',
     truncated,
   };
-}
-
-function selectionKeyOf(plan: VtoOutfitRequestPlan): string {
-  if (plan.kind === 'single') return `${plan.slot}=${vtoGarmentIdentity(plan.garment)}`;
-  if (plan.kind === 'outfit') return `top=${vtoGarmentIdentity(plan.top)}|bottom=${vtoGarmentIdentity(plan.bottom)}`;
-  return '';
 }
 
 /** Customer-visible words for statuses and labels. No fit, size or ownership
