@@ -89,6 +89,20 @@ function scheduleExpiry(): void {
     expiryTimer = null;
     sweepExpiredVtoStudioSession();
   }, dueInMs);
+  releaseHostHold(expiryTimer);
+}
+
+/**
+ * The expiry timer is housekeeping: it must never be the thing that keeps a
+ * host process alive (on Node a 30-minute timer would hold a test run or a
+ * server-side render open for 30 minutes). Hosts whose timer handle can be
+ * unref'd get it unref'd; React Native's numeric handles are left as they are.
+ */
+function releaseHostHold(handle: unknown): void {
+  if (typeof handle === 'object' && handle !== null && 'unref' in handle) {
+    const unref = (handle as { unref?: unknown }).unref;
+    if (typeof unref === 'function') unref.call(handle);
+  }
 }
 
 function commit(next: VtoStudioSession): void {

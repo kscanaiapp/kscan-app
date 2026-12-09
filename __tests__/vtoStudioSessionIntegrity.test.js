@@ -109,7 +109,7 @@ function storeWorld() {
   let nowMs = 1_000_000; let actor = 'actor-a#1';
   const timers = [];
   const FakeDate = { now: () => nowMs };
-  const fakeSetTimeout = (fn, ms) => { const t = { fn, at: nowMs + ms, cleared: false }; timers.push(t); return t; };
+  const fakeSetTimeout = (fn, ms) => { const t = { fn, at: nowMs + ms, cleared: false, unrefs: 0, unref() { this.unrefs += 1; } }; timers.push(t); return t; };
   const fakeClearTimeout = (t) => { if (t) t.cleared = true; };
   const store = loadModule('services/vto/vtoStudioSessionStore.ts', {
     '../actorScope': { currentActorScopeKey: () => actor },
@@ -119,7 +119,9 @@ function storeWorld() {
     nowMs += ms;
     for (const t of timers.filter((x) => !x.cleared && x.at <= nowMs)) { t.cleared = true; t.fn(); }
   };
-  return { store, advance, setActor: (a) => { actor = a; }, live: () => timers.filter((t) => !t.cleared).length };
+  // Time passes with JS suspended (app in the background): no timer runs.
+  const suspend = (ms) => { nowMs += ms; };
+  return { store, advance, suspend, timers, setActor: (a) => { actor = a; }, live: () => timers.filter((t) => !t.cleared).length };
 }
 
 test('expiry is real: an idle session with looks is released by its timer without any access', () => {
@@ -173,4 +175,99 @@ test('the app actor boundary releases the Studio workspace in the same reset', (
   const fn = ctx.slice(ctx.indexOf('function resetActorScopedRuntimeState'), ctx.indexOf('export function AuthSessionProvider'));
   const a = fn.indexOf('resetVtoAtActorBoundary();'); const b = fn.indexOf('resetVtoStudioSession();');
   assert.ok(a > 0 && b > a, 'released right after the VTO request reset');
+});
+
+// ── PR-E completion: disposal, backgrounding, repeated switches, late callbacks ──
+
+test('timer disposal: the expiry timer never holds the host open, and commits never stack timers', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  for (let i = 0; i < 25; i += 1) w.store.studioRevertToOriginal();
+  assert.equal(w.live(), 1, 'one pending timer however many commits');
+  assert.ok(w.timers.every((t) => t.unrefs === 1), 'every timer handle was unref\'d exactly once');
+  w.store.resetVtoStudioSession();
+  assert.equal(w.live(), 0, 'reset disposes the timer');
+});
+
+test('backgrounding: a session idle past its TTL while JS was suspended is gone on the first read after foregrounding', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const t = w.store.studioBeginGeneration();
+  w.store.studioRecordResult(t, RESULT('r1'));
+  w.suspend(studio.VTO_STUDIO_SESSION_TTL_MS + 5);
+  assert.equal(w.store.getVtoStudioSession().looks.length, 0, 'expired by the clock, not only by the timer');
+  // The overdue timer then fires on resume: it must not touch the NEW session.
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  w.advance(0);
+  assert.equal(w.store.getVtoStudioSession().active.top.productRef, 'p1', 'the fresh session survives the stale timer');
+});
+
+test('backgrounding briefly (inside the TTL) keeps the workspace', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const t = w.store.studioBeginGeneration();
+  w.store.studioRecordResult(t, RESULT('r1'));
+  w.suspend(60_000);
+  w.advance(0);
+  assert.equal(w.store.getVtoStudioSession().looks.length, 1);
+});
+
+test('repeated account switches A -> B -> A -> B: every boundary starts empty and no ticket crosses it', () => {
+  const w = storeWorld();
+  const tickets = [];
+  const actors = ['actor-a#1', 'actor-b#2', 'actor-a#3', 'actor-b#4'];
+  const sessionIds = new Set();
+  for (const actor of actors) {
+    w.setActor(actor);
+    w.store.resetVtoStudioSession();
+    const s = w.store.getVtoStudioSession();
+    assert.equal(s.actorKey, actor);
+    assert.equal(s.looks.length, 0, `${actor} starts empty`);
+    assert.ok(!sessionIds.has(s.sessionId), 'session ids are never reused');
+    sessionIds.add(s.sessionId);
+    for (const old of tickets) assert.equal(w.store.studioRecordResult(old, RESULT('late')), false, `old ticket refused for ${actor}`);
+    w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+    tickets.push(w.store.studioBeginGeneration());
+  }
+  assert.equal(w.store.getVtoStudioSession().looks.length, 0);
+});
+
+test('a switch without an explicit reset still refuses the previous actor\'s ticket', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const t = w.store.studioBeginGeneration();
+  w.setActor('actor-b#2');
+  assert.equal(w.store.studioRecordResult(t, RESULT('r1')), false);
+  assert.equal(w.store.getVtoStudioSession().looks.length, 0);
+});
+
+test('a late callback cannot repopulate cleared state, and listeners are not handed the old look', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const t = w.store.studioBeginGeneration();
+  w.store.resetVtoStudioSession();
+  let seen = [];
+  w.store.subscribeVtoStudioSession(() => { seen.push(w.store.getVtoStudioSession().looks.length); });
+  assert.equal(w.store.studioRecordResult(t, RESULT('late')), false);
+  assert.equal(w.store.getVtoStudioSession().looks.length, 0);
+  assert.ok(seen.every((n) => n === 0), 'no notification ever exposes a look');
+  // Settling the stale ticket (a cancel path) is also a no-op.
+  w.store.studioSettlePending(t);
+  assert.equal(w.store.getVtoStudioSession().pending, null);
+});
+
+test('pending-request identity: a ticket is bound to its session and sequence, not merely to the actor', () => {
+  const w = storeWorld();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const first = w.store.studioBeginGeneration();
+  const second = w.store.studioBeginGeneration(); // supersedes the first
+  assert.notEqual(first.requestKey, second.requestKey);
+  assert.equal(w.store.studioRecordResult(first, RESULT('r-first')), false, 'a superseded ticket is refused');
+  assert.equal(w.store.studioRecordResult(second, RESULT('r-second')), true);
+  // Same actor, new session (after reset): sequence numbers restart, keys do not collide.
+  w.store.resetVtoStudioSession();
+  w.store.studioStartSelection({ top: TOP, bottom: null, fullBody: null });
+  const again = w.store.studioBeginGeneration();
+  assert.notEqual(again.requestKey, second.requestKey);
+  assert.equal(w.store.studioRecordResult(second, RESULT('replay')), false, 'a replayed ticket from the old session is refused');
 });
