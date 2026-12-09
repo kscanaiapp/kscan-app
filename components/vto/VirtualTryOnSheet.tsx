@@ -86,6 +86,8 @@ export interface VirtualTryOnSheetProps {
   garment: VtoGarmentInput;
   garmentTitle: string;
   origin: VtoOrigin;
+  /** VTO 2.1: a bottom already chosen on another surface (validated by the hook). */
+  initialOutfitBottom?: VtoGarmentInput | null;
   /** Opens the retailer page. Commerce keeps owning where "Shop" goes. */
   onShop?: () => void;
   /** Opens Commerce's existing watch surface. VTO never owns watch state. */
@@ -160,6 +162,7 @@ export function VirtualTryOnSheet({
   garment,
   garmentTitle,
   origin,
+  initialOutfitBottom = null,
   onShop,
   onWatch,
   onMinimize,
@@ -171,7 +174,7 @@ export function VirtualTryOnSheet({
 }: VirtualTryOnSheetProps) {
   // VTO 2.0 outfit: inert (no reads, outfitBottom undefined, nothing rendered)
   // unless the build flag AND the remote outfit row are both on.
-  const outfit = useVtoSheetOutfit(garment);
+  const outfit = useVtoSheetOutfit(garment, initialOutfitBottom);
   const vto = useVirtualTryOn({ garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit.outfitBottom });
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();

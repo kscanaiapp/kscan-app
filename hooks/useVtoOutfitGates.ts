@@ -8,7 +8,12 @@
 import { useEffect, useState } from 'react';
 
 import { VTO_OUTFIT_ENABLED } from '../constants/featureFlags';
-import { DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES, getVtoRemoteConfig } from '../services/vto/vtoFeatureControl';
+import {
+  DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+  DISABLED_VTO_EXPERIENCES,
+  getVtoRemoteConfig,
+  type VtoExperienceControls,
+} from '../services/vto/vtoFeatureControl';
 import { DEFAULT_VTO_SUPPORTED_CATEGORIES } from '../services/vto/vtoEligibility';
 import type { VtoOutfitGates } from '../services/vto/vtoOutfitSelection';
 
@@ -40,4 +45,36 @@ export function useVtoOutfitGates(): VtoOutfitGates {
     return () => { cancelled = true; };
   }, []);
   return gates;
+}
+
+/**
+ * VTO Evolution 2.1 -- the outfit gates plus the four `outfit.experiences`
+ * switches, read from the same row in the same way. Closed (all false) until
+ * the row is read, and closed when it cannot be read.
+ */
+export function useVtoOutfitControls(): { gates: VtoOutfitGates; experiences: VtoExperienceControls } {
+  const [state, setState] = useState<{ gates: VtoOutfitGates; experiences: VtoExperienceControls }>({
+    gates: CLOSED_GATES,
+    experiences: DISABLED_VTO_EXPERIENCES,
+  });
+  useEffect(() => {
+    if (!VTO_OUTFIT_ENABLED) return undefined;
+    let cancelled = false;
+    void getVtoRemoteConfig().then((config) => {
+      if (cancelled) return;
+      setState({
+        gates: {
+          buildEnabled: true,
+          remoteEnabled: config.outfitEnabled === true,
+          supportedCategories: config.supportedCategories,
+          bottomCategories: config.outfitBottomCategories ?? DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+        },
+        experiences: config.experiences ?? DISABLED_VTO_EXPERIENCES,
+      });
+    }).catch(() => {
+      // Unreadable row: stay closed.
+    });
+    return () => { cancelled = true; };
+  }, []);
+  return state;
 }

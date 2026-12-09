@@ -488,8 +488,8 @@ function sheetHookWorld({ gates }) {
     '../types/vto': clientTypes,
   });
   let out = null;
-  function Probe({ garment }) { out = hooks.useVtoSheetOutfit(garment); return null; }
-  const render = (garment = SHIRT) => { r.render(r.jsx(Probe, { garment })); return out; };
+  function Probe({ garment, initialBottom }) { out = hooks.useVtoSheetOutfit(garment, initialBottom); return null; }
+  const render = (garment = SHIRT, initialBottom = null) => { r.render(r.jsx(Probe, { garment, initialBottom })); return out; };
   const RESULT = (id) => ({ requestId: id, dataUri: 'data:image/png;base64,AAAA', mediaType: 'image/png', width: 1, height: 1 });
   return { env, render, studioStore, RESULT, get out() { return out; } };
 }
@@ -550,6 +550,24 @@ test('sheet hook: an account switch mid-generation drops the late result', async
   assert.equal(w.studioStore.getVtoStudioSession().looks.length, 0, 'and actor A gets a fresh, empty workspace back');
 });
 
+test('sheet hook (VTO 2.1): a bottom chosen on another surface arrives pre-selected, only when it is a valid bottom and the tray is open', async () => {
+  const on = sheetHookWorld({ gates: GATES_ON });
+  on.render(SHIRT, TROUSER); await settle();
+  assert.equal(on.render(SHIRT, TROUSER).outfitBottom.productRef, TROUSER.productRef);
+  // A non-bottom passed as the bottom is ignored, never forced into the slot.
+  const wrong = sheetHookWorld({ gates: GATES_ON });
+  wrong.render(SHIRT, DRESS); await settle();
+  assert.equal(wrong.render(SHIRT, DRESS).outfitBottom, undefined);
+  // Gates closed: nothing is pre-selected.
+  const off = sheetHookWorld({ gates: GATES_OFF });
+  off.render(SHIRT, TROUSER); await settle();
+  assert.equal(off.render(SHIRT, TROUSER).outfitBottom, undefined);
+  // The customer can still remove it.
+  const out = on.render(SHIRT, TROUSER);
+  out.removeBottom();
+  assert.equal(on.render(SHIRT, TROUSER).outfitBottom, undefined);
+});
+
 test('sheet hook: a launched bottom or one-piece never opens the tray', async () => {
   const w = sheetHookWorld({ gates: GATES_ON });
   assert.equal(w.render(DRESS).trayEnabled, false);
@@ -558,7 +576,8 @@ test('sheet hook: a launched bottom or one-piece never opens the tray', async ()
 
 test('sheet wiring: the tray renders only inside the pre-generate branch, and the gate stays the only generate path', () => {
   const sheet = fs.readFileSync(path.join(ROOT, 'components/vto/VirtualTryOnSheet.tsx'), 'utf8');
-  assert.match(sheet, /const outfit = useVtoSheetOutfit\(garment\);/);
+  // VTO 2.1: the sheet may be opened with a bottom chosen elsewhere (Recreate a look).
+  assert.match(sheet, /const outfit = useVtoSheetOutfit\(garment, initialOutfitBottom\);/);
   assert.match(sheet, /useVirtualTryOn\(\{ garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit\.outfitBottom \}\)/);
   assert.match(sheet, /\{outfit\.trayEnabled \? \(\s*<VtoOutfitTray/);
   const hook = fs.readFileSync(path.join(ROOT, 'hooks/useVtoOutfit.ts'), 'utf8');

@@ -30,6 +30,7 @@ import { StyleAnalysisSection } from './StyleAnalysisSection';
 import { SimilarFindsShelf } from './SimilarFindsShelf';
 import { PurchaseOptionsPanel } from './PurchaseOptionsPanel';
 import { MultiItemCommerceSection } from './MultiItemCommerceSection';
+import { VtoRecreateLookEntry } from '../vto/VtoRecreateLookEntry';
 import type { ItemCommerceCard } from '../../services/multiItemCommerce';
 import { isCandidateConfirmationStep } from '../../services/scanResultStep';
 import { ScanResultActionRow } from './ScanResultActionRow';
@@ -744,6 +745,15 @@ export function ScanResultV2({
                   dispatchHeldForSelection={MULTI_IMAGE_SCANNER_ENABLED}
                   findMatchesAvailable={typeof onAnalyzeSelectedCandidate === 'function'}
                   onRetry={onRetryMultiItemCommerce}
+                />
+              ) : null}
+
+              {/* VTO 2.1 Outfit Transfer: renders nothing unless its own gates
+                  are open; reuses this result's detections and commerce. */}
+              {isConfirmationStep && !analysis?.selectedItemResult ? (
+                <VtoRecreateLookEntry
+                  candidates={confirmationCandidates}
+                  cardsByCandidateId={multiItemCommerceByCandidateId}
                 />
               ) : null}
 
