@@ -40,7 +40,7 @@ import { InlineNotice } from '../luxury';
 import { mapRawProductToPurchaseOption } from '../scan-results/types';
 import { TryItOnEntry } from './TryItOnEntry';
 
-export interface VtoRecreateLookPanelProps {
+export interface VtoOutfitTransferPanelProps {
   onClose: () => void;
   candidates: readonly OutfitConfirmationCandidate[];
   cardsByCandidateId: ReadonlyMap<string, ItemCommerceCard>;
@@ -67,7 +67,7 @@ export function commerceEntriesForCard(card: ItemCommerceCard | undefined): Comm
     }));
 }
 
-export function VtoRecreateLookPanel({ onClose, candidates, cardsByCandidateId, testID = 'vto-recreate-look' }: VtoRecreateLookPanelProps) {
+export function VtoOutfitTransferPanel({ onClose, candidates, cardsByCandidateId, testID = 'vto-recreate-look' }: VtoOutfitTransferPanelProps) {
   const { gates } = useVtoOutfitControls();
   const owned = useVtoOwnedLookOptions(true, gates);
   const [pieces, setPieces] = useState<VtoLookPieceInput[]>(() => inspirationPiecesFromDetections(

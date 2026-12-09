@@ -950,6 +950,34 @@ const VTO_ALLOWED_IMPORTS = {
     '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
     './VtoLookCompare', 'react', 'react-native',
   ],
+  // VTO 2.1 Outfit Transfer (Recreate this look). Closet reads go through the
+  // same actor-scoped loader/resolver as the 2.0 tray; commerce is READ from the
+  // Scanner's own cards via the result shelf's mapper and destination rule; the
+  // try-on goes through the standard TryItOnEntry. No network or store writes
+  // beyond the in-memory Studio session.
+  'hooks/useVtoLookSources.ts': [
+    '../services/actorScope', '../services/closetItemProjection', '../services/closetLibrary',
+    '../services/vto/vtoOutfitSelection', '../services/vto/vtoOwnedGarment', '../types/vto', 'react',
+  ],
+  'components/vto/VtoOutfitTransferEntry.tsx': [
+    '../../constants/featureFlags', '../../constants/theme', '../../hooks/useVtoOutfitGates',
+    '../../services/multiItemCommerce', '../../services/outfitConfirmation/outfitDetectionBridge',
+    '../../services/vto/vtoOutfitSelection', './VtoOutfitTransferPanel', 'react', 'react-native',
+  ],
+  'components/vto/VtoOutfitTransferPanel.tsx': [
+    '../../constants/theme', '../../hooks/useVtoLookSources', '../../hooks/useVtoOutfitGates',
+    '../../services/commerceDestination', '../../services/multiItemCommerce', '../../services/openExternalUrl',
+    '../../services/outfitConfirmation/outfitDetectionBridge', '../../services/vto/vtoInspiration',
+    '../../services/vto/vtoLookComposition', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoStudioSessionStore', '../../types/vto', '../luxury', '../scan-results/types',
+    './TryItOnEntry', 'react', 'react-native',
+  ],
+  // Studio entries for mounted 2.1 journeys: navigation to existing routes only.
+  'components/vto/VtoStudio21Entries.tsx': [
+    '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSessionStore', '../luxury',
+    'expo-router', 'react', 'react-native',
+  ],
 };
 
 /**

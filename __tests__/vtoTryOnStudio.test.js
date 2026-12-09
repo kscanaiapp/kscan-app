@@ -241,6 +241,7 @@ function screenHarness(decision, kplus = 'active') {
     '../components/vto/LiveVtoPilotProduct': { LiveVtoPilotProduct: 'LiveVtoPilotProduct' },
     // VTO 2.0 looks section: gated, memory-only; its own suite covers it.
     '../components/vto/VtoStudioLooks': { VtoStudioLooks: () => null },
+    '../components/vto/VtoStudio21Entries': { VtoStudio21Entries: () => null },
     ...r.runtimeModules,
     'react-native': RN,
     'expo-router': { router: { push: (target) => log.push.push(target) } },

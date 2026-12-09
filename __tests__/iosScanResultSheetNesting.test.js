@@ -164,7 +164,7 @@ function loadScanResultV2(
     './PurchaseOptionsPanel': { PurchaseOptionsPanel: 'PurchaseOptionsPanel' },
     './MultiItemCommerceSection': { MultiItemCommerceSection: 'MultiItemCommerceSection' },
     // VTO 2.1 Outfit Transfer entry: an inline control (no Modal of its own).
-    '../vto/VtoRecreateLookEntry': { VtoRecreateLookEntry: 'VtoRecreateLookEntry' },
+    '../vto/VtoOutfitTransferEntry': { VtoOutfitTransferEntry: 'VtoOutfitTransferEntry' },
     './MultiItemResultNavigator': { MultiItemResultNavigator: 'MultiItemResultNavigator' },
     './ScanResultActionRow': { ScanResultActionRow: 'ScanResultActionRow' },
     // Real, not stubbed: pure and import-free; the sheet derives its step from it.

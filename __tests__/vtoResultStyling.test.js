@@ -52,9 +52,12 @@ test('draft states grounding distinctions and makes no fit/size claim', () => {
 
 test('entry readiness: an operator switch alone never surfaces an unmounted journey', () => {
   const ALL_ON = { outfitTransfer: true, garmentReplacement: true, wardrobeGap: true, resultAwareStyling: true };
-  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 2 })), ['compare_looks']);
+  // With the real table, every switch on surfaces ONLY mounted journeys: style_item and
+  // explore_wardrobe stay hidden however their switches are set.
+  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 2 })), ['recreate_look', 'compare_looks']);
   assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: false, experiences: ALL_ON, looksInSession: 2 })), []);
-  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 0 })), []);
+  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: ALL_ON, looksInSession: 0 })), ['recreate_look']);
+  assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: { ...ALL_ON, outfitTransfer: false }, looksInSession: 0 })), []);
   const allMounted = { recreate_look: true, style_item: true, explore_wardrobe: true, compare_looks: true };
   const OFF = { outfitTransfer: false, garmentReplacement: false, wardrobeGap: false, resultAwareStyling: false };
   assert.deepEqual(plain(rs.resolveVto21EntryActions({ outfitAvailable: true, experiences: OFF, looksInSession: 1, mounted: allMounted })), ['compare_looks']);
@@ -64,7 +67,8 @@ test('entry readiness: an operator switch alone never surfaces an unmounted jour
 });
 
 test('the mounted table is honest about what has landed', () => {
-  assert.deepEqual(plain(rs.VTO_21_JOURNEYS_MOUNTED), { recreate_look: false, style_item: false, explore_wardrobe: false, compare_looks: true });
+  // recreate_look is mounted (Scanner result entry + vtoOutfitTransferJourney); the rest are not yet.
+  assert.deepEqual(plain(rs.VTO_21_JOURNEYS_MOUNTED), { recreate_look: true, style_item: false, explore_wardrobe: false, compare_looks: true });
 });
 
 test('module never reaches a model, transport or image API', () => {

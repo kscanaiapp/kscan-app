@@ -16,21 +16,21 @@ import { useVtoOutfitControls } from '../../hooks/useVtoOutfitGates';
 import type { ItemCommerceCard } from '../../services/multiItemCommerce';
 import type { OutfitConfirmationCandidate } from '../../services/outfitConfirmation/outfitDetectionBridge';
 import { isVtoOutfitAvailable } from '../../services/vto/vtoOutfitSelection';
-import { VtoRecreateLookPanel } from './VtoRecreateLookPanel';
+import { VtoOutfitTransferPanel } from './VtoOutfitTransferPanel';
 
-export const VTO_RECREATE_LOOK_MIN_PIECES = 2;
+export const VTO_OUTFIT_TRANSFER_MIN_PIECES = 2;
 
-export function shouldOfferVtoRecreateLook(input: {
+export function shouldOfferVtoOutfitTransfer(input: {
   uiEnabled: boolean;
   outfitAvailable: boolean;
   outfitTransfer: boolean;
   candidateCount: number;
 }): boolean {
   return input.uiEnabled && input.outfitAvailable && input.outfitTransfer
-    && input.candidateCount >= VTO_RECREATE_LOOK_MIN_PIECES;
+    && input.candidateCount >= VTO_OUTFIT_TRANSFER_MIN_PIECES;
 }
 
-export function VtoRecreateLookEntry({
+export function VtoOutfitTransferEntry({
   candidates,
   cardsByCandidateId,
   testID = 'vto-recreate-look-entry',
@@ -41,7 +41,7 @@ export function VtoRecreateLookEntry({
 }) {
   const { gates, experiences } = useVtoOutfitControls();
   const [open, setOpen] = useState(false);
-  if (!shouldOfferVtoRecreateLook({
+  if (!shouldOfferVtoOutfitTransfer({
     uiEnabled: VTO_UI_ENABLED,
     outfitAvailable: isVtoOutfitAvailable(gates),
     outfitTransfer: experiences.outfitTransfer,
@@ -63,7 +63,7 @@ export function VtoRecreateLookEntry({
       </Pressable>
       )}
       {open ? (
-        <VtoRecreateLookPanel
+        <VtoOutfitTransferPanel
           onClose={() => setOpen(false)}
           candidates={candidates}
           cardsByCandidateId={cardsByCandidateId}

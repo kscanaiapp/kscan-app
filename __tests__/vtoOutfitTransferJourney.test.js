@@ -76,17 +76,17 @@ function mount({ resolveResult = { ok: true, garment: RESOLVED }, gates = GATES,
     '../scan-results/types': { mapRawProductToPurchaseOption: (p) => p },
     './TryItOnEntry': { TryItOnEntry: 'TryItOnEntry' },
   };
-  const sheet = runModule('components/vto/VtoRecreateLookPanel.tsx', sheetModules, sheetMutate ? { mutate: sheetMutate } : {});
-  const entry = runModule('components/vto/VtoRecreateLookEntry.tsx', {
+  const sheet = runModule('components/vto/VtoOutfitTransferPanel.tsx', sheetModules, sheetMutate ? { mutate: sheetMutate } : {});
+  const entry = runModule('components/vto/VtoOutfitTransferEntry.tsx', {
     ...r.runtimeModules,
     'react-native': rnStub(),
     '../../constants/featureFlags': { VTO_UI_ENABLED: uiEnabled },
     '../../constants/theme': theme,
     '../../hooks/useVtoOutfitGates': controls,
     '../../services/vto/vtoOutfitSelection': selection,
-    './VtoRecreateLookPanel': sheet,
+    './VtoOutfitTransferPanel': sheet,
   });
-  const element = { type: entry.VtoRecreateLookEntry, props: { candidates: CANDIDATES, cardsByCandidateId: CARDS }, key: null };
+  const element = { type: entry.VtoOutfitTransferEntry, props: { candidates: CANDIDATES, cardsByCandidateId: CARDS }, key: null };
   return { r, element, calls, entry, sheet };
 }
 
@@ -103,7 +103,7 @@ const none = (tree, id) => {
 };
 
 test('entry is hidden unless the UI flag, both outfit gates and outfit.experiences.outfitTransfer are all open', () => {
-  const { shouldOfferVtoRecreateLook: offer } = mount().entry;
+  const { shouldOfferVtoOutfitTransfer: offer } = mount().entry;
   const base = { uiEnabled: true, outfitAvailable: true, outfitTransfer: true, candidateCount: 3 };
   assert.equal(offer(base), true);
   for (const key of ['uiEnabled', 'outfitAvailable', 'outfitTransfer']) assert.equal(offer({ ...base, [key]: false }), false, key);
@@ -228,4 +228,34 @@ test('shared launch host: the chosen bottom reaches the one sheet, and stays pin
   sheet = findAll(tree, (n) => n.type === 'VirtualTryOnSheet')[0];
   assert.equal(sheet.props.garment.productRef, 'p-blazer', 'garment pinned');
   assert.equal(sheet.props.initialOutfitBottom.source.closetItemId, SERVER_ID, 'bottom pinned with it');
+});
+
+test('Try-On Studio: "Recreate a look" appears only with the gates and switch open, and opens the Scanner', () => {
+  const rs = runModule('services/vto/vtoResultStyling.ts', {}, { jsx: false });
+  assert.equal(rs.VTO_21_JOURNEYS_MOUNTED.recreate_look, true);
+  const pushed = [];
+  const build = (gates, experiences, looks = 0) => {
+    const r = createRenderer();
+    const mod = runModule('components/vto/VtoStudio21Entries.tsx', {
+      ...r.runtimeModules,
+      react: { ...r.runtimeModules.react, useSyncExternalStore: (_s, get) => get() },
+      'react-native': rnStub(),
+      'expo-router': { router: { push: (to) => pushed.push(to) } },
+      '../../constants/theme': { LUXURY: { colors: new Proxy({}, { get: () => '#000' }), typography: { body: {} } }, SPACING: { xs: 4, md: 12, lg: 16 } },
+      '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates, experiences }) },
+      '../../services/vto/vtoOutfitSelection': selection,
+      '../../services/vto/vtoResultStyling': rs,
+      '../../services/vto/vtoStudioSessionStore': { getVtoStudioSession: () => ({ looks: Array.from({ length: looks }) }), subscribeVtoStudioSession: () => () => {} },
+      '../luxury': { SecondaryButton: 'SecondaryButton' },
+    });
+    return r.render({ type: mod.VtoStudio21Entries, props: {}, key: null });
+  };
+  none(build(GATES, { ...OPEN_EXPERIENCES, outfitTransfer: false }), 'try-on-studio-21');
+  none(build({ ...GATES, remoteEnabled: false }, OPEN_EXPERIENCES), 'try-on-studio-21');
+  const tree = build(GATES, OPEN_EXPERIENCES, 2);
+  const buttons = findAll(tree, (n) => n.type === 'SecondaryButton');
+  assert.deepEqual(buttons.map((b) => b.props.testID), ['try-on-studio-21-recreate_look'], 'only mounted journeys; compare keeps its own section');
+  assert.match(buttons[0].props.accessibilityHint, /Recreate this look/);
+  buttons[0].props.onPress();
+  assert.deepEqual(pushed, ['/scan']);
 });
