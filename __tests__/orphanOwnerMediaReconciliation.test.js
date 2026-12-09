@@ -79,16 +79,20 @@ test('the sweep is secret-gated and rejects the anon key', () => {
 });
 
 test('the sweep is dry-run unless every switch says otherwise', () => {
-  assert.match(FN, /const dryRun = envDryRun \|\| dryRunFlag \|\| !enabled/,
+  // MC01-SEC-01: the collapsed boolean form was replaced by a strict resolver;
+  // its full 25-state matrix is executed in __tests__/configFlagFailClosed.test.js.
+  assert.match(FN, /const dryRun = resolveOrphanSweepDryRun\(\{ enabled: enabledState, dryRun: dryRunState, envDryRun \}\)/,
     'deploying the function must delete nothing until deliberately enabled');
   assert.match(FN, /orphan_media_sweep_enabled/);
   assert.match(FN, /orphan_media_sweep_dry_run/);
 });
 
 test('an unreadable kill switch is treated as OFF', () => {
-  const flagFn = FN.slice(FN.indexOf('async function readAppConfigFlag'));
-  assert.match(flagFn.slice(0, flagFn.indexOf('\n}')), /if \(!response\.ok\) return false/,
+  const SWEEP_MODE = read('supabase', 'functions', 'reconcile-orphan-media', 'sweepMode.ts');
+  assert.match(SWEEP_MODE, /if \(!response\.ok\) return 'read_error'/,
     'a flag that cannot be read must never be read as permission to delete');
+  assert.match(SWEEP_MODE, /if \(input\.enabled !== 'explicit_true'\) return true/);
+  assert.match(SWEEP_MODE, /if \(input\.dryRun !== 'explicit_false'\) return true/);
 });
 
 test('candidate selection is server-side only -- no caller-supplied path is accepted', () => {

@@ -279,10 +279,10 @@ test('main() writes the sanitized summary file and never the secret', async (t) 
 
 test('the reconciler still selects its mode server-side only', () => {
   assert.ok(!/req\.(json|text|formData|arrayBuffer)\(/.test(FUNCTION_SOURCE), 'the function must not read a request body');
-  assert.ok(FUNCTION_SOURCE.includes("readAppConfigFlag('orphan_media_sweep_enabled')"));
-  assert.ok(FUNCTION_SOURCE.includes("readAppConfigFlag('orphan_media_sweep_dry_run')"));
+  assert.ok(FUNCTION_SOURCE.includes("readSweepFlag('orphan_media_sweep_enabled')"));
+  assert.ok(FUNCTION_SOURCE.includes("readSweepFlag('orphan_media_sweep_dry_run')"));
   assert.ok(FUNCTION_SOURCE.includes("Deno.env.get('ORPHAN_MEDIA_SWEEP_DRY_RUN')"));
-  assert.ok(FUNCTION_SOURCE.includes('const dryRun = envDryRun || dryRunFlag || !enabled;'));
+  assert.ok(FUNCTION_SOURCE.includes('const dryRun = resolveOrphanSweepDryRun({ enabled: enabledState, dryRun: dryRunState, envDryRun });'));
   assert.ok(FUNCTION_SOURCE.includes("req.headers.get('x-orphan-sweep-secret')"));
 });
 

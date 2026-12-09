@@ -44,6 +44,8 @@
 // * Logs are sanitized: counts, byte totals and 8-character owner prefixes only.
 //   No object paths and no user ids are emitted.
 
+import { readSweepFlagState, resolveOrphanSweepDryRun } from './sweepMode.ts';
+
 const BUCKET = 'style-library-images';
 const PAGE_SIZE = 500;
 const MAX_OBJECTS_PER_RUN = 1000;
@@ -132,14 +134,13 @@ async function rest(path: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
-async function readAppConfigFlag(key: string): Promise<boolean> {
-  const response = await rest(`app_config?key=eq.${encodeURIComponent(key)}&select=value`, { method: 'GET' });
-  // A flag that cannot be read is treated as OFF: an unreadable kill switch must
-  // never be interpreted as permission to delete.
-  if (!response.ok) return false;
-  const rows = await response.json();
-  if (!Array.isArray(rows) || !rows[0]?.value) return false;
-  return Boolean(rows[0].value.enabled);
+// A flag that cannot be positively read is never interpreted as permission to
+// delete -- neither the kill switch nor the inverted dry-run flag. See
+// ./sweepMode.ts (MC01-SEC-01) for why the old Boolean collapse was unsafe.
+function readSweepFlag(key: string) {
+  return readSweepFlagState(() =>
+    rest(`app_config?key=eq.${encodeURIComponent(key)}&select=value`, { method: 'GET' }),
+  );
 }
 
 export interface OrphanCandidate {
@@ -188,11 +189,12 @@ Deno.serve(async (req) => {
   try {
     requireSweepAuth(req);
 
-    const enabled = await readAppConfigFlag('orphan_media_sweep_enabled');
-    const dryRunFlag = await readAppConfigFlag('orphan_media_sweep_dry_run');
+    const enabledState = await readSweepFlag('orphan_media_sweep_enabled');
+    const dryRunState = await readSweepFlag('orphan_media_sweep_dry_run');
     const envDryRun = (Deno.env.get('ORPHAN_MEDIA_SWEEP_DRY_RUN') ?? '').toLowerCase() === 'true';
-    // Dry run unless every switch agrees otherwise.
-    const dryRun = envDryRun || dryRunFlag || !enabled;
+    const enabled = enabledState === 'explicit_true';
+    // Dry run unless every switch is positively read and agrees otherwise.
+    const dryRun = resolveOrphanSweepDryRun({ enabled: enabledState, dryRun: dryRunState, envDryRun });
 
     const callRpc = async (after: string | null): Promise<OrphanCandidate[]> => {
       const response = await rest('rpc/list_orphan_owner_media', {
@@ -214,7 +216,7 @@ Deno.serve(async (req) => {
     if (dryRun) {
       logEvent('orphan_sweep_dry_run', {
         bucket: BUCKET, candidates: candidates.length, distinctOwners, totalBytes, hasMore,
-        killSwitchEnabled: enabled, dryRunFlag, envDryRun,
+        killSwitchEnabled: enabled, enabledState, dryRunState, envDryRun,
       });
       return json({
         mode: 'dry_run', bucket: BUCKET, killSwitchEnabled: enabled, dryRun: true,
