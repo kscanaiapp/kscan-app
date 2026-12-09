@@ -67,9 +67,8 @@ const INLINE_TOP = {
   productRef: 'inline', imageUrl: '', category: 'silk blouse', brand: null, commerceSource: null,
   source: { type: 'user_supplied_garment', contentHash: 'a'.repeat(64), contentHashVersion: 'sha256-normalized-v1' },
 };
-// 'skirt', not 'pleated skirt': the shared normalizeCategory has no skirt rule
-// (VTO2-D03), so only the bare canonical word is servable today.
-const INLINE_SKIRT = { ...INLINE_TOP, category: 'skirt', source: { ...INLINE_TOP.source, contentHash: 'b'.repeat(64) } };
+// VTO2-D03 repaired: a real-world skirt description is servable.
+const INLINE_SKIRT = { ...INLINE_TOP, category: 'pleated skirt', source: { ...INLINE_TOP.source, contentHash: 'b'.repeat(64) } };
 
 // ── Build flag ───────────────────────────────────────────────────────────────
 
