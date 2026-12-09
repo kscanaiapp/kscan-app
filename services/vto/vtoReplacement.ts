@@ -193,14 +193,19 @@ export function proposeVtoReplacement(
 ): VtoReplacementProposal {
   const original = slotGarment(active, targetSlot);
   const proposedIdentity = vtoGarmentIdentity(option.garment);
-  const base = {
+  // Typed against the contract so literal fields (version, decision) keep
+  // their literal types when spread into the proposal below.
+  const base: Pick<
+    VtoReplacementProposal,
+    'version' | 'baseSelectionKey' | 'targetSlot' | 'originalIdentity' | 'proposedIdentity' | 'source' | 'decision'
+  > = {
     version: VTO_REPLACEMENT_CONTRACT_VERSION,
     baseSelectionKey: vtoOutfitSelectionKey(active),
     targetSlot,
     originalIdentity: original ? vtoGarmentIdentity(original) : null,
     proposedIdentity,
     source: option.origin,
-    decision: 'pending' as const,
+    decision: 'pending',
   };
   const refuse = (reason: Extract<VtoReplacementEligibility, { ok: false }>['reason']): VtoReplacementProposal => ({
     ...base,
