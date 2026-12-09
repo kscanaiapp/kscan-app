@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-02T23:12:08.767Z",
-    "generatedFromGitSha": "7d513bead463e58a8ac0857bb1fc030ed311b45b"
+    "generatedAtUtc": "2026-12-09T17:37:32.541Z",
+    "generatedFromGitSha": "95bbbf1d5e8b0001a3611cc7b09637cba0fa5e92"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3227,10 +3227,10 @@
           "node:stream",
           "npm:@supabase/supabase-js@2"
         ],
-        "bundleFileCount": 20,
-        "treeFileCount": 30,
-        "bundleHash": "eccbca78640fcc7362dd728751e6083743c24f76b65b6fb737959cc3ec4e0ccc",
-        "treeHash": "ad4c50614cadd6ed086b0729674cf71e3af84f0c084c10dc72b664d4ccb8a9c3",
+        "bundleFileCount": 21,
+        "treeFileCount": 32,
+        "bundleHash": "d41ea3282a8961a3b249ac2ab3f6602ec11cb2f24b5b81a60805e36ba8c5328d",
+        "treeHash": "95ffe1b6167749a1d7225360001671fe10bad57027b8129ee447160ac6db31a2",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3264,7 +3264,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/providers/aiLabToolsProvider.ts",
-            "sha256": "3959bd2ad817bc1620781917334647674c23bc47d8a7c85475a23d2eea035471",
+            "sha256": "1845e86c559a8722e6a05a034c9129f9cd6283f61c4ca5f6d2fe35ee325d754a",
             "bundle": true
           },
           {
@@ -3279,7 +3279,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/providers/mockProvider.ts",
-            "sha256": "34ab35bba3c34387b55c919b2a695f2ec79ed2129e663b5fa4cdd0afb464cebc",
+            "sha256": "4fd3bd477deb79f1302d431ca652ba1126523ff19014a39e78a1e25669ad50f4",
             "bundle": true
           },
           {
@@ -3304,7 +3304,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoContract.ts",
-            "sha256": "207fb573dfaa5dcfb1dd10fadd1ea5b7a8f10e9649e627c56d26f65009641202",
+            "sha256": "6bc1cc86f85d68882c60e6d395fa7141c1f6f59578cf10a671cf972728b4a788",
             "bundle": true
           },
           {
@@ -3319,7 +3319,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoFeatureControl.ts",
-            "sha256": "1d079ea050ebe13943729d0c1dfe9cae3d66d4142ed50526675fd682e0f9f177",
+            "sha256": "1e3b6b41bb9336ced164dff6ad626b8da179451ebdf547651bc4d8360fa21b7b",
             "bundle": true
           },
           {
@@ -3334,7 +3334,17 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoHandler.ts",
-            "sha256": "2da34ee5d53ca39f9c22fcb07f861d37d48a476cc55926890c80097e93ec185d",
+            "sha256": "312a10e8e3f48119014f233a6714ed628443fe6c646628017f40e97ebc2ff215",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoOutfit.test.ts",
+            "sha256": "0ad416bf3ae3e6da801ad3fad51b93be07d0c91f4cb424a8033f721e4915939d",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoOutfit.ts",
+            "sha256": "54114a9141bc399ba0bfc9ea4356e622b065c60b044f8b8e2f4f353f031587d0",
             "bundle": true
           },
           {

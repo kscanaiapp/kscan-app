@@ -83,6 +83,41 @@ import {
   resolveUserSuppliedVtoGarment,
   type UserSuppliedVtoGarment,
 } from './vtoUserSuppliedGarment.ts';
+import {
+  countInlineOutfitGarments,
+  isVtoOutfitRequest,
+  providerSupportsOutfitShape,
+  resolveVtoOutfit,
+  toProviderBottomGarment,
+} from './vtoOutfit.ts';
+import { DISABLED_VTO_OUTFIT_CONFIG } from './vtoFeatureControl.ts';
+import {
+  VTO_OUTFIT_CONTRACT_VERSION,
+  type VtoGarmentSlot,
+  type VtoOutfitShape,
+  type VtoProviderBottomGarment,
+} from './vtoContract.ts';
+
+/**
+ * Everything downstream of eligibility needs, whichever request contract
+ * produced it. The single-garment path fills it from exactly the values it
+ * always used, so its behaviour is unchanged; the outfit path fills it from
+ * vtoOutfit.ts.
+ */
+interface VtoGenerationPlan {
+  slot: VtoGarmentSlot;
+  canonicalCategory: string;
+  garmentImageUrl: string;
+  garmentDataUri?: string;
+  bottomGarment?: VtoProviderBottomGarment;
+  /** Set only for an outfit request; checked against the provider capability. */
+  outfitShape?: VtoOutfitShape;
+  idempotencyProductRef: string;
+  idempotencyMedia: string;
+  telemetrySlot: string;
+  telemetryCategory: string;
+  responseExtras: Record<string, unknown>;
+}
 
 /** Wall-clock ceiling on one generation attempt. Bounded well inside the
  *  platform's own request budget so a hung provider surfaces as a clean
@@ -290,9 +325,10 @@ export async function handleVtoRequest(
   // Only a request that NAMES the inline-garment source may use the larger
   // ceiling. Naming it buys the room and nothing else: the source is validated
   // in full at step 6, after identity, the kill switch and K+.
+  const outfitRequested = isVtoOutfitRequest(body);
   const namesInlineGarment = isUserSuppliedVtoGarmentSource(
     (body.garment as { source?: unknown } | null | undefined)?.source,
-  );
+  ) || (outfitRequested && countInlineOutfitGarments(body.outfit) >= 1);
   if (!namesInlineGarment && rawBodyText.length > MAX_BODY_CHARS) {
     return fail('invalid_person_input', { requestId: 'unlabelled', stage: 'body_size' });
   }
@@ -332,83 +368,152 @@ export async function handleVtoRequest(
   }
 
   // -- 6. Eligibility, re-derived here ---------------------------------------
-  let garment = (body.garment && typeof body.garment === 'object' && !Array.isArray(body.garment)
-    ? body.garment
-    : {}) as Record<string, unknown>;
-  let ownedGarment: OwnedVtoGarment | null = null;
-  let suppliedGarment: UserSuppliedVtoGarment | null = null;
-  if (isUserSuppliedVtoGarmentSource(garment.source)) {
-    // USER-SUPPLIED GARMENT. Bounded garment media the authenticated client is
-    // sending inline for this one request. It is not an ownership claim:
-    // nothing is read from or written to the Closet, and no device-local id is
-    // consumed. It is only ever the bytes its own fingerprint names -- the hash
-    // is recomputed, not believed.
-    //
-    // ORIGIN IS NOT CONSULTED. `origin` is a label the client picks, so it
-    // cannot prove where an image came from. It is recorded as bounded metadata
-    // and nothing else: it neither grants nor refuses this source. What
-    // authorizes the request is everything above -- the verified JWT, the
-    // account guard, the kill switch and canonical K+ -- and everything below:
-    // eligibility, the person input, the K+ recheck and the quota reservation.
-    // What validates the GARMENT is its own payload bounds and recomputed hash.
-    // That it came from Elise is enforced where it can be: by the app-owned
-    // offer and its device-local binding, on the device.
-    const resolved = await deps.resolveUserSuppliedVtoGarment(garment);
-    if (resolved.ok === false) {
-      return fail(resolved.code, {
-        requestId, uid, origin, stage: 'user_supplied_garment',
-        // A fixed reason code -- never the payload, the hash or the category.
-        providerDetail: resolved.detail,
+  let plan: VtoGenerationPlan;
+  if (outfitRequested) {
+    // VTO Evolution 2.0 -- versioned OUTFIT request. Its own, independent,
+    // default-OFF control: single-garment AI Photo is unaffected by it.
+    if (body.garment !== undefined) {
+      return fail('invalid_garment_input', { requestId, uid, origin, stage: 'outfit_ambiguous' });
+    }
+    const outfitConfig = config.outfit ?? DISABLED_VTO_OUTFIT_CONFIG;
+    if (!outfitConfig.enabled) {
+      return fail('feature_disabled', { requestId, uid, origin, stage: 'outfit_feature_control' });
+    }
+    const resolvedOutfit = await resolveVtoOutfit(body.outfit, {
+      actorId: authUser.id,
+      supportedCategories: config.supportedCategories,
+      outfit: outfitConfig,
+      resolveOwned: deps.resolveOwnedVtoGarment,
+      resolveSupplied: deps.resolveUserSuppliedVtoGarment,
+      assertSafeUrl: assertSafeRemoteMediaUrl,
+    });
+    if (resolvedOutfit.ok === false) {
+      return fail(resolvedOutfit.code, {
+        requestId, uid, origin, stage: resolvedOutfit.stage,
+        // A fixed reason code -- never a URL, payload, hash or category text.
+        providerDetail: resolvedOutfit.detail,
       });
     }
-    suppliedGarment = resolved.garment;
-    garment = { productRef: suppliedGarment.productRef, category: suppliedGarment.category };
-  } else if (garment.source !== undefined || origin === 'closet_item') {
-    const source = garment.source as { type?: unknown; closetItemId?: unknown } | null;
-    if (!source || source.type !== 'closet_item' || origin !== 'closet_item') {
-      return fail('invalid_garment_input', { requestId, uid, origin, stage: 'garment_source' });
+    const outfitGarments = [resolvedOutfit.primary, ...(resolvedOutfit.bottom ? [resolvedOutfit.bottom] : [])];
+    plan = {
+      slot: resolvedOutfit.primary.slot,
+      canonicalCategory: resolvedOutfit.primary.canonicalCategory,
+      garmentImageUrl: resolvedOutfit.primary.garmentImageUrl,
+      ...(resolvedOutfit.primary.garmentDataUri !== undefined
+        ? { garmentDataUri: resolvedOutfit.primary.garmentDataUri }
+        : {}),
+      ...(resolvedOutfit.bottom ? { bottomGarment: toProviderBottomGarment(resolvedOutfit.bottom) } : {}),
+      outfitShape: resolvedOutfit.shape,
+      idempotencyProductRef: resolvedOutfit.productRefIdentity,
+      idempotencyMedia: resolvedOutfit.mediaIdentity,
+      telemetrySlot: `outfit_${resolvedOutfit.shape}`,
+      telemetryCategory: outfitGarments.map((g) => g.canonicalCategory).join('+'),
+      // Each result is bound to the exact identities that produced it, so the
+      // client can keep every look attached to its own products.
+      responseExtras: {
+        outfit: {
+          version: VTO_OUTFIT_CONTRACT_VERSION,
+          shape: resolvedOutfit.shape,
+          garments: outfitGarments.map((g) => ({
+            slot: g.slot, productRef: g.productRef, source: g.source,
+          })),
+        },
+      },
+    };
+  } else {
+    let garment = (body.garment && typeof body.garment === 'object' && !Array.isArray(body.garment)
+      ? body.garment
+      : {}) as Record<string, unknown>;
+    let ownedGarment: OwnedVtoGarment | null = null;
+    let suppliedGarment: UserSuppliedVtoGarment | null = null;
+    if (isUserSuppliedVtoGarmentSource(garment.source)) {
+      // USER-SUPPLIED GARMENT. Bounded garment media the authenticated client is
+      // sending inline for this one request. It is not an ownership claim:
+      // nothing is read from or written to the Closet, and no device-local id is
+      // consumed. It is only ever the bytes its own fingerprint names -- the hash
+      // is recomputed, not believed.
+      //
+      // ORIGIN IS NOT CONSULTED. `origin` is a label the client picks, so it
+      // cannot prove where an image came from. It is recorded as bounded metadata
+      // and nothing else: it neither grants nor refuses this source. What
+      // authorizes the request is everything above -- the verified JWT, the
+      // account guard, the kill switch and canonical K+ -- and everything below:
+      // eligibility, the person input, the K+ recheck and the quota reservation.
+      // What validates the GARMENT is its own payload bounds and recomputed hash.
+      // That it came from Elise is enforced where it can be: by the app-owned
+      // offer and its device-local binding, on the device.
+      const resolved = await deps.resolveUserSuppliedVtoGarment(garment);
+      if (resolved.ok === false) {
+        return fail(resolved.code, {
+          requestId, uid, origin, stage: 'user_supplied_garment',
+          // A fixed reason code -- never the payload, the hash or the category.
+          providerDetail: resolved.detail,
+        });
+      }
+      suppliedGarment = resolved.garment;
+      garment = { productRef: suppliedGarment.productRef, category: suppliedGarment.category };
+    } else if (garment.source !== undefined || origin === 'closet_item') {
+      const source = garment.source as { type?: unknown; closetItemId?: unknown } | null;
+      if (!source || source.type !== 'closet_item' || origin !== 'closet_item') {
+        return fail('invalid_garment_input', { requestId, uid, origin, stage: 'garment_source' });
+      }
+      const resolved = await deps.resolveOwnedVtoGarment(authUser.id, source.closetItemId);
+      if (resolved.ok === false) return fail(resolved.code, { requestId, uid, origin, stage: 'owned_garment' });
+      ownedGarment = resolved.garment;
+      garment = { ...ownedGarment };
     }
-    const resolved = await deps.resolveOwnedVtoGarment(authUser.id, source.closetItemId);
-    if (resolved.ok === false) return fail(resolved.code, { requestId, uid, origin, stage: 'owned_garment' });
-    ownedGarment = resolved.garment;
-    garment = { ...ownedGarment };
-  }
-  // SEC-KPLUS-002 — the garment image URL is CALLER-SUPPLIED. Eligibility only
-  // checked `protocol === 'https:'`, which admits loopback, RFC1918, link-local
-  // and the cloud metadata endpoint. Validate network topology before this URL
-  // can reach a paid third-party provider. Retailer-neutral: this rejects
-  // addresses, never brands.
-  // An inline garment has no URL: there is nothing for the server to fetch, so
-  // there is no topology to validate and the check is not consulted at all.
-  const garmentUrlCheck = suppliedGarment
-    ? { ok: true as const, url: '' }
-    : assertSafeRemoteMediaUrl(garment.imageUrl);
-  if (!garmentUrlCheck.ok) {
-    return fail('invalid_garment_input', {
-      requestId,
-      uid,
-      origin,
-      stage: 'garment_url_safety',
-      // Reason only -- never the rejected URL itself.
-      providerDetail: garmentUrlCheck.reason,
-    });
-  }
+    // SEC-KPLUS-002 — the garment image URL is CALLER-SUPPLIED. Eligibility only
+    // checked `protocol === 'https:'`, which admits loopback, RFC1918, link-local
+    // and the cloud metadata endpoint. Validate network topology before this URL
+    // can reach a paid third-party provider. Retailer-neutral: this rejects
+    // addresses, never brands.
+    // An inline garment has no URL: there is nothing for the server to fetch, so
+    // there is no topology to validate and the check is not consulted at all.
+    const garmentUrlCheck = suppliedGarment
+      ? { ok: true as const, url: '' }
+      : assertSafeRemoteMediaUrl(garment.imageUrl);
+    if (!garmentUrlCheck.ok) {
+      return fail('invalid_garment_input', {
+        requestId,
+        uid,
+        origin,
+        stage: 'garment_url_safety',
+        // Reason only -- never the rejected URL itself.
+        providerDetail: garmentUrlCheck.reason,
+      });
+    }
 
-  const eligibility = evaluateServerVtoEligibility({
-    category: garment.category,
-    // The NORMALIZED, validated URL, never the caller's raw string.
-    garmentImageUrl: garmentUrlCheck.url,
-    productRef: garment.productRef,
-    supportedCategories: config.supportedCategories,
-    inlineGarmentMedia: suppliedGarment !== null,
-  });
-  if (!eligibility.eligible) {
-    return fail(INELIGIBILITY_TO_FAILURE[eligibility.reason] ?? 'unknown', {
-      requestId,
-      uid,
-      origin,
-      stage: 'eligibility',
+    const eligibility = evaluateServerVtoEligibility({
+      category: garment.category,
+      // The NORMALIZED, validated URL, never the caller's raw string.
+      garmentImageUrl: garmentUrlCheck.url,
+      productRef: garment.productRef,
+      supportedCategories: config.supportedCategories,
+      inlineGarmentMedia: suppliedGarment !== null,
     });
+    if (!eligibility.eligible) {
+      return fail(INELIGIBILITY_TO_FAILURE[eligibility.reason] ?? 'unknown', {
+        requestId,
+        uid,
+        origin,
+        stage: 'eligibility',
+      });
+    }
+    plan = {
+      slot: eligibility.slot,
+      canonicalCategory: eligibility.canonicalCategory,
+      garmentImageUrl: eligibility.garmentImageUrl,
+      ...(suppliedGarment ? { garmentDataUri: suppliedGarment.garmentDataUri } : {}),
+      idempotencyProductRef: String(garment.productRef ?? ''),
+      idempotencyMedia:
+        suppliedGarment?.mediaIdentity ?? ownedGarment?.mediaIdentity ?? eligibility.garmentImageUrl,
+      telemetrySlot: eligibility.slot,
+      telemetryCategory: eligibility.canonicalCategory,
+      responseExtras: {
+        ...(ownedGarment ? { garmentSource: ownedGarment.source } : {}),
+        ...(suppliedGarment ? { garmentSource: suppliedGarment.source } : {}),
+      },
+    };
   }
 
   // -- 7. Person input -------------------------------------------------------
@@ -448,6 +553,16 @@ export async function handleVtoRequest(
     });
   }
 
+  // -- 8a. Outfit shape vs the SELECTED provider's declared capability -------
+  // Refused before the entitlement recheck and the reservation: nothing is
+  // reserved, nothing is bought. An adapter that declares no capability is
+  // single-garment only, and no shape is ever faked (no fabricated top).
+  if (plan.outfitShape && !providerSupportsOutfitShape(plan.outfitShape, selection.provider.outfitCapability)) {
+    return fail('unsupported_category', {
+      requestId, uid, origin, provider: selection.provider.id, stage: 'outfit_provider_capability',
+    });
+  }
+
   // -- 8b. INT-KPLUS-007: entitlement must be CURRENT at the paid boundary ----
   //
   // The check at step 5 is separated from the provider call by the feature
@@ -476,9 +591,8 @@ export async function handleVtoRequest(
   // carries a new generation and is honoured.
   const idempotencyKey = await buildVtoIdempotencyKey({
     userId: authUser.id,
-    productRef: String(garment.productRef ?? ''),
-    garmentImageUrl:
-      suppliedGarment?.mediaIdentity ?? ownedGarment?.mediaIdentity ?? eligibility.garmentImageUrl,
+    productRef: plan.idempotencyProductRef,
+    garmentImageUrl: plan.idempotencyMedia,
     personDataUri,
     requestGeneration: typeof body.requestGeneration === 'string' ? body.requestGeneration : null,
   });
@@ -543,7 +657,7 @@ export async function handleVtoRequest(
               reservation.priorStatus === 'in_flight') {
             logVtoEvent('vto_generate_succeeded', {
               requestId, uid, origin, provider: selection.provider.id,
-              slot: eligibility.slot, category: eligibility.canonicalCategory,
+              slot: plan.telemetrySlot, category: plan.telemetryCategory,
               latencyMs: 0, inputBucket: payloadBucket(personDataUri.length),
               outputBucket: dimensionBucket(checked.media.width, checked.media.height),
               outputBytes: checked.byteLength,
@@ -551,8 +665,7 @@ export async function handleVtoRequest(
             });
             return json({
               requestId, status: 'success',
-              ...(ownedGarment ? { garmentSource: ownedGarment.source } : {}),
-              ...(suppliedGarment ? { garmentSource: suppliedGarment.source } : {}),
+              ...plan.responseExtras,
               provider: selection.provider.id,
               result: {
                 dataUri: checked.media.dataUri, mediaType: checked.media.mediaType,
@@ -587,8 +700,8 @@ export async function handleVtoRequest(
     uid,
     origin,
     provider: selection.provider.id,
-    slot: eligibility.slot,
-    category: eligibility.canonicalCategory,
+    slot: plan.telemetrySlot,
+    category: plan.telemetryCategory,
     inputBucket: payloadBucket(personDataUri.length),
   });
 
@@ -601,10 +714,11 @@ export async function handleVtoRequest(
     outcome = await selection.provider.generate(
       {
         personDataUri,
-        garmentImageUrl: eligibility.garmentImageUrl,
-        ...(suppliedGarment ? { garmentDataUri: suppliedGarment.garmentDataUri } : {}),
-        slot: eligibility.slot,
-        canonicalCategory: eligibility.canonicalCategory,
+        garmentImageUrl: plan.garmentImageUrl,
+        ...(plan.garmentDataUri !== undefined ? { garmentDataUri: plan.garmentDataUri } : {}),
+        ...(plan.bottomGarment ? { bottomGarment: plan.bottomGarment } : {}),
+        slot: plan.slot,
+        canonicalCategory: plan.canonicalCategory,
       },
       {
         signal: controller.signal,
@@ -705,8 +819,8 @@ export async function handleVtoRequest(
     uid,
     origin,
     provider: selection.provider.id,
-    slot: eligibility.slot,
-    category: eligibility.canonicalCategory,
+    slot: plan.telemetrySlot,
+    category: plan.telemetryCategory,
     latencyMs,
     inputBucket: payloadBucket(personDataUri.length),
     outputBucket: dimensionBucket(validation.media.width, validation.media.height),
@@ -717,8 +831,7 @@ export async function handleVtoRequest(
   return json({
     requestId,
     status: 'success',
-    ...(ownedGarment ? { garmentSource: ownedGarment.source } : {}),
-    ...(suppliedGarment ? { garmentSource: suppliedGarment.source } : {}),
+    ...plan.responseExtras,
     provider: selection.provider.id,
     result: {
       dataUri: validation.media.dataUri,
