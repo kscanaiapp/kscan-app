@@ -61,6 +61,44 @@ export interface VtoRemoteConfig {
   outfitEnabled?: boolean;
   /** Canonical categories the server will accept in an outfit's lower slot. */
   outfitBottomCategories?: readonly string[];
+  /**
+   * VTO Evolution 2.1 experiences, read from `outfit.experiences` in the same
+   * row. Each is an independent operator switch that can only be true while
+   * outfits are on (and outfits only while VTO is on): an experience never
+   * widens what can be generated, it only decides whether a surface is shown.
+   * The server ignores these keys; every generation still passes its own
+   * gates. Absent, malformed or non-true all read as FALSE.
+   */
+  experiences?: VtoExperienceControls;
+}
+
+export interface VtoExperienceControls {
+  /** Recreate a look from an inspiration photo (Outfit Transfer). */
+  outfitTransfer: boolean;
+  /** Replace one piece of a look, with an explicit before/after decision. */
+  garmentReplacement: boolean;
+  /** Up to three wardrobe looks around a potential purchase. */
+  wardrobeGap: boolean;
+  /** Elise styling that reads a finished look's METADATA (never its image). */
+  resultAwareStyling: boolean;
+}
+
+export const DISABLED_VTO_EXPERIENCES: VtoExperienceControls = Object.freeze({
+  outfitTransfer: false,
+  garmentReplacement: false,
+  wardrobeGap: false,
+  resultAwareStyling: false,
+});
+
+function normalizeVtoExperiences(outfitEnabled: boolean, value: unknown): VtoExperienceControls {
+  if (!outfitEnabled || !value || typeof value !== 'object' || Array.isArray(value)) return DISABLED_VTO_EXPERIENCES;
+  const raw = value as Record<string, unknown>;
+  return Object.freeze({
+    outfitTransfer: raw.outfitTransfer === true,
+    garmentReplacement: raw.garmentReplacement === true,
+    wardrobeGap: raw.wardrobeGap === true,
+    resultAwareStyling: raw.resultAwareStyling === true,
+  });
 }
 
 /** Mirrors DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES on the server. */
@@ -74,6 +112,7 @@ export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   awarenessEnabled: false,
   outfitEnabled: false,
   outfitBottomCategories: DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+  experiences: DISABLED_VTO_EXPERIENCES,
 });
 
 export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
@@ -108,9 +147,12 @@ export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
       ? (raw.outfit as Record<string, unknown>)
       : null;
 
+  const outfitEnabled = raw.enabled === true && outfit?.enabled === true;
+
   return {
     enabled: raw.enabled === true,
-    outfitEnabled: raw.enabled === true && outfit?.enabled === true,
+    outfitEnabled,
+    experiences: normalizeVtoExperiences(outfitEnabled, outfit?.experiences),
     outfitBottomCategories: normalizeCategoryList(
       outfit?.bottomCategories,
       DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,

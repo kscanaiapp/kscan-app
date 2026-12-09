@@ -904,6 +904,13 @@ const VTO_ALLOWED_IMPORTS = {
   // loader and owned launch resolver read-only, exactly like app/closet/try-on.
   'services/vto/vtoOutfitSelection.ts': ['../../types/vto', './vtoEligibility'],
   'services/vto/vtoStudioSession.ts': ['../../types/vto', './vtoOutfitSelection'],
+  // VTO EVOLUTION 2.1 -- look composition (Outfit Transfer / Wardrobe Gap /
+  // Replacement core). PURE: it validates and labels a selection, it never
+  // starts a generation, reads storage or calls a model.
+  'services/vto/vtoLookComposition.ts': ['../../types/vto', './vtoEligibility', './vtoOutfitSelection'],
+  // Outfit Transfer candidates. Receives Scanner detection candidates only --
+  // never the inspiration photo -- and offers Closet / verified commerce garments.
+  'services/vto/vtoInspiration.ts': ['../../types/vto', './vtoEligibility', './vtoLookComposition', './vtoOutfitSelection'],
   'services/vto/vtoStudioSessionStore.ts': [
     '../../types/vto', '../actorScope', './vtoOutfitSelection', './vtoStudioSession',
   ],
