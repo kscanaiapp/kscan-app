@@ -915,6 +915,9 @@ const VTO_ALLOWED_IMPORTS = {
   // never generates; applying is setVtoStudioActiveSelection, restoring is
   // revertVtoStudioToOriginal. The inspiration import is type-only.
   'services/vto/vtoReplacement.ts': ['../../types/vto', './vtoInspiration', './vtoOutfitSelection'],
+  // Wardrobe Gap: reads the server's Complete the Look structure and composes
+  // at most three looks around the purchase. Generates nothing.
+  'services/vto/vtoWardrobeGap.ts': ['../../types/vto', './vtoLookComposition', './vtoOutfitSelection'],
   'services/vto/vtoStudioSessionStore.ts': [
     '../../types/vto', '../actorScope', './vtoOutfitSelection', './vtoStudioSession',
   ],
