@@ -918,6 +918,9 @@ const VTO_ALLOWED_IMPORTS = {
   // Wardrobe Gap: reads the server's Complete the Look structure and composes
   // at most three looks around the purchase. Generates nothing.
   'services/vto/vtoWardrobeGap.ts': ['../../types/vto', './vtoLookComposition', './vtoOutfitSelection'],
+  // Elise result-aware styling: METADATA ONLY (never the generated image) and
+  // the 2.1 entry readiness table. Both imports are type-only.
+  'services/vto/vtoResultStyling.ts': ['./vtoFeatureControl', './vtoStudioSession'],
   'services/vto/vtoStudioSessionStore.ts': [
     '../../types/vto', '../actorScope', './vtoOutfitSelection', './vtoStudioSession',
   ],
