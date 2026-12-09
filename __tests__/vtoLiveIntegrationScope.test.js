@@ -81,6 +81,18 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/functions/vto-generate/providers/mockProvider.test.ts',
   'supabase/functions/vto-generate/providers/aiLabToolsProvider.test.ts',
   'supabase/functions/stylechat-generate/index.ts',
+  // VTO EVOLUTION 2.0 OUTFIT CONTRACT (owner directive 2026-12-09, Phase B;
+  // PR #788; manifest rows in docs/vto-live-integration-manifest.md). Exact
+  // paths only, nothing else under supabase/** opens:
+  //   vtoOutfit.ts           validates/resolves a top+bottom outfit, each
+  //                          garment through the EXISTING resolvers, into ONE
+  //                          provider request. Default-OFF.
+  //   vtoOutfit.test.ts      deterministic regressions; injected provider.
+  //   vtoFeatureControl.ts   the nested default-OFF `outfit` control in the
+  //                          existing vto_generation row. No migration.
+  'supabase/functions/vto-generate/vtoOutfit.ts',
+  'supabase/functions/vto-generate/vtoOutfit.test.ts',
+  'supabase/functions/vto-generate/vtoFeatureControl.ts',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────
