@@ -177,7 +177,7 @@ Deno.test('control: the outfit control cannot turn VTO itself on', async () => {
 
 // ── Supported combinations ───────────────────────────────────────────────────
 
-async function expectPaired(garments: unknown[], expectBottomUrlIncludes: string) {
+async function expectPaired(garments: unknown[], expectBottomUrlIncludes: string, expectBottomCategory = 'pants') {
   const { deps, rec } = harness();
   const res = await handleVtoRequest(post(outfitBody(garments)), deps);
   assertEquals(res.status, 200);
@@ -193,7 +193,7 @@ async function expectPaired(garments: unknown[], expectBottomUrlIncludes: string
   assertEquals(input.slot, 'top');
   assert(input.bottomGarment, 'lower garment travels in the same request');
   assert(input.bottomGarment!.garmentImageUrl.includes(expectBottomUrlIncludes));
-  assertEquals(input.bottomGarment!.canonicalCategory, 'pants');
+  assertEquals(input.bottomGarment!.canonicalCategory, expectBottomCategory);
   return body;
 }
 
@@ -227,6 +227,22 @@ Deno.test('combination: two commerce garments', async () => {
     [{ slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: commercePants }],
     'trouser.jpg',
   );
+});
+
+Deno.test('VTO2-D03: a real-world skirt description is a servable bottom', async () => {
+  const pleatedSkirt = { productRef: 'prod_skirt', imageUrl: 'https://cdn.example.com/skirt.jpg', category: 'pleated midi skirt' };
+  await expectPaired(
+    [{ slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: pleatedSkirt }],
+    'skirt.jpg',
+    'skirt',
+  );
+});
+
+Deno.test('VTO2-D03: a skirt suit is not collapsed into a bottom', async () => {
+  const skirtSuit = { productRef: 'prod_suit', imageUrl: 'https://cdn.example.com/suit.jpg', category: 'tweed skirt suit' };
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtSuit },
+  ]), 'unsupported_category');
 });
 
 Deno.test('combination: a single-entry outfit (top, or full-body dress) needs no paired capability', async () => {

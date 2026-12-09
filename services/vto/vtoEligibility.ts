@@ -49,6 +49,20 @@ const CANONICAL_PATTERNS: ReadonlyArray<{ token: string; pattern: RegExp }> = [
   },
 ];
 
+/**
+ * VTO-LOCAL SKIRT RECOGNITION (VTO2-D03). The shared Scanner/Commerce
+ * normalizeCategory has no skirt rule, so "pleated skirt" falls through as the
+ * raw string and VTO could never serve it as a lower garment. Changing the
+ * shared taxonomy would move Scanner ranking and commerce routing, so the rule
+ * lives here instead, applied ONLY when the shared taxonomy did not already
+ * claim the string (a "skirt dress" stays a dress; a "blouse and skirt set"
+ * stays a top). A suit is a two-piece and is never collapsed to its skirt.
+ * The server (supabase/functions/vto-generate/vtoEligibility.ts) applies the identical rule;
+ * the parity test pins the agreement.
+ */
+const VTO_SKIRT_PATTERN = /\b(skirts?|skorts?|miniskirts?|maxiskirts?)\b/;
+const VTO_SKIRT_EXCLUSION = /\bsuits?\b/;
+
 /** Canonicalize a free-form category the same way the backend taxonomy does. */
 export function toCanonicalVtoCategory(input: string | null | undefined): string {
   if (!input || typeof input !== 'string') return '';
@@ -57,6 +71,8 @@ export function toCanonicalVtoCategory(input: string | null | undefined): string
   for (const { token, pattern } of CANONICAL_PATTERNS) {
     if (pattern.test(lower)) return token;
   }
+  // VTO-local, applied only after the shared taxonomy declined the string.
+  if (VTO_SKIRT_PATTERN.test(lower) && !VTO_SKIRT_EXCLUSION.test(lower)) return 'skirt';
   return lower;
 }
 
