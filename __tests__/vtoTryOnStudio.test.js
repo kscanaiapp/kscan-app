@@ -239,6 +239,8 @@ function screenHarness(decision, kplus = 'active') {
   const log = { push: [], taps: [], backs: 0 };
   const module = runModule('app/try-on-studio.tsx', {
     '../components/vto/LiveVtoPilotProduct': { LiveVtoPilotProduct: 'LiveVtoPilotProduct' },
+    // VTO 2.0 looks section: gated, memory-only; its own suite covers it.
+    '../components/vto/VtoStudioLooks': { VtoStudioLooks: () => null },
     ...r.runtimeModules,
     'react-native': RN,
     'expo-router': { router: { push: (target) => log.push.push(target) } },

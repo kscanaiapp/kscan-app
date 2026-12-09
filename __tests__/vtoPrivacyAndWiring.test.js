@@ -636,6 +636,12 @@ const VTO_ALLOWED_IMPORTS = {
     // enrolled here, because the forbidden-call scan below bans device storage
     // in every VTO file.
     '../../services/vto/vtoConsent', './VtoConsentStep',
+    // VTO EVOLUTION 2.0 OUTFIT. The sheet gains an optional second (bottom)
+    // garment in the SAME single governed request -- not a second sheet, not a
+    // second generative path. useVtoOutfit is inert unless the build flag AND
+    // the remote outfit row are both on; VtoOutfitTray is presentation. Both
+    // are enrolled below in their own right.
+    '../../hooks/useVtoOutfit', './VtoOutfitTray',
     'react', 'react-native',
     // B34-AND-UI-001 (Build 34 Android final hostile audit). Android draws the
     // sheet's Modal edge-to-edge, so its bottom action row needs the bottom
@@ -888,6 +894,44 @@ const VTO_ALLOWED_IMPORTS = {
   'services/cameraOwnership.ts': [],
   'components/vto/VtoLiveErrorBoundary.tsx': [
     'react',
+  ],
+  // VTO EVOLUTION 2.0 -- outfit selection and the in-memory Studio session.
+  // None of these may persist anything, reach a network client, or call the
+  // transport: outfit generation is the SAME startVtoGeneration call with one
+  // extra garment, and the Studio session lives in memory only (no person
+  // photo is written anywhere; looks die with the session, the actor or the
+  // TTL). The owned-bottom reader reuses the existing actor-scoped Closet
+  // loader and owned launch resolver read-only, exactly like app/closet/try-on.
+  'services/vto/vtoOutfitSelection.ts': ['../../types/vto', './vtoEligibility'],
+  'services/vto/vtoStudioSession.ts': ['../../types/vto', './vtoOutfitSelection'],
+  'services/vto/vtoStudioSessionStore.ts': [
+    '../../types/vto', '../actorScope', './vtoOutfitSelection', './vtoStudioSession',
+  ],
+  'hooks/useVtoOutfitGates.ts': [
+    '../constants/featureFlags', '../services/vto/vtoEligibility',
+    '../services/vto/vtoFeatureControl', '../services/vto/vtoOutfitSelection', 'react',
+  ],
+  'hooks/useVtoOutfit.ts': [
+    '../services/actorScope', '../services/closetItemProjection', '../services/closetLibrary',
+    '../services/vto/vtoOutfitSelection', '../services/vto/vtoOwnedGarment',
+    // Read-only subscription to the same store useVirtualTryOn reads, to land
+    // a finished look in the Studio session. It never starts a generation.
+    '../services/vto/vtoRequestStore',
+    '../services/vto/vtoStudioSession', '../services/vto/vtoStudioSessionStore',
+    '../types/vto', './useVtoOutfitGates', 'react',
+  ],
+  'components/vto/VtoOutfitTray.tsx': [
+    '../../constants/theme', '../../hooks/useVtoOutfit', '../../services/vto/vtoOutfitSelection',
+    '../../types/vto', 'react', 'react-native',
+  ],
+  'components/vto/VtoLookCompare.tsx': [
+    '../../constants/theme', '../../services/openExternalUrl', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoStudioSession', '../../services/vto/vtoStudioSessionStore',
+    '../luxury', 'react', 'react-native',
+  ],
+  'components/vto/VtoStudioLooks.tsx': [
+    '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
+    './VtoLookCompare', 'react', 'react-native',
   ],
 };
 

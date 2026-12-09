@@ -51,7 +51,20 @@ export interface VtoRemoteConfig {
    * existed behaves exactly as it did, and it is false whenever `enabled` is.
    */
   awarenessEnabled: boolean;
+  /**
+   * VTO Evolution 2.0 -- OUTFIT operator switch, read from a nested `outfit`
+   * object in the same row (exactly as `live` is). Absent, malformed or
+   * non-true all read as FALSE, so every row in every environment today leaves
+   * outfits off. It can never turn generation itself on: it is false whenever
+   * `enabled` is. Optional on the type so every existing literal stays valid.
+   */
+  outfitEnabled?: boolean;
+  /** Canonical categories the server will accept in an outfit's lower slot. */
+  outfitBottomCategories?: readonly string[];
 }
+
+/** Mirrors DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES on the server. */
+export const DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES: readonly string[] = ['pants', 'skirt'];
 
 export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   enabled: false,
@@ -59,6 +72,8 @@ export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   liveEnabled: false,
   liveSupportedCategories: DEFAULT_LIVE_VTO_SUPPORTED_CATEGORIES,
   awarenessEnabled: false,
+  outfitEnabled: false,
+  outfitBottomCategories: DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
 });
 
 export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
@@ -88,8 +103,18 @@ export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
       ? (raw.awareness as Record<string, unknown>)
       : null;
 
+  const outfit =
+    raw.outfit && typeof raw.outfit === 'object' && !Array.isArray(raw.outfit)
+      ? (raw.outfit as Record<string, unknown>)
+      : null;
+
   return {
     enabled: raw.enabled === true,
+    outfitEnabled: raw.enabled === true && outfit?.enabled === true,
+    outfitBottomCategories: normalizeCategoryList(
+      outfit?.bottomCategories,
+      DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+    ),
     awarenessEnabled: raw.enabled === true && awareness?.enabled !== false,
     supportedCategories: categories,
     liveEnabled: live?.enabled === true,
