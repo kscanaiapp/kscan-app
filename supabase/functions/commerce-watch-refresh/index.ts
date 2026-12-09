@@ -29,13 +29,13 @@ import {
   alertEvent,
   envOptional,
   isValidUuid,
-  readAppConfigFlag,
   requireUser,
   rest,
   rpc,
   shortUserId,
   type AuthUser,
 } from '../_shared/deletion/common.ts';
+import { readAppConfigFlagState } from '../_shared/deletion/workerMode.ts';
 import { normalizeUrl } from '../scan-identify/shoppingProvider.ts';
 import { parseOfferPrice } from '../scan-identify/canonicalCommerce.ts';
 import { deriveWatchCapability, watchProviderForUrl } from '../scan-identify/watchlistCapability.ts';
@@ -382,7 +382,9 @@ async function runRefreshCycle(row: WatchRow): Promise<{
 // ── Tier 2: worker sweep ────────────────────────────────────────────────--
 
 async function runWorkerSweep(): Promise<Response> {
-  const enabled = await readAppConfigFlag('watchlist_worker_enabled');
+  // MC01-SEC-01: only an explicit boolean `true` enables the sweep. A missing,
+  // malformed (e.g. the string "false"), or unreadable kill switch is OFF.
+  const enabled = (await readAppConfigFlagState('watchlist_worker_enabled')) === 'explicit_true';
   if (!enabled) {
     logEvent('watchlist_worker_kill_switch_skip', {});
     recordPushOperationalEvent({

@@ -271,7 +271,7 @@ test('Objective D: enablement is governed by app_config and seeded OFF (no produ
   const fn = read('supabase/functions/commerce-watch-refresh/index.ts');
   assert.match(
     fn,
-    /readAppConfigFlag\('watchlist_worker_enabled'\)/,
+    /readAppConfigFlagState\('watchlist_worker_enabled'\)\) === 'explicit_true'/,
     'the worker must read the governed flag, not an env var or request field',
   );
 });
