@@ -82,8 +82,8 @@ Same governed row, no migration: `app_config.vto_generation.value.outfit`.
 * `allowBottomOnly` is a second switch. Even when true, a provider that does
   not declare `bottomOnly` refuses.
 
-**Current state in both environments: the `outfit` key does not exist → OFF.**
-Nothing in this change writes `app_config`.
+Nothing in this change writes `app_config`; outfits stay off until an operator
+adds the `outfit` object through the governed process.
 
 ## 4. Provider contract evidence (AILabTools Try On Clothes Pro)
 
