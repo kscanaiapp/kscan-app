@@ -110,6 +110,9 @@ export function createMockVtoProvider(options: MockProviderOptions = {}): VtoPro
 
   return {
     id: MOCK_VTO_PROVIDER_ID,
+    // Mirrors the real adapter's declared capability, so development and
+    // tests exercise the same refusals production would.
+    outfitCapability: Object.freeze({ pairedTopBottom: true, bottomOnly: false }),
     async generate(
       input: VtoProviderInput,
       { signal }: { signal: AbortSignal },
@@ -133,6 +136,20 @@ export function createMockVtoProvider(options: MockProviderOptions = {}): VtoPro
         }
       } else if (!input.garmentImageUrl.startsWith('https://')) {
         return { ok: false, failure: 'invalid_garment_input', detail: 'garment_not_https', billable: false };
+      }
+      if (input.bottomGarment) {
+        if (input.slot !== 'top') {
+          return {
+            ok: false, failure: 'unsupported_category', detail: 'bottom_garment_requires_top_slot', billable: false,
+          };
+        }
+        const bottom = input.bottomGarment;
+        const bottomOk = typeof bottom.garmentDataUri === 'string'
+          ? bottom.garmentDataUri.startsWith('data:image/')
+          : bottom.garmentImageUrl.startsWith('https://');
+        if (!bottomOk) {
+          return { ok: false, failure: 'invalid_garment_input', detail: 'bottom_garment_invalid', billable: false };
+        }
       }
 
       // VTO-QUOTA-003. These two model a gateway refusal BEFORE any work, so

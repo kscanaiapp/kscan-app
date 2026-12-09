@@ -284,6 +284,44 @@ function promote(env, req, ids) {
   });
 }
 
+/**
+ * Every place a committed record could be carrying classification confidence:
+ * a confidence-like key at any depth, a number equal to an injected confidence,
+ * a string that IS that number, or the classifier version string. Timestamps
+ * and ids are not numbers and do not equal those values, so they never match.
+ */
+function confidenceLeaks(record, injectedNumbers, injectedStrings) {
+  const leaks = [];
+  const visit = (value, at) => {
+    if (typeof value === 'number') {
+      if (injectedNumbers.includes(value)) leaks.push(`${at} = ${value}`);
+    } else if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed !== '' && injectedNumbers.includes(Number(trimmed))) leaks.push(`${at} = "${value}"`);
+      if (injectedStrings.includes(value)) leaks.push(`${at} = "${value}"`);
+    } else if (Array.isArray(value)) {
+      value.forEach((entry, i) => visit(entry, `${at}[${i}]`));
+    } else if (value && typeof value === 'object') {
+      for (const [key, entry] of Object.entries(value)) {
+        if (/confiden|classifi(cation|er)(version|revision)/i.test(key)) leaks.push(`${at}.${key} (key)`);
+        visit(entry, `${at}.${key}`);
+      }
+    }
+  };
+  visit(record, 'committed');
+  return leaks;
+}
+
+test('confidenceLeaks NEGATIVE CONTROL: catches nested leaks, ignores timestamps', () => {
+  const ts = { createdAt: '2026-12-09T18:09:40.421Z', updatedAt: '2026-12-09T18:09:50.429Z', id: 'c-0.42x' };
+  assert.deepEqual(confidenceLeaks(ts, [0.42, 0.9], ['fashion-identification-v2']), []);
+  assert.equal(confidenceLeaks({ taxonomy: { score: 0.42 } }, [0.42], []).length, 1);
+  assert.equal(confidenceLeaks({ tags: ['x', '0.42'] }, [0.42], []).length, 1);
+  assert.equal(confidenceLeaks({ meta: { categoryConfidence: 1 } }, [0.42], []).length, 1);
+  assert.equal(confidenceLeaks({ meta: { classificationVersion: 'v' } }, [], []).length, 1);
+  assert.equal(confidenceLeaks({ v: 'fashion-identification-v2' }, [], ['fashion-identification-v2']).length, 1);
+});
+
 function committedRecords(m) {
   const raw = m.files.get('/doc/kscan_closet/kscan_closet.json');
   return raw ? JSON.parse(raw) : [];
@@ -899,7 +937,13 @@ test('confidence never enters the committed Closet', async () => {
       `the committed record carried ${key}`,
     );
   }
-  assert.ok(!JSON.stringify(committed).includes('0.42'));
+  // STRUCTURAL, not textual. The former `JSON.stringify(committed).includes('0.42')`
+  // was a false positive about once in 1,000 runs: a createdAt/updatedAt such as
+  // 2026-12-09T18:09:40.421Z contains the text "0.42" (seconds ending in 0 +
+  // milliseconds 420-429). Reproduced on the unchanged base with a pinned clock.
+  // This walk still rejects the injected confidence anywhere in the record, at
+  // any depth, as a number or as a numeric string, and any confidence-like key.
+  assert.deepEqual(confidenceLeaks(committed, [0.42, 0.9], ['fashion-identification-v2']), []);
 });
 
 test('a manually classified candidate promotes with no confidence at all', async () => {
