@@ -55,6 +55,12 @@ export interface UseVirtualTryOnArgs {
   devScenario?: string;
   /** Reads a user-supplied garment's bytes at generation time. See types/vto. */
   loadInlineGarment?: VtoInlineGarmentLoader;
+  /**
+   * VTO 2.0 outfit: an optional second (bottom-slot) garment sent in the SAME
+   * single governed request. Only the sheet's gated outfit tray ever sets it;
+   * absent, every call below is byte-identical to the single-garment contract.
+   */
+  outfitBottom?: VtoGarmentInput;
 }
 
 export interface UseVirtualTryOnResult extends VtoSnapshot {
@@ -142,6 +148,7 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 
@@ -152,6 +159,7 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 

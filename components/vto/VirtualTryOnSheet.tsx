@@ -44,6 +44,8 @@ import { selectionTick, successPulse, warningPulse } from '../../services/haptic
 import { openExternalUrl } from '../../services/openExternalUrl';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useVirtualTryOn } from '../../hooks/useVirtualTryOn';
+import { useVtoSheetOutfit } from '../../hooks/useVtoOutfit';
+import { VtoOutfitTray } from './VtoOutfitTray';
 import { emitVtoEvent } from '../../services/vto/vtoTelemetry';
 import {
   formatVtoRetryGuidance,
@@ -167,7 +169,10 @@ export function VirtualTryOnSheet({
   capability,
   testID,
 }: VirtualTryOnSheetProps) {
-  const vto = useVirtualTryOn({ garment, origin, devScenario, loadInlineGarment });
+  // VTO 2.0 outfit: inert (no reads, outfitBottom undefined, nothing rendered)
+  // unless the build flag AND the remote outfit row are both on.
+  const outfit = useVtoSheetOutfit(garment);
+  const vto = useVirtualTryOn({ garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit.outfitBottom });
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -941,6 +946,20 @@ export function VirtualTryOnSheet({
               </>
             ) : vto.status === 'success' ? null : vto.person ? (
               <>
+                {outfit.trayEnabled ? (
+                  <VtoOutfitTray
+                    selection={outfit.selection}
+                    primaryTitle={garmentTitle}
+                    candidates={outfit.candidates}
+                    candidatesLoading={outfit.candidatesLoading}
+                    resolvingId={outfit.resolvingId}
+                    notice={outfit.notice}
+                    disabled={vto.isBusy}
+                    onChooseBottom={outfit.chooseBottom}
+                    onRemoveBottom={outfit.removeBottom}
+                    testID="vto-outfit-tray"
+                  />
+                ) : null}
                 {vto.status !== 'failed' || vtoFailureOffersRetry(vto.failure) ? (
                   <PrimaryButton
                     title={vto.status === 'failed' ? 'Try again' : 'Try it on'}
