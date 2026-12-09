@@ -24,28 +24,8 @@ const SLOT_BY_CANONICAL: Readonly<Record<string, VtoGarmentSlot>> = {
   skirt: 'bottom',
 };
 
-/**
- * VTO-LOCAL SKIRT RECOGNITION (VTO2-D03). The shared Scanner/Commerce
- * normalizeCategory has no skirt rule, so "pleated skirt" falls through as the
- * raw string and VTO could never serve it as a lower garment. Changing the
- * shared taxonomy would move Scanner ranking and commerce routing, so the rule
- * lives here instead, applied ONLY when the shared taxonomy did not already
- * claim the string (a "skirt dress" stays a dress; a "blouse and skirt set"
- * stays a top). A suit is a two-piece and is never collapsed to its skirt.
- * The client mirror (services/vto/vtoEligibility.ts) applies the identical rule;
- * the parity test pins the agreement.
- */
-const VTO_SKIRT_PATTERN = /\b(skirts?|skorts?|miniskirts?|maxiskirts?)\b/;
-const VTO_SKIRT_EXCLUSION = /\bsuits?\b/;
-const SHARED_TAXONOMY_TOKENS: ReadonlySet<string> = new Set([
-  'blazer', 'outerwear', 'dress', 'pants', 'top', 'footwear', 'bag', 'accessory', 'NON_FASHION', '',
-]);
-
 export function toCanonicalVtoCategory(input: string | null | undefined): string {
-  const canonical = normalizeCategory(input);
-  if (SHARED_TAXONOMY_TOKENS.has(canonical)) return canonical;
-  if (VTO_SKIRT_PATTERN.test(canonical) && !VTO_SKIRT_EXCLUSION.test(canonical)) return 'skirt';
-  return canonical;
+  return normalizeCategory(input);
 }
 
 export function resolveVtoGarmentSlot(canonical: string): VtoGarmentSlot | null {
