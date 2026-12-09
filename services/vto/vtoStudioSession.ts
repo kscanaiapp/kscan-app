@@ -41,6 +41,26 @@ export const VTO_STUDIO_MAX_LOOKS = 4;
 export const VTO_STUDIO_SESSION_TTL_MS = 30 * 60 * 1000;
 /** How long an authorized person photo may be reused without re-selection. */
 export const VTO_STUDIO_PERSON_TTL_MS = 15 * 60 * 1000;
+/**
+ * Upper bound on result text held in memory across all looks. A result can be
+ * up to 8 MiB binary (~11.2M base64 characters), so four maximum-size looks
+ * would hold ~43M characters. Past this budget the OLDEST looks are released;
+ * the newest look always stays.
+ */
+export const VTO_STUDIO_MAX_RESIDENT_RESULT_CHARS = 24 * 1024 * 1024;
+
+let sessionCounter = 0;
+
+/**
+ * Process-unique, never-reused session identity. Sessions live in memory only,
+ * so uniqueness within the process is exactly the scope that matters: a ticket
+ * or look id from an expired, reset or other-actor session can never equal one
+ * from the session that replaced it, even though sequences restart at zero.
+ */
+export function nextVtoStudioSessionId(): string {
+  sessionCounter += 1;
+  return `s${sessionCounter}`;
+}
 
 export interface VtoStudioLookGarment {
   slot: 'top' | 'bottom' | 'full_body';
@@ -75,6 +95,8 @@ export interface VtoStudioPending {
 export type VtoStudioCompareEntry = { kind: 'look'; lookId: string } | { kind: 'original_photo' };
 
 export interface VtoStudioSession {
+  /** Immutable for the session's life; part of every request key and look id. */
+  sessionId: string;
   actorKey: string;
   original: VtoOutfitSelection;
   active: VtoOutfitSelection;
@@ -87,8 +109,13 @@ export interface VtoStudioSession {
   sequence: number;
 }
 
-export function createVtoStudioSession(actorKey: string, nowMs: number): VtoStudioSession {
+export function createVtoStudioSession(
+  actorKey: string,
+  nowMs: number,
+  sessionId: string = nextVtoStudioSessionId(),
+): VtoStudioSession {
   return {
+    sessionId,
     actorKey,
     original: EMPTY_VTO_OUTFIT_SELECTION,
     active: EMPTY_VTO_OUTFIT_SELECTION,
@@ -172,7 +199,7 @@ export function beginVtoStudioGeneration(
 ): { session: VtoStudioSession; pending: VtoStudioPending } {
   const sequence = session.sequence + 1;
   const pending: VtoStudioPending = {
-    requestKey: `${session.actorKey}#${sequence}`,
+    requestKey: `${session.actorKey}#${session.sessionId}#${sequence}`,
     selectionKey: vtoOutfitSelectionKey(session.active),
     selection: session.active,
   };
@@ -203,7 +230,15 @@ function garmentsOf(selection: VtoOutfitSelection): VtoStudioLookGarment[] {
 }
 
 export type VtoStudioRecordOutcome =
-  | { recorded: true; session: VtoStudioSession; look: VtoStudioLook; evicted: VtoStudioLook | null }
+  | {
+    recorded: true;
+    session: VtoStudioSession;
+    look: VtoStudioLook;
+    /** The oldest look released by the count cap, if any (kept for callers of 2.0). */
+    evicted: VtoStudioLook | null;
+    /** Every look released, by the count cap and by the memory budget. */
+    evictedAll: VtoStudioLook[];
+  }
   | { recorded: false; session: VtoStudioSession; reason: 'stale' | 'wrong_actor' | 'duplicate' };
 
 /**
@@ -227,7 +262,7 @@ export function recordVtoStudioLook(
     return { recorded: false, session, reason: 'duplicate' };
   }
   const look: VtoStudioLook = {
-    id: `look_${session.sequence}`,
+    id: `look_${session.sessionId}_${session.sequence}`,
     requestId: result.requestId,
     selectionKey: pending.selectionKey,
     garments: garmentsOf(pending.selection),
@@ -240,18 +275,26 @@ export function recordVtoStudioLook(
   };
   const looks = [look, ...session.looks];
   const evicted = looks.length > VTO_STUDIO_MAX_LOOKS ? looks[looks.length - 1] : null;
-  const kept = evicted ? looks.slice(0, VTO_STUDIO_MAX_LOOKS) : looks;
+  const kept = looks.slice(0, VTO_STUDIO_MAX_LOOKS);
+  // Memory budget: release the oldest until the resident text fits. The newest
+  // look (index 0) is never released by the budget.
+  let resident = kept.reduce((n, l) => n + l.dataUri.length, 0);
+  while (kept.length > 1 && resident > VTO_STUDIO_MAX_RESIDENT_RESULT_CHARS) {
+    resident -= kept.pop()!.dataUri.length;
+  }
+  const keptIds = new Set(kept.map((l) => l.id));
+  const evictedAll = looks.filter((l) => !keptIds.has(l.id));
+  const evictedIds = new Set(evictedAll.map((l) => l.id));
   return {
     recorded: true,
     look,
     evicted,
+    evictedAll,
     session: touch({
       ...session,
       looks: kept,
       pending: null,
-      compare: evicted
-        ? session.compare.filter((entry) => !(entry.kind === 'look' && entry.lookId === evicted.id))
-        : session.compare,
+      compare: session.compare.filter((entry) => !(entry.kind === 'look' && evictedIds.has(entry.lookId))),
     }, nowMs),
   };
 }

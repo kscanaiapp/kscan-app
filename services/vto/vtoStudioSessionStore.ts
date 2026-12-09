@@ -7,8 +7,16 @@
  * ACTOR SAFETY WITHOUT TOUCHING AUTH. Every read and write first passes through
  * ensureVtoStudioSession with the CURRENT actor key, so a session that belongs
  * to another account -- or that has expired -- reads as empty and is replaced
- * on the next write. No change to the authentication provider is needed for
- * an account switch to clear the workspace.
+ * on the next write.
+ *
+ * RESIDENCY (VTO 2.1 §23). Access-time replacement keeps reads correct but
+ * would leave an idle or previous-actor session's results in memory until the
+ * next access. So:
+ *   - an expiry timer releases an idle session at the end of its TTL, whether
+ *     or not anything reads it again; and
+ *   - resetVtoStudioSession() is called from the app's single actor-boundary
+ *     reset (AuthSessionContext.resetActorScopedRuntimeState), so an account
+ *     switch releases the previous actor's looks immediately.
  */
 
 import { currentActorScopeKey } from '../actorScope';
@@ -28,12 +36,14 @@ import {
   type VtoStudioCompareEntry,
   type VtoStudioPending,
   type VtoStudioSession,
+  VTO_STUDIO_SESSION_TTL_MS,
 } from './vtoStudioSession';
 
 type Listener = () => void;
 
 let session: VtoStudioSession | null = null;
 const listeners = new Set<Listener>();
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function now(): number {
   return Date.now();
@@ -45,9 +55,60 @@ function current(): VtoStudioSession {
   return ensured;
 }
 
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+function clearExpiryTimer(): void {
+  if (expiryTimer !== null) {
+    clearTimeout(expiryTimer);
+    expiryTimer = null;
+  }
+}
+
+/**
+ * Release the session if it has been idle past its TTL. Called by the expiry
+ * timer; safe to call at any time. Returns whether a session was released.
+ */
+export function sweepExpiredVtoStudioSession(): boolean {
+  if (!session || now() - session.lastActiveAtMs <= VTO_STUDIO_SESSION_TTL_MS) {
+    if (session) scheduleExpiry();
+    return false;
+  }
+  session = null;
+  clearExpiryTimer();
+  notify();
+  return true;
+}
+
+function scheduleExpiry(): void {
+  clearExpiryTimer();
+  if (!session) return;
+  const dueInMs = Math.max(0, session.lastActiveAtMs + VTO_STUDIO_SESSION_TTL_MS + 1 - now());
+  expiryTimer = setTimeout(() => {
+    expiryTimer = null;
+    sweepExpiredVtoStudioSession();
+  }, dueInMs);
+  releaseHostHold(expiryTimer);
+}
+
+/**
+ * The expiry timer is housekeeping: it must never be the thing that keeps a
+ * host process alive (on Node a 30-minute timer would hold a test run or a
+ * server-side render open for 30 minutes). Hosts whose timer handle can be
+ * unref'd get it unref'd; React Native's numeric handles are left as they are.
+ */
+function releaseHostHold(handle: unknown): void {
+  if (typeof handle === 'object' && handle !== null && 'unref' in handle) {
+    const unref = (handle as { unref?: unknown }).unref;
+    if (typeof unref === 'function') unref.call(handle);
+  }
+}
+
 function commit(next: VtoStudioSession): void {
   session = next;
-  for (const listener of listeners) listener();
+  scheduleExpiry();
+  notify();
 }
 
 export function getVtoStudioSession(): VtoStudioSession {
@@ -59,9 +120,11 @@ export function subscribeVtoStudioSession(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Drop the whole workspace now (actor boundary, start over). */
 export function resetVtoStudioSession(): void {
+  clearExpiryTimer();
   session = null;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 export function studioStartSelection(selection: VtoOutfitSelection): void {
