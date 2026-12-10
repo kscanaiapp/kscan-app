@@ -135,7 +135,7 @@ export function isEligibleAccountActor(user: Pick<AuthUser, 'id' | 'isAnonymous'
 }
 
 export async function requireUser(req: Request): Promise<AuthUser> {
-  const { createClient } = await import('npm:@supabase/supabase-js@2');
+  const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
   const authorization = req.headers.get('Authorization') ?? '';
   if (!authorization.toLowerCase().startsWith('bearer ')) {
     throw json({ error: 'Authentication required' }, 401);
@@ -201,7 +201,7 @@ const BLOCKING_DELETION_STATES = [
  */
 async function isAuthUserActive(userId: string): Promise<boolean> {
   try {
-    const { createClient } = await import('npm:@supabase/supabase-js@2');
+    const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -316,7 +316,7 @@ export async function revokeAllSessions(
   userId: string,
   accessToken?: string | null,
 ): Promise<{ ok: boolean; method: string; detail?: string }> {
-  const { createClient } = await import('npm:@supabase/supabase-js@2');
+  const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
   const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { autoRefreshToken: false, persistSession: false },
   });

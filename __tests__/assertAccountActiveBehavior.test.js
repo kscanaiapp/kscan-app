@@ -6,7 +6,7 @@
 // __tests__/automatedDeletionAppleRevocation.test.js for why the two index.ts
 // files are proven by source-order assertions instead). But `assertAccountActive`
 // itself -- the actual security decision -- has no Deno-only dependency beyond
-// `Deno.env.get` and one dynamic `import('npm:@supabase/supabase-js@2')` for the
+// `Deno.env.get` and one dynamic `import('npm:@supabase/supabase-js@2.105.4')` for the
 // admin-API fallback, both of which this harness substitutes. So the CORE
 // behavioral control is proven here by real execution of the real
 // `_shared/deletion/common.ts` module (transpiled, not reimplemented), against
@@ -56,8 +56,8 @@ function deletionRequestsRule(respond) {
 /**
  * Loads the REAL common.ts (not a stub) into a Node vm sandbox.
  * `ts.transpileModule` targeting CommonJS rewrites BOTH static imports and
- * `requireUser`'s / `isAuthUserActive`'s dynamic `import('npm:@supabase/supabase-js@2')`
- * into `require('npm:@supabase/supabase-js@2')` calls (dynamic import becomes
+ * `requireUser`'s / `isAuthUserActive`'s dynamic `import('npm:@supabase/supabase-js@2.105.4')`
+ * into `require('npm:@supabase/supabase-js@2.105.4')` calls (dynamic import becomes
  * `Promise.resolve().then(() => require(...))`), so the same require-map
  * substitution pattern already used elsewhere in this repo's Node vm harnesses
  * (e.g. __tests__/styleDnaServerPromptBlock.test.js) covers it -- no source
@@ -79,7 +79,7 @@ function loadCommon({ env = {}, fetchImpl, adminClient } = {}) {
     fetch: fetchImpl,
     Deno: { env: { get: (name) => (name in env ? env[name] : undefined) } },
     require: (id) => {
-      if (id === 'npm:@supabase/supabase-js@2') {
+      if (id === 'npm:@supabase/supabase-js@2.105.4') {
         return {
           createClient: () =>
             adminClient ?? {

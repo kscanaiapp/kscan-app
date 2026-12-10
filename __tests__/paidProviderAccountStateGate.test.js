@@ -168,7 +168,7 @@ function loadHandler(fn, { users }) {
   const common = loadModule('supabase/functions/_shared/deletion/common.ts', {
     fetchImpl,
     envValues: fn.env,
-    requireMap: { 'npm:@supabase/supabase-js@2': supabaseJsMock },
+    requireMap: { 'npm:@supabase/supabase-js@2.105.4': supabaseJsMock },
   });
   const wrapper = loadModule('supabase/functions/_shared/deletion/assertAccountActiveIfAuthenticated.ts', {
     fetchImpl,
