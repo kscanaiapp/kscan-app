@@ -33,7 +33,7 @@ async function world(){
     return{data:name==='reserve_provider_request'?r.rows:r.rows[0].value,error:null};
    }catch(e){return{data:null,error:{message:e.message,code:e.code}};}
  }})};
- const cache=new Map();const external={'npm:@supabase/supabase-js@2':sdk};
+ const cache=new Map();const external={'npm:@supabase/supabase-js@2.105.4':sdk};
  function load(rel){if(cache.has(rel))return cache.get(rel);const source=read(rel),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const deps={...external};for(const[,s]of compiled.matchAll(/require\(["']([^"']+)["']\)/g)){if(s.startsWith('.')){const file=path.posix.normalize(path.posix.join(path.posix.dirname(rel),s));deps[s]=load(file);}else assert.ok(s in deps,'Unexpected dependency '+s);}const mod=runModule(rel,deps);cache.set(rel,mod);return mod;}
  const previousDeno=global.Deno;global.Deno={env:{get:name=>({SUPABASE_URL:'https://synthetic.invalid',SUPABASE_ANON_KEY:'synthetic-public-key',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service-key'}[name])}};
  const handler=load('supabase/functions/purchase-import-extract/handler.ts');

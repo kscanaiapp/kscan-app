@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-09T16:38:29.445Z",
-    "generatedFromGitSha": "d2b103ba95f5815fb173a1ebd06ab4d9107fadae"
+    "generatedAtUtc": "2026-12-10T11:32:27.951Z",
+    "generatedFromGitSha": "640d0cd0acfaff3f251037f8f137b58c05c36c22"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -47,12 +47,12 @@
         "name": "black-owned-catalog-sync",
         "entry": "supabase/functions/black-owned-catalog-sync/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 38,
         "treeFileCount": 38,
-        "bundleHash": "5ee0356733ecb02a5e86ab3c881e6a5a5c74496f17e2ceb3aa80b273921e922d",
-        "treeHash": "5ee0356733ecb02a5e86ab3c881e6a5a5c74496f17e2ceb3aa80b273921e922d",
+        "bundleHash": "dd7c112e99c84ce70ee2b5778cedaa82ad31fb45b7bb6d093a0682ce60308c3c",
+        "treeHash": "dd7c112e99c84ce70ee2b5778cedaa82ad31fb45b7bb6d093a0682ce60308c3c",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -61,7 +61,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -250,12 +250,12 @@
         "name": "black-owned-discovery",
         "entry": "supabase/functions/black-owned-discovery/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 39,
         "treeFileCount": 54,
-        "bundleHash": "13332b5a7d2348b33feac48bd7e5e0f263c49d954d1e76ef97fe22e666aef99d",
-        "treeHash": "bb31e17f1b21b2863105bf1890fc04164cbc0f80887e733af5d0468d59fdd4bc",
+        "bundleHash": "eaf3643d675beebd9aebc1a7b7ecbf06eae1ad8953d79772a35d8387954c272e",
+        "treeHash": "6b54505df2a43ac5453fa1111029a9b2491fa70fc456bbceca644f72c8e300d9",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -264,7 +264,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -533,12 +533,12 @@
         "name": "sponsorship-sandbox",
         "entry": "supabase/functions/sponsorship-sandbox/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 37,
         "treeFileCount": 37,
-        "bundleHash": "57a468c58acaca695f4739eb4f575ce8d7ee7c103d548742c3be92a5eb419789",
-        "treeHash": "57a468c58acaca695f4739eb4f575ce8d7ee7c103d548742c3be92a5eb419789",
+        "bundleHash": "7c2ba31074ce41d037c3f08cd0e28868ba0461fea09e6f6874e0aed724a6409d",
+        "treeHash": "7c2ba31074ce41d037c3f08cd0e28868ba0461fea09e6f6874e0aed724a6409d",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -547,7 +547,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -731,12 +731,12 @@
         "name": "scan-identify",
         "entry": "supabase/functions/scan-identify/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 60,
         "treeFileCount": 102,
-        "bundleHash": "d552463d650f838c4b45f68ce7281c7523a129632d4a836a89ffa789c1bdd077",
-        "treeHash": "88c01cb61a2ccaf8f661eda3c5db1d3e51874c77097bd1b187d7463fbe88eb75",
+        "bundleHash": "fbce943028af8024f2efe0b24d4978f34a7c64acf342591ee255129f75ad08ef",
+        "treeHash": "b797f1fb06d0197ca828dd45860b773d130a7704ae8a6f6d419209c157ea00eb",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -755,7 +755,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -855,7 +855,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceOutcomeCapture.ts",
-            "sha256": "5b550375a38963838d057a3c19ea179f0a86b9f1d093d0fc0eaaece50ad83048",
+            "sha256": "b80d7cf4b47d5a24ed398f13232e01db948e29a50d3530ec1dd9b1b7c5be957a",
             "bundle": true
           },
           {
@@ -975,7 +975,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/index.ts",
-            "sha256": "ba087ee0de7f7e003f6d79b62173e5f6fcd9a47919070f65c74e691f079a7c7a",
+            "sha256": "46bf20ec3962e6acb43e1b19a9470327d98bf49ab6742ef3ead276eff08014f2",
             "bundle": true
           },
           {
@@ -1110,7 +1110,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scanIntelligenceCapture.ts",
-            "sha256": "9e6e3f3ddef8123ab97f2a700ddd7aefc581bcd1b6600d1b9aded32b2d19f074",
+            "sha256": "015f42d02b1ba537d0480adc7bbe027fdc791ec75be0eeef2eaac9f31888c9ed",
             "bundle": true
           },
           {
@@ -1254,12 +1254,12 @@
         "name": "commerce-watch-refresh",
         "entry": "supabase/functions/commerce-watch-refresh/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 42,
         "treeFileCount": 48,
-        "bundleHash": "beb4717a2b4b751c185fa105dcdf1f600dc7e9c46b7074368581e37e151abc97",
-        "treeHash": "4146ee8d325a4a199a03aea809f87f835841c8da9fac495d1ca31837358ea649",
+        "bundleHash": "9a0b7cc6becbabaa24d9582dc224121b1a35144948aa634c28465934f517a67b",
+        "treeHash": "1995b23f0c4bfa20edce6f819c7a5b22ceca488a6728b35459f492636edf6482",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1268,7 +1268,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -1507,14 +1507,13 @@
         "name": "stylechat-generate",
         "entry": "supabase/functions/stylechat-generate/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2",
           "npm:@supabase/supabase-js@2.105.4",
           "npm:pg@8.23.1"
         ],
         "bundleFileCount": 136,
         "treeFileCount": 169,
-        "bundleHash": "d9007417ae7c6430a1a5562a1781a4c3a8860fdaa10d8e83f58eb32eaa0571ae",
-        "treeHash": "7679782ea5f65bc7ee2ebee3eba2d7b4a724dfbb0ee5a717030b0674fc45a79a",
+        "bundleHash": "34e17bf64338c88aa745f0c2ba368615355c9dd3e18e7751b746a71166946406",
+        "treeHash": "9ed6771f14d621f50c7971fce4d165dd03163951d1c2b17f8ece6fad19cacc92",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1708,7 +1707,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2367,17 +2366,16 @@
         "name": "style-outfit-generate",
         "entry": "supabase/functions/style-outfit-generate/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2",
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 9,
         "treeFileCount": 12,
-        "bundleHash": "bb3edf7dad961012950032278cf40b5206eafc4bcb8f8f075c9233fe2eee88cb",
-        "treeHash": "b73facac10ed052c77b043570eef43543a1cf3532388f272835312194df128ce",
+        "bundleHash": "91bc8dc979c896d9575a29a939b38298cb0044ec0a01618b4c4867e8918087b1",
+        "treeHash": "2666481bf5d7f2df52374a5db63376d18ab7422b463e36308b2110d35d9d4d31",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2569,16 +2567,16 @@
         "name": "handle-user-deletion",
         "entry": "supabase/functions/handle-user-deletion/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 5,
         "treeFileCount": 6,
-        "bundleHash": "077c13e79c448c511e249455d74fc580dbfce3a74fe9d17c5da0006155a5beaf",
-        "treeHash": "f13fec73ada3d0b727c67e47c9b5ebe7afb30ac3e6aa1efc28c278c9a4540c22",
+        "bundleHash": "16a57ff5c84d69fe407a692db1986967bbba073ae8ff84f7fac8c9fdf48d662a",
+        "treeHash": "26bc6d1040ef68c36bc14acfd1643fad6d3b242cf647543f63e9754f94c2cfc7",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2598,7 +2596,7 @@
           },
           {
             "path": "supabase/functions/handle-user-deletion/handler.ts",
-            "sha256": "66761821ad70bcd48854e52d53b5072d521b005b68ae1c3b8eda5d5e48cc81ba",
+            "sha256": "9e87418d909b19faf972f27378f9bb04b7c1df03791a538c9b1934c6eee558a8",
             "bundle": true
           },
           {
@@ -2612,21 +2610,21 @@
         "name": "process-account-deletions",
         "entry": "supabase/functions/process-account-deletions/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 6,
         "treeFileCount": 7,
-        "bundleHash": "d558b7ff39cc9fc5eea11239364b1c386ad2b20eb91983fb1acde871825eda18",
-        "treeHash": "1f286f62496cb9e8735dab010a7feec651e8dc41812bb4f35852c0ce44d0d48d",
+        "bundleHash": "7480aa27a4b7e8f93d1df6f7c06743491100384e5c61c011112606cb9a4a92fa",
+        "treeHash": "5ce063fde4fece0414c8da428808d68f5721217c6672c1d5dd56fb108e273880",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/appleRevocation.ts",
-            "sha256": "1817307993176158d9f375b3b53c8ae663ebacd77ade449f26dd0096bbc3f914",
+            "sha256": "70314dab80fe281bb7e0ef3076f647471df1810be2ab61f63a612129f69010fd",
             "bundle": true
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2646,7 +2644,7 @@
           },
           {
             "path": "supabase/functions/process-account-deletions/index.ts",
-            "sha256": "dd7d4926f648428344e79bb5f015dc618f0a4ab7c5449e302c599ef61ccda0a1",
+            "sha256": "0bfae8487ef6f0b5363f9a3569f263bb088aea1d77bc6e2dc66e0a4473725c85",
             "bundle": true
           },
           {
@@ -2660,12 +2658,12 @@
         "name": "apple-credential-link",
         "entry": "supabase/functions/apple-credential-link/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 5,
         "treeFileCount": 5,
-        "bundleHash": "c0edcc1978886460686a83ccf061d5ec6535a2585f35fec5a2816f3f284f3be1",
-        "treeHash": "c0edcc1978886460686a83ccf061d5ec6535a2585f35fec5a2816f3f284f3be1",
+        "bundleHash": "cd2f1cd75c48344e9638947c02478ca0e6890a8debd5ea7fac48ace3f54a03ed",
+        "treeHash": "cd2f1cd75c48344e9638947c02478ca0e6890a8debd5ea7fac48ace3f54a03ed",
         "files": [
           {
             "path": "supabase/functions/_shared/appleAuth/appleClientSecret.ts",
@@ -2689,7 +2687,7 @@
           },
           {
             "path": "supabase/functions/apple-credential-link/index.ts",
-            "sha256": "16c942734b3f02cca9009bbeb408f0b4ce75679dba4354931e9d40a569195547",
+            "sha256": "4a682e3cdc4f40be636981e85eb44213213e03a1fc9a388e473aafe5f78b81bc",
             "bundle": true
           }
         ]
@@ -2734,16 +2732,16 @@
         "name": "privacy-correction-request",
         "entry": "supabase/functions/privacy-correction-request/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 3,
-        "bundleHash": "1a5704f34405724cd181905e65d4ed82c8b2abf23ac52c2c613989b3b9d9ab64",
-        "treeHash": "1a5704f34405724cd181905e65d4ed82c8b2abf23ac52c2c613989b3b9d9ab64",
+        "bundleHash": "bc897b76f47ec237aa5e4977c4737c1f458733c056c5713aa077c8a28c222224",
+        "treeHash": "bc897b76f47ec237aa5e4977c4737c1f458733c056c5713aa077c8a28c222224",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2762,16 +2760,16 @@
         "name": "privacy-data-export",
         "entry": "supabase/functions/privacy-data-export/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 3,
-        "bundleHash": "f410151cf31a663e8878ada5acd15f6981c8e375e77a2863931c5ba326056549",
-        "treeHash": "f410151cf31a663e8878ada5acd15f6981c8e375e77a2863931c5ba326056549",
+        "bundleHash": "07664335be82b8490e15ca13b1c51c19a3c76b676a387338e6113f4e88d1dfce",
+        "treeHash": "07664335be82b8490e15ca13b1c51c19a3c76b676a387338e6113f4e88d1dfce",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2790,21 +2788,21 @@
         "name": "restore-account",
         "entry": "supabase/functions/restore-account/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 2,
         "treeFileCount": 2,
-        "bundleHash": "f7e39200bfe4cb23b09529078fb31d229ae65f24c26ecc369e61b72b16f4396e",
-        "treeHash": "f7e39200bfe4cb23b09529078fb31d229ae65f24c26ecc369e61b72b16f4396e",
+        "bundleHash": "5da064fd0edb74a8a1c42757f504ab7bfd8fab6eb9ad956358ba187d10874af4",
+        "treeHash": "5da064fd0edb74a8a1c42757f504ab7bfd8fab6eb9ad956358ba187d10874af4",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
             "path": "supabase/functions/restore-account/index.ts",
-            "sha256": "f7b6e957ac6e265571af62e1d60102ea5361ca16f8b2807f59fa5b362a3b9411",
+            "sha256": "03cfcfd08473d3daecb81ed32d2d0bab86e97c59ac0f9b16b9025b43c7743d1f",
             "bundle": true
           }
         ]
@@ -2813,16 +2811,16 @@
         "name": "resend-restoration-email",
         "entry": "supabase/functions/resend-restoration-email/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 2,
         "treeFileCount": 2,
-        "bundleHash": "6fa7c413b9e92ac04f1fa438bcf504c67ad08a21449e9c5130c21b56de914837",
-        "treeHash": "6fa7c413b9e92ac04f1fa438bcf504c67ad08a21449e9c5130c21b56de914837",
+        "bundleHash": "88240b76d38156212cf98639af565e2705d9e536246ec0d6f2da262b3e45b284",
+        "treeHash": "88240b76d38156212cf98639af565e2705d9e536246ec0d6f2da262b3e45b284",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2852,16 +2850,16 @@
         "name": "kplus-activate",
         "entry": "supabase/functions/kplus-activate/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 4,
-        "bundleHash": "e827abc30f9172b6eaf2aeb5048831525f2f0c8ce93f1da6e55b324aa2d725a2",
-        "treeHash": "46e5f3e45badbdfc85341a3367c4d71f2d5562750beffb116d52c15ddca7b1ac",
+        "bundleHash": "155ef8cc75da53e966320bae2e227912e09c921ebdb6eecae966b93603da265c",
+        "treeHash": "bf9169d57b38c5b26c24e4859919c98d683583c336de50cbd2dd080b2c07b958",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2885,16 +2883,16 @@
         "name": "kplus-offer-redeem",
         "entry": "supabase/functions/kplus-offer-redeem/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 4,
-        "bundleHash": "ea59fe54e062d9ec9142c506778e7eeb6759ccadcb8f4be3e13019a3dfa726ee",
-        "treeHash": "14848295e084ab8c60fdd782328e6093711dc5a25fd5038909f900d7279c6f4c",
+        "bundleHash": "e75265d1ef4ceb9988e5c54df887ed90967c69527d57f899bf55b1834ef48795",
+        "treeHash": "2b33ca15a4cfb95471393b4a8bc3022166015724d781d17c04e81ca6634feecb",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2918,16 +2916,16 @@
         "name": "kplus-reconcile-revenuecat",
         "entry": "supabase/functions/kplus-reconcile-revenuecat/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 3,
-        "bundleHash": "b424877e9e7ee0e22d01fba4c9fd72192d1d1b4759d29165541932284bcb4352",
-        "treeHash": "b424877e9e7ee0e22d01fba4c9fd72192d1d1b4759d29165541932284bcb4352",
+        "bundleHash": "bcbb854c43f4545045bb2cb931cf2d3428f918be3090a4292e5062a0b69e0030",
+        "treeHash": "bcbb854c43f4545045bb2cb931cf2d3428f918be3090a4292e5062a0b69e0030",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -2946,16 +2944,16 @@
         "name": "kplus-revenuecat-pull-reconcile",
         "entry": "supabase/functions/kplus-revenuecat-pull-reconcile/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 9,
         "treeFileCount": 9,
-        "bundleHash": "490993a506bcb6b44c8d09eb3cce360eef2477c7cd2041b8739acee6a8b79ae1",
-        "treeHash": "490993a506bcb6b44c8d09eb3cce360eef2477c7cd2041b8739acee6a8b79ae1",
+        "bundleHash": "90026834d56fa0c9ca4cad18132a600ff44ea7c874f0c9f16e00a22b9996e0ff",
+        "treeHash": "90026834d56fa0c9ca4cad18132a600ff44ea7c874f0c9f16e00a22b9996e0ff",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -3066,12 +3064,12 @@
         "name": "product-search-deals",
         "entry": "supabase/functions/product-search-deals/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 3,
-        "bundleHash": "2e2a8a98a2a986c89a35523dff712c86ddf7ba867ae6bfb0f1a56d629a8b6636",
-        "treeHash": "2e2a8a98a2a986c89a35523dff712c86ddf7ba867ae6bfb0f1a56d629a8b6636",
+        "bundleHash": "5cdc9947ec74a253d020b6c5e36d521cdb5463034300bcab14a35ceb9f50a860",
+        "treeHash": "5cdc9947ec74a253d020b6c5e36d521cdb5463034300bcab14a35ceb9f50a860",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/assertAccountActiveIfAuthenticated.ts",
@@ -3080,7 +3078,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -3094,12 +3092,12 @@
         "name": "search-vinted-secondhand",
         "entry": "supabase/functions/search-vinted-secondhand/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 3,
         "treeFileCount": 3,
-        "bundleHash": "6e2b00f7fd9bcc9139236a50cb6bde9c85ec908e54b1f66ca05a38c2139bd481",
-        "treeHash": "6e2b00f7fd9bcc9139236a50cb6bde9c85ec908e54b1f66ca05a38c2139bd481",
+        "bundleHash": "26917f15c182b068b4bf72905c2a2a248f5462a7d42f5b2d2bf444f66a0aab2a",
+        "treeHash": "26917f15c182b068b4bf72905c2a2a248f5462a7d42f5b2d2bf444f66a0aab2a",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/assertAccountActiveIfAuthenticated.ts",
@@ -3108,7 +3106,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -3230,16 +3228,16 @@
           "node:https",
           "node:net",
           "node:stream",
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 20,
         "treeFileCount": 30,
-        "bundleHash": "eccbca78640fcc7362dd728751e6083743c24f76b65b6fb737959cc3ec4e0ccc",
-        "treeHash": "ad4c50614cadd6ed086b0729674cf71e3af84f0c084c10dc72b664d4ccb8a9c3",
+        "bundleHash": "c5280ab09005109f39fd8238c41abf13cce7ef32396ace602d1f73795e0ad375",
+        "treeHash": "14e0102a9733852564848c3510339d8afdc0930d8f276037c02640d3c070af21",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -3393,12 +3391,12 @@
         "name": "reconcile-orphan-media",
         "entry": "supabase/functions/reconcile-orphan-media/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 2,
         "treeFileCount": 3,
-        "bundleHash": "a700c14d239405ea48face4b88a1fcc81256fe646475ad5511c4acf0f1a4f4dd",
-        "treeHash": "95c71c07b60a4dc18cb1e35e897dafe9ac122bff8207e3e8a37954416df8c128",
+        "bundleHash": "88b9fa43f4f3e70993e0c0409b868082d93bf71e478fa4c68969416346ecc02a",
+        "treeHash": "4df49b9bda491de5ac6a1fac8e59a39d4059e0b20c01d950915915ba81256902",
         "files": [
           {
             "path": "supabase/functions/reconcile-orphan-media/config.toml",
@@ -3407,7 +3405,7 @@
           },
           {
             "path": "supabase/functions/reconcile-orphan-media/index.ts",
-            "sha256": "6575452b9a0bc9616c6670eb9dd9a3475bbcf7853eee4ca04de2bf5586d3812b",
+            "sha256": "711253e05be988b36a96ce7c5766553063b013276e181c3bc8d221fae6e6ab52",
             "bundle": true
           },
           {
@@ -3421,12 +3419,12 @@
         "name": "purchase-import-extract",
         "entry": "supabase/functions/purchase-import-extract/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2"
+          "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 12,
         "treeFileCount": 13,
-        "bundleHash": "8045e51da4842954ed7e2d87fbd76f0041ac2185a577facaeb0763d3c2528bb4",
-        "treeHash": "2907e18c2de0b5d81d9c6c2bf2946ec5dc4e703097783a60fde83395428ea02b",
+        "bundleHash": "7de68cb9d6a86c877d8a0b04023ec9e42229e4bae93c9313b477207944309588",
+        "treeHash": "eaa13a123d4a85b5dd9a24cdee53085ed6f758392aef14a3d6a3748d11cf649b",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -3450,7 +3448,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
@@ -3465,7 +3463,7 @@
           },
           {
             "path": "supabase/functions/_shared/security/quota.ts",
-            "sha256": "cd5588a18bdb7811ef03a16cd5e61a8be3ede54400f380572321eb484e02b488",
+            "sha256": "d1afb579b38509b9c443e752443d869835d8345674816d5637795847dd8e1028",
             "bundle": true
           },
           {
@@ -3480,7 +3478,7 @@
           },
           {
             "path": "supabase/functions/purchase-import-extract/handler.ts",
-            "sha256": "dbd1255a906a08af64e409120eaf27e218fcb9e1bc8a75a006fe5e10ee104cee",
+            "sha256": "ee824cadc1858564d9c81e525e37ceffe2f0a33b73dc05c3b89992c0035e8044",
             "bundle": true
           },
           {
@@ -3499,13 +3497,13 @@
         "name": "option-c-confirmation",
         "entry": "supabase/functions/option-c-confirmation/index.ts",
         "remoteSpecifiers": [
-          "npm:@supabase/supabase-js@2",
+          "npm:@supabase/supabase-js@2.105.4",
           "npm:pg@8.23.1"
         ],
         "bundleFileCount": 62,
         "treeFileCount": 63,
-        "bundleHash": "3314838e8ea13075a3ccf7eebe6c8b487179f627e361c22b8210d46d5be68dc3",
-        "treeHash": "9a4cdb83e14926ee37eb1d1d802c5ad5f0de683a0611e6d926959e5a870149f3",
+        "bundleHash": "e8523a40a984970d7e2671a19e1462c07c26433accbf4782b381b7b38ee29c37",
+        "treeHash": "3412c0c96625c3f3fb455a514f467ce4a6fb291c1abcfc2b06938d3a73b929f6",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -3624,7 +3622,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
-            "sha256": "037415daa130c2983a3b9247c4cf0bb4533353a2f0d1f8ab6a0ce335add45f19",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
             "bundle": true
           },
           {
