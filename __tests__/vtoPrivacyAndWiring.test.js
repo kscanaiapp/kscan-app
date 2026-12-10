@@ -150,6 +150,7 @@ function personInputHarness(overrides = {}) {
   const clientTypes = loadModule('types/vto.ts');
   const mod = loadModule('services/vto/vtoPersonInput.ts', {
     'expo-image-picker': {},
+    './vtoPhotoQuality': loadModule('services/vto/vtoPhotoQuality.ts'),
     // RP-107. A pass-through adopter: these tests are about the privacy
     // boundary, and the namespace relocation is exercised on its own in
     // __tests__/vtoMediaLifecycle.test.js.
@@ -559,7 +560,11 @@ const VTO_ALLOWED_IMPORTS = {
   // evidence, not ownership.
   'services/vto/vtoPersonInput.ts': [
     '../../types/vto', '../privacyImageUpload', './vtoMediaCache', 'expo-image-picker',
+    // VTO 2.1 Phase B: pure FRAME checks (pixel size / aspect) on the picker's
+    // own measurements; no pixel decoding, no model call, nothing about the body.
+    './vtoPhotoQuality',
   ],
+  'services/vto/vtoPhotoQuality.ts': [],
   // Enrolled in its own right rather than merely reachable: this is the module
   // that holds a filesystem capability, so it is exactly the one the allowlist
   // and the forbidden-call scan below must cover. `expo-file-system/legacy` is
@@ -579,6 +584,8 @@ const VTO_ALLOWED_IMPORTS = {
     '../services/actorScope',
     '../services/vto/vtoConsent', '../services/vto/vtoPersonInput',
     '../services/vto/vtoRequestStore', '../types/vto', 'react',
+    // VTO 2.1 Phase B: reads the default-OFF photoQuality switch (no write).
+    '../services/vto/vtoFeatureControl',
   ],
   // Build35 owned input is read-only. These imports resolve existing Closet
   // identity/media; generation still reaches only the existing governed client.
@@ -613,6 +620,8 @@ const VTO_ALLOWED_IMPORTS = {
     // imports only types/vto and acquires no persistence or ownership power.
     '../../services/vto/vtoDecisionLoop',
     '../../services/vto/vtoProgressStages',
+    // VTO 2.1 Phase B: frame-check refusal copy (pure strings).
+    '../../services/vto/vtoPhotoQuality',
     '../../services/vto/vtoTelemetry',
     '../../types/vto', '../luxury',
     './VtoSaveToDressingRoom', './VtoSilhouetteGuide',
@@ -949,6 +958,42 @@ const VTO_ALLOWED_IMPORTS = {
   'components/vto/VtoStudioLooks.tsx': [
     '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
     './VtoLookCompare', 'react', 'react-native',
+    // VTO 2.1 "Style with Elise": the metadata-only draft (vtoResultStyling), an
+    // in-memory actor-bound composer seed (never sent, never a deep link), the
+    // actor key that binds it, and navigation to the existing Elise route.
+    '../../services/actorScope', '../../services/style-chat/eliseComposerSeed',
+    '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSession', 'expo-router',
+    // Studio -> Dressing Room reuses the ONE quarantined explicit save component
+    // (VtoLookCompare stays persistence-free; it only renders the slot).
+    './VtoSaveToDressingRoom', '../../types/vto',
+  ],
+  // VTO 2.1 Outfit Transfer (Recreate this look). Closet reads go through the
+  // same actor-scoped loader/resolver as the 2.0 tray; commerce is READ from the
+  // Scanner's own cards via the result shelf's mapper and destination rule; the
+  // try-on goes through the standard TryItOnEntry. No network or store writes
+  // beyond the in-memory Studio session.
+  'hooks/useVtoLookSources.ts': [
+    '../services/actorScope', '../services/closetItemProjection', '../services/closetLibrary',
+    '../services/vto/vtoOutfitSelection', '../services/vto/vtoOwnedGarment', '../types/vto', 'react',
+  ],
+  'components/vto/VtoOutfitTransferEntry.tsx': [
+    '../../constants/featureFlags', '../../constants/theme', '../../hooks/useVtoOutfitGates',
+    '../../services/multiItemCommerce', '../../services/outfitConfirmation/outfitDetectionBridge',
+    '../../services/vto/vtoOutfitSelection', './VtoOutfitTransferPanel', 'react', 'react-native',
+  ],
+  'components/vto/VtoOutfitTransferPanel.tsx': [
+    '../../constants/theme', '../../hooks/useVtoLookSources', '../../hooks/useVtoOutfitGates',
+    '../../services/commerceDestination', '../../services/multiItemCommerce', '../../services/openExternalUrl',
+    '../../services/outfitConfirmation/outfitDetectionBridge', '../../services/vto/vtoInspiration',
+    '../../services/vto/vtoLookComposition', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoStudioSessionStore', '../../types/vto', '../luxury', '../scan-results/types',
+    './TryItOnEntry', 'react', 'react-native',
+  ],
+  // Studio entries for mounted 2.1 journeys: navigation to existing routes only.
+  'components/vto/VtoStudio21Entries.tsx': [
+    '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSessionStore', '../luxury',
+    'expo-router', 'react', 'react-native',
   ],
 };
 

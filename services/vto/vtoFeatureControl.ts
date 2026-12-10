@@ -70,6 +70,13 @@ export interface VtoRemoteConfig {
    * gates. Absent, malformed or non-true all read as FALSE.
    */
   experiences?: VtoExperienceControls;
+  /**
+   * VTO 2.1 Phase B -- client-only pre-generation photo FRAME checks
+   * (services/vto/vtoPhotoQuality.ts), read from a top-level
+   * `photoQuality.enabled` in the same row. Default OFF; true only while VTO
+   * itself is on. The server ignores this key.
+   */
+  photoQualityChecks?: boolean;
 }
 
 export interface VtoExperienceControls {
@@ -113,6 +120,7 @@ export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   outfitEnabled: false,
   outfitBottomCategories: DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
   experiences: DISABLED_VTO_EXPERIENCES,
+  photoQualityChecks: false,
 });
 
 export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
@@ -149,10 +157,16 @@ export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
 
   const outfitEnabled = raw.enabled === true && outfit?.enabled === true;
 
+  const photoQuality =
+    raw.photoQuality && typeof raw.photoQuality === 'object' && !Array.isArray(raw.photoQuality)
+      ? (raw.photoQuality as Record<string, unknown>)
+      : null;
+
   return {
     enabled: raw.enabled === true,
     outfitEnabled,
     experiences: normalizeVtoExperiences(outfitEnabled, outfit?.experiences),
+    photoQualityChecks: raw.enabled === true && photoQuality?.enabled === true,
     outfitBottomCategories: normalizeCategoryList(
       outfit?.bottomCategories,
       DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,

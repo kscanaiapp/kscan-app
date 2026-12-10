@@ -15,6 +15,8 @@ import { LUXURY } from '../../constants/theme';
 import { useStyleChatSessions } from '../../hooks/useStyleChatSessions';
 import { useGenderStylingContext } from '../../hooks/useGenderStylingContext';
 import { getStyleChatHandoffContext } from '../../services/style-chat/styleChatHandoffContext';
+import { hasEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
+import { currentActorScopeKey } from '../../services/actorScope';
 import {
   createStyleChatSessionLaunchGuard,
   launchStyleChatSession,
@@ -80,7 +82,9 @@ export default function StyleChatIndexScreen() {
     }
     const handoff = getStyleChatHandoffContext();
     handoffAutoStartAttemptedRef.current = true;
-    if (!handoff) return;
+    // A composer seed (e.g. "Style with Elise" from a try-on look) also opens a
+    // fresh conversation; the seed itself is only placed in its composer.
+    if (!handoff && !hasEliseComposerSeed(currentActorScopeKey())) return;
     void handleNewSession();
   }, [error, handleNewSession, isCreating, loading, genderGateLoading, showGenderGate]);
 

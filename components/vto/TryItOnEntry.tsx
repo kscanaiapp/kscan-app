@@ -69,6 +69,12 @@ export interface TryItOnEntryProps {
    * useVtoAwarenessBlocker, so the cue can never appear behind one.
    */
   firstUseEducation?: boolean;
+  /**
+   * VTO 2.1 (Recreate a look): a bottom already chosen for this try-on, and a
+   * hook run when the customer opens it. Both optional; absent, nothing changes.
+   */
+  initialOutfitBottom?: VtoGarmentInput | null;
+  onOpen?: () => void;
   testID?: string;
 }
 
@@ -82,6 +88,8 @@ export function TryItOnEntry({
   devScenario,
   surface = 'product',
   firstUseEducation = false,
+  initialOutfitBottom = null,
+  onOpen,
   testID,
 }: TryItOnEntryProps) {
   const controlRef = useRef<View>(null);
@@ -118,8 +126,9 @@ export function TryItOnEntry({
   const openSheet = useCallback(() => {
     selectionTick();
     emitVtoAwarenessTap({ surface, kplus });
+    onOpen?.();
     openLaunch();
-  }, [kplus, openLaunch, surface]);
+  }, [kplus, onOpen, openLaunch, surface]);
 
   // Counted once per surface per session, however many eligible items render.
   useEffect(() => {
@@ -225,6 +234,7 @@ export function TryItOnEntry({
         sizeGuideUrl={sizeGuideUrl}
         devScenario={devScenario}
         capability={capability}
+        initialOutfitBottom={initialOutfitBottom}
         testID={testID}
       />
     </>

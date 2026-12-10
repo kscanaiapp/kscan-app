@@ -24,6 +24,7 @@ import {
   isVtoOutfitAvailable,
   placeVtoOutfitGarment,
   removeVtoOutfitGarment,
+  vtoGarmentIdentity,
   VTO_OUTFIT_COPY,
   type VtoOutfitGates,
   type VtoOutfitSelection,
@@ -137,7 +138,15 @@ export interface VtoSheetOutfitState {
  * (idle/ready -> busy), a success lands a look under that ticket, and any other
  * terminal state settles it so a late result can never land.
  */
-export function useVtoSheetOutfit(garment: VtoGarmentInput): VtoSheetOutfitState {
+export function useVtoSheetOutfit(
+  garment: VtoGarmentInput,
+  /**
+   * VTO 2.1: a bottom the customer already chose on another surface (Recreate
+   * a look, Wardrobe Gap). Used only when it really occupies the bottom slot
+   * under the current gates; otherwise ignored.
+   */
+  initialBottom: VtoGarmentInput | null = null,
+): VtoSheetOutfitState {
   // Read from the request store itself (the same store useVirtualTryOn reads),
   // so the sheet can compute `outfitBottom` BEFORE it calls useVirtualTryOn.
   const snapshot = useSyncExternalStore(subscribeToVto, getVtoSnapshot, getVtoSnapshot);
@@ -153,13 +162,18 @@ export function useVtoSheetOutfit(garment: VtoGarmentInput): VtoSheetOutfitState
   const [notice, setNotice] = useState<string | null>(null);
   const resolveTokenRef = useRef(0);
 
-  // A different launched garment, or a gate closing, drops the bottom.
+  const initialBottomKey = initialBottom ? vtoGarmentIdentity(initialBottom) : '';
+  // A different launched garment, or a gate closing, drops the bottom (or
+  // restores the externally chosen one, when it is still a valid bottom).
   useEffect(() => {
     resolveTokenRef.current += 1;
-    setBottom(null);
+    setBottom(
+      trayEnabled && initialBottom && deriveVtoOutfitSlot(initialBottom, gates) === 'bottom' ? initialBottom : null,
+    );
     setResolvingId(null);
     setNotice(null);
-  }, [garment.productRef, trayEnabled]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by identity, not object
+  }, [garment.productRef, trayEnabled, initialBottomKey]);
 
   const selection = useMemo<VtoOutfitSelection>(() => {
     if (!trayEnabled) return EMPTY_VTO_OUTFIT_SELECTION;

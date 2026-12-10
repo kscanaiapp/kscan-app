@@ -30,6 +30,12 @@ export interface VtoLookCompareProps {
   /** Hands a look to the existing Save-to-Dressing-Room flow. Optional: when
    *  absent the save action is not shown. */
   onSaveLook?: (look: VtoStudioLook) => void;
+  /** VTO 2.1: opens Elise with an editable message about this look. Optional:
+   *  when absent the action is not shown. */
+  onStyleLook?: (look: VtoStudioLook) => void;
+  /** Renders the explicit Save-to-Dressing-Room control for a look. Supplied by
+   *  the Studio so this component itself keeps zero persistence imports. */
+  renderSave?: (look: VtoStudioLook) => React.ReactNode;
   testID?: string;
 }
 
@@ -38,11 +44,13 @@ function openListing(url: string | null): void {
   if (url) void openExternalUrl(url).catch(() => undefined);
 }
 
-function LookCard({ look, selected, onToggle, onSave, compact }: {
+function LookCard({ look, selected, onToggle, onSave, onStyle, saveControl, compact }: {
   look: VtoStudioLook;
   selected: boolean;
   onToggle: () => void;
   onSave?: () => void;
+  onStyle?: () => void;
+  saveControl?: React.ReactNode;
   compact: boolean;
 }) {
   const shoppable = look.garments.filter((g) => g.productUrl);
@@ -77,11 +85,23 @@ function LookCard({ look, selected, onToggle, onSave, compact }: {
           <Text style={styles.textActionLabel}>{COPY.saveToDressingRoom}</Text>
         </Pressable>
       ) : null}
+      {saveControl ?? null}
+      {onStyle ? (
+        <Pressable
+          onPress={onStyle}
+          accessibilityRole="button"
+          accessibilityHint="Opens Elise with a message about this look that you can edit before sending"
+          style={styles.textAction}
+          testID={`vto-look-${look.id}-style`}
+        >
+          <Text style={styles.textActionLabel}>Style with Elise</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-export function VtoLookCompare({ onSaveLook, testID = 'vto-look-compare' }: VtoLookCompareProps) {
+export function VtoLookCompare({ onSaveLook, onStyleLook, renderSave, testID = 'vto-look-compare' }: VtoLookCompareProps) {
   const session = useSyncExternalStore(subscribeVtoStudioSession, getVtoStudioSession);
   const comparison = resolveVtoStudioComparison(session, Date.now());
   const compareLooks = comparison.entries.filter((e) => e.kind === 'look') as Array<{ kind: 'look'; look: VtoStudioLook }>;
@@ -104,6 +124,8 @@ export function VtoLookCompare({ onSaveLook, testID = 'vto-look-compare' }: VtoL
                 selected
                 onToggle={() => studioToggleCompare({ kind: 'look', lookId: look.id })}
                 onSave={onSaveLook ? () => onSaveLook(look) : undefined}
+                onStyle={onStyleLook ? () => onStyleLook(look) : undefined}
+                saveControl={renderSave ? renderSave(look) : undefined}
               />
             ))}
           </View>
@@ -125,6 +147,8 @@ export function VtoLookCompare({ onSaveLook, testID = 'vto-look-compare' }: VtoL
               selected={isSelected(look.id)}
               onToggle={() => studioToggleCompare({ kind: 'look', lookId: look.id })}
               onSave={onSaveLook ? () => onSaveLook(look) : undefined}
+              onStyle={onStyleLook ? () => onStyleLook(look) : undefined}
+                saveControl={renderSave ? renderSave(look) : undefined}
             />
             <SecondaryButton title="Remove" onPress={() => studioRemoveLook(look.id)} testID={`${testID}-remove-${look.id}`} />
           </View>

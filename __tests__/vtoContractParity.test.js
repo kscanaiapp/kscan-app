@@ -93,6 +93,7 @@ test('request origins are identical on both sides of the wire', () => {
 test('the person payload ceiling is the same number on both sides', () => {
   const client = loadModule(path.join(ROOT, 'services', 'vto', 'vtoPersonInput.ts'), {
     'expo-image-picker': {},
+    './vtoPhotoQuality': loadModule(path.join(ROOT, 'services', 'vto', 'vtoPhotoQuality.ts')),
     '../privacyImageUpload': {
       cleanupSanitizedImage: () => Promise.resolve(),
       compressSanitizedImageForAnalysis: () => Promise.resolve({ base64: '', uri: '' }),

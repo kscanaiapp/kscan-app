@@ -10,6 +10,7 @@
 import React from 'react';
 import { LiveVtoPilotProduct } from '../components/vto/LiveVtoPilotProduct';
 import { VtoStudioLooks } from '../components/vto/VtoStudioLooks';
+import { VtoStudio21Entries } from '../components/vto/VtoStudio21Entries';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -89,6 +90,9 @@ function StudioContent() {
           {/* VTO 2.0: in-session looks and compare. Renders nothing unless the
               outfit build flag and remote row are both on; reads memory only. */}
           <VtoStudioLooks />
+
+          {/* VTO 2.1 entries: mounted journeys whose own switch is on; else nothing. */}
+          <VtoStudio21Entries />
 
           <Text style={[styles.sectionTitle, styles.actionsTitle]} accessibilityRole="header">
             {COPY.actionsTitle}

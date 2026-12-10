@@ -83,16 +83,18 @@ export type Vto21EntryAction = (typeof VTO_21_ENTRY_ACTIONS)[number];
 /**
  * Whether the customer journey behind each entry is mounted in this build.
  * - compare_looks: the VTO 2.0 Studio compare section (mounted).
- * - recreate_look: needs the Scanner result to hand detections to the
- *   inspiration sheet -- Scanner-lane mount, not landed.
- * - style_item: needs Elise to accept the look-styling draft -- Elise-lane
- *   mount, not landed.
+ * - recreate_look: MOUNTED. The Studio entry opens the Scanner; a multi-item
+ *   result offers "Recreate this look" (VtoOutfitTransferEntry), tested by
+ *   __tests__/vtoOutfitTransferJourney.test.js.
+ * - style_item: MOUNTED. Each Studio look offers "Style with Elise", which
+ *   seeds Elise's EMPTY composer with the metadata-only draft (in-memory,
+ *   actor-bound, never sent) -- __tests__/vtoLookEliseStylingJourney.test.js.
  * - explore_wardrobe: needs the Wardrobe Gap sheet on a product surface --
  *   not landed.
  */
 export const VTO_21_JOURNEYS_MOUNTED: Readonly<Record<Vto21EntryAction, boolean>> = Object.freeze({
-  recreate_look: false,
-  style_item: false,
+  recreate_look: true,
+  style_item: true,
   explore_wardrobe: false,
   compare_looks: true,
 });
@@ -122,6 +124,14 @@ export function resolveVto21EntryActions(input: {
     return true;
   });
 }
+
+/** What happens after the tap, for the accessibility hint and the line under it. */
+export const VTO_21_ENTRY_HINTS = Object.freeze({
+  recreate_look: 'Scan a photo of an outfit. When the result shows more than one piece, choose Recreate this look.',
+  style_item: 'Opens Elise with a message about this look that you can edit before sending.',
+  explore_wardrobe: 'Shows looks that pair a product with pieces you already own.',
+  compare_looks: 'Compare the looks you tried on in this session.',
+});
 
 export const VTO_21_ENTRY_COPY = Object.freeze({
   recreate_look: 'Recreate a look',
