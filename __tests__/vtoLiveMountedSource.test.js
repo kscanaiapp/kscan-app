@@ -47,6 +47,7 @@ function world(platform='android', opts={}) {
   stub('services/vto/vtoLiveCameraPermission.ts',{readLiveCameraPermission:async()=>env.permission,ensureLiveCameraPermission:async()=>{calls.push(['permission']);return env.permissionWait?env.permissionWait.promise:{state:env.permission==='denied'?'denied':'granted'};}});
   stub('services/privacyImageUpload.ts',{prepareImageForPrivacyUpload:async()=>({sanitizedUri:'file:///sanitized.jpg',width:720,height:960,policy:{metadataStripped:env.metadataStripped!==false,sanitizerVersion:1}}),cleanupSanitizedImage:async()=>{}});
   stub('services/vto/vtoPersonInput.ts',{VTO_PERSON_JPEG_QUALITY:0.8,VTO_PERSON_MAX_DIMENSION:1600});
+  stub('services/vto/vtoPhotoQuality.ts',{VTO_PHOTO_QUALITY_COPY:{}});
   stub('services/haptics.ts',{selectionTick:()=>{},successPulse:()=>{},warningPulse:()=>{}});
   stub('services/navigationExit.ts',{goBackOrHome:()=>{}});
   stub('services/responsiveLayout.ts',{MODAL_MAX_WIDTH:600});

@@ -150,6 +150,7 @@ function personInputHarness(overrides = {}) {
   const clientTypes = loadModule('types/vto.ts');
   const mod = loadModule('services/vto/vtoPersonInput.ts', {
     'expo-image-picker': {},
+    './vtoPhotoQuality': loadModule('services/vto/vtoPhotoQuality.ts'),
     // RP-107. A pass-through adopter: these tests are about the privacy
     // boundary, and the namespace relocation is exercised on its own in
     // __tests__/vtoMediaLifecycle.test.js.
@@ -559,7 +560,11 @@ const VTO_ALLOWED_IMPORTS = {
   // evidence, not ownership.
   'services/vto/vtoPersonInput.ts': [
     '../../types/vto', '../privacyImageUpload', './vtoMediaCache', 'expo-image-picker',
+    // VTO 2.1 Phase B: pure FRAME checks (pixel size / aspect) on the picker's
+    // own measurements; no pixel decoding, no model call, nothing about the body.
+    './vtoPhotoQuality',
   ],
+  'services/vto/vtoPhotoQuality.ts': [],
   // Enrolled in its own right rather than merely reachable: this is the module
   // that holds a filesystem capability, so it is exactly the one the allowlist
   // and the forbidden-call scan below must cover. `expo-file-system/legacy` is
@@ -579,6 +584,8 @@ const VTO_ALLOWED_IMPORTS = {
     '../services/actorScope',
     '../services/vto/vtoConsent', '../services/vto/vtoPersonInput',
     '../services/vto/vtoRequestStore', '../types/vto', 'react',
+    // VTO 2.1 Phase B: reads the default-OFF photoQuality switch (no write).
+    '../services/vto/vtoFeatureControl',
   ],
   // Build35 owned input is read-only. These imports resolve existing Closet
   // identity/media; generation still reaches only the existing governed client.
@@ -613,6 +620,8 @@ const VTO_ALLOWED_IMPORTS = {
     // imports only types/vto and acquires no persistence or ownership power.
     '../../services/vto/vtoDecisionLoop',
     '../../services/vto/vtoProgressStages',
+    // VTO 2.1 Phase B: frame-check refusal copy (pure strings).
+    '../../services/vto/vtoPhotoQuality',
     '../../services/vto/vtoTelemetry',
     '../../types/vto', '../luxury',
     './VtoSaveToDressingRoom', './VtoSilhouetteGuide',

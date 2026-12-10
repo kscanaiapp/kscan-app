@@ -79,6 +79,7 @@ import {
   type VtoCapability,
 } from '../../services/vto/vtoLiveCapability';
 import type { VtoGarmentInput, VtoInlineGarmentLoader, VtoOrigin } from '../../types/vto';
+import { VTO_PHOTO_QUALITY_COPY } from '../../services/vto/vtoPhotoQuality';
 
 export interface VirtualTryOnSheetProps {
   visible: boolean;
@@ -499,7 +500,10 @@ export function VirtualTryOnSheet({
     // No 'permission_denied' branch: the system photo picker needs no
     // media-library permission, so pickVtoPersonInput no longer asks for one
     // and can no longer report one. See services/vto/vtoPersonInput.ts.
-    if (outcome.reason === 'invalid_person_input') {
+    if (outcome.reason === 'invalid_person_input' && outcome.quality) {
+      const copy = VTO_PHOTO_QUALITY_COPY[outcome.quality];
+      Alert.alert(copy.title, copy.body, [{ text: 'OK' }]);
+    } else if (outcome.reason === 'invalid_person_input') {
       Alert.alert('Photo Unavailable', 'That photo could not be prepared. Try another one.', [
         { text: 'OK' },
       ]);
