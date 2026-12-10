@@ -516,6 +516,34 @@ test('CLI judges a supplied bundle against a committed candidate: pass, tamper, 
   }
 });
 
+// ---------------------------------------------------------------- workflow wiring
+
+test('the governed production workflow runs the gate twice, before any write, with no credentials', () => {
+  const yaml = require('js-yaml');
+  const doc = yaml.load(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'production-controlled-deploy.yml'), 'utf8'));
+  const check = (jobName, stepName, firstWriteStep) => {
+    const job = doc.jobs[jobName];
+    const names = job.steps.map((s) => s.name);
+    const step = job.steps.find((s) => s.name === stepName);
+    assert.ok(step, `${jobName} must run "${stepName}"`);
+    assert.match(step.run, /node scripts\/verify-edge-bundle-dependencies\.js --function "\$FN" --report "\$RUNNER_TEMP\//);
+    assert.equal(step.env.FN, '${{ needs.preflight.outputs.function_name }}');
+    assert.ok(!step['continue-on-error'], 'the gate may not be advisory');
+    assert.ok(!('if' in step), 'the gate may not be conditional');
+    assert.ok(!JSON.stringify(step).includes('secrets.'), 'the gate needs no credentials');
+    if (firstWriteStep) assert.ok(names.indexOf(stepName) < names.indexOf(firstWriteStep), `${stepName} must precede ${firstWriteStep}`);
+    return job;
+  };
+  check('source-validation', 'Deploy-bundle dependency gate');
+  const deploy = check('deploy-one-function', 'Re-verify deploy-bundle dependencies on the deploying runner', 'Configure coordinated RevenueCat credentials');
+  const names = deploy.steps.map((s) => s.name);
+  for (const write of ['Apply one approved migration', 'Deploy function']) {
+    assert.ok(names.indexOf('Re-verify deploy-bundle dependencies on the deploying runner') < names.indexOf(write), `gate precedes ${write}`);
+  }
+  assert.ok(deploy.needs.includes('source-validation'), 'deploy waits for source validation');
+  assert.match(deploy.if, /needs\.source-validation\.result == 'success'/);
+});
+
 // ---------------------------------------------------------------- governed record
 
 test('the committed certification covers every governed function with the governed version', () => {
