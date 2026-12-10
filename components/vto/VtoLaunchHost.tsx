@@ -166,6 +166,11 @@ export interface VtoLaunchHostProps {
   capability?: VtoCapability;
   /** Reads a user-supplied garment's bytes at generation time. */
   loadInlineGarment?: VtoInlineGarmentLoader;
+  /**
+   * VTO 2.1: a bottom the customer already chose for this try-on (Recreate a
+   * look). Pinned with the garment; the sheet's own hook re-validates it.
+   */
+  initialOutfitBottom?: VtoGarmentInput | null;
   testID?: string;
 }
 
@@ -180,6 +185,7 @@ export function VtoLaunchHost({
   devScenario,
   capability,
   loadInlineGarment,
+  initialOutfitBottom = null,
   testID,
 }: VtoLaunchHostProps) {
   const { sheetVisible, minimized, session, close: closeSheet, restore: restoreSheet } = launch;
@@ -202,12 +208,13 @@ export function VtoLaunchHost({
     onWatch?: () => void;
     sizeGuideUrl?: string | null;
     loadInlineGarment?: VtoInlineGarmentLoader;
+    initialOutfitBottom: VtoGarmentInput | null;
   } | null>(null);
   const identity = vtoGarmentLaunchIdentity(garment);
   if (!sheetVisible) {
     openedFor.current = null;
   } else if (openedFor.current === null) {
-    openedFor.current = { identity, garment, garmentTitle, onShop, onWatch, sizeGuideUrl, loadInlineGarment };
+    openedFor.current = { identity, garment, garmentTitle, onShop, onWatch, sizeGuideUrl, loadInlineGarment, initialOutfitBottom };
   }
   const pinned = sheetVisible && openedFor.current !== null && openedFor.current.identity !== identity
     ? openedFor.current
@@ -218,6 +225,7 @@ export function VtoLaunchHost({
   const shownWatch = pinned ? pinned.onWatch : onWatch;
   const shownSizeGuide = pinned ? pinned.sizeGuideUrl : sizeGuideUrl;
   const shownLoader = pinned ? pinned.loadInlineGarment : loadInlineGarment;
+  const shownBottom = pinned ? pinned.initialOutfitBottom : initialOutfitBottom;
   // The launch state's own Watch handler was built from the CURRENT entry's
   // onWatch; while pinned, route to the pinned garment's instead.
   const shownWatchFromTryOn = !shownWatch
@@ -248,6 +256,7 @@ export function VtoLaunchHost({
           sizeGuideUrl={shownSizeGuide}
           devScenario={devScenario}
           loadInlineGarment={shownLoader}
+          initialOutfitBottom={shownBottom}
           capability={capability}
         />
       ) : null}

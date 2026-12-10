@@ -24,6 +24,8 @@ import { clearStyleChatDrafts } from '../services/style-chat/styleChatDraftPersi
 import { resetVisualContextStore } from '../services/style-chat/eliseVisualContextStore';
 import { cleanupSanitizedImage } from '../services/privacyImageUpload';
 import { resetVtoAtActorBoundary } from '../services/vto/vtoRequestStore';
+import { resetVtoStudioSession } from '../services/vto/vtoStudioSessionStore';
+import { resetEliseVto21PendingContext } from '../services/style-chat/eliseProductStylingHandoff';
 import {
   createAuthBootstrapGenerationGuard,
   createAuthActorBoundaryGuard,
@@ -130,6 +132,13 @@ function resetActorScopedRuntimeState(nextActorId: string | null): void {
   // generation started by the previous actor also loses presentation
   // authority at this line, before any of it can reach the next actor.
   resetVtoAtActorBoundary();
+  // The Try-On Studio workspace holds that actor's generated looks in memory.
+  // Released here, immediately, rather than on the next Studio access.
+  resetVtoStudioSession();
+  // VTO 2.1: a pending "Style with my wardrobe" product and an unclaimed Elise
+  // composer seed belong to the previous actor. Each is also actor-checked on
+  // claim; dropping them here means they never wait across a sign-in.
+  resetEliseVto21PendingContext();
   // Defense in depth: the store already refuses to return a reading whose
   // actorId does not match the caller, so this cannot be the only thing keeping
   // weather from crossing accounts — it just stops the previous actor's reading

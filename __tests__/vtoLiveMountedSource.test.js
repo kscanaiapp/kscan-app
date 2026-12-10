@@ -47,6 +47,7 @@ function world(platform='android', opts={}) {
   stub('services/vto/vtoLiveCameraPermission.ts',{readLiveCameraPermission:async()=>env.permission,ensureLiveCameraPermission:async()=>{calls.push(['permission']);return env.permissionWait?env.permissionWait.promise:{state:env.permission==='denied'?'denied':'granted'};}});
   stub('services/privacyImageUpload.ts',{prepareImageForPrivacyUpload:async()=>({sanitizedUri:'file:///sanitized.jpg',width:720,height:960,policy:{metadataStripped:env.metadataStripped!==false,sanitizerVersion:1}}),cleanupSanitizedImage:async()=>{}});
   stub('services/vto/vtoPersonInput.ts',{VTO_PERSON_JPEG_QUALITY:0.8,VTO_PERSON_MAX_DIMENSION:1600});
+  stub('services/vto/vtoPhotoQuality.ts',{VTO_PHOTO_QUALITY_COPY:{}});
   stub('services/haptics.ts',{selectionTick:()=>{},successPulse:()=>{},warningPulse:()=>{}});
   stub('services/navigationExit.ts',{goBackOrHome:()=>{}});
   stub('services/responsiveLayout.ts',{MODAL_MAX_WIDTH:600});
@@ -59,6 +60,12 @@ function world(platform='android', opts={}) {
   stub('components/luxury/index.ts',Object.fromEntries(['PrimaryButton','SecondaryButton','TertiaryButton','InlineNotice','LuxuryScreen','KScanHeader'].map(x=>[x,x])));
   for(const [rel,name] of [['components/icons/kscan/index.ts','KScanIcon'],['components/kplus/KPlusMarkerBadge.tsx','KPlusMarkerBadge'],['components/vto/VtoFirstUseCue.tsx','VtoFirstUseCue'],['components/vto/VtoMinimizedPill.tsx','VtoMinimizedPill'],['components/vto/VtoSaveToDressingRoom.tsx','VtoSaveToDressingRoom'],['components/vto/VtoSilhouetteGuide.tsx','VtoSilhouetteGuide'],['components/vto/VtoConsentStep.tsx','VtoConsentStep']])stub(rel,{[name]:name});
   stub('components/kplus/KPlusGate.tsx',{KPlusGate:({children})=>children({openUpgrade:()=>calls.push(['upgrade'])})});
+  // VTO 2.0 outfit/looks: stubbed at their shipped default (both gates closed:
+  // no tray, no bottom, no looks). Their own suite, vtoOutfitStudio, covers them.
+  stub('hooks/useVtoOutfit.ts',{useVtoSheetOutfit:()=>({trayEnabled:false,selection:{top:null,bottom:null,fullBody:null},outfitBottom:undefined,candidates:[],candidatesLoading:false,resolvingId:null,notice:null,chooseBottom:()=>{},removeBottom:()=>{}})});
+  stub('components/vto/VtoOutfitTray.tsx',{VtoOutfitTray:'VtoOutfitTray'});
+  stub('components/vto/VtoStudioLooks.tsx',{VtoStudioLooks:()=>null});
+  stub('components/vto/VtoStudio21Entries.tsx',{VtoStudio21Entries:()=>null});
   stub('components/vto/VtoLiveErrorBoundary.tsx',{VtoLiveErrorBoundary:({children})=>children}); // no render-exception claim
   const external={...r.runtimeModules,'react-native':rn,'expo-router':{router:{push:p=>calls.push(['route',p])}},'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:0})},'expo-modules-core':{requireOptionalNativeModule:()=>env.native?native:null,requireNativeViewManager:()=>env.native?'NativeLiveView':null}};
   const core=new Set(['app/try-on-studio.tsx','components/home/TryOnStudioEntry.tsx','components/vto/LiveVtoPilotProduct.tsx','components/vto/TryItOnEntry.tsx','components/vto/VtoLaunchHost.tsx','components/vto/VirtualTryOnSheet.tsx','components/vto/VtoModeSelector.tsx','components/vto/VtoLivePanel.tsx','components/vto/VtoLiveNativeView.tsx','hooks/useVtoStudio.ts','hooks/useVtoLiveCapability.ts','hooks/useVtoLiveSession.ts','services/cameraOwnership.ts','types/vtoLive.ts','services/vto/vtoStudio.ts','services/vto/vtoDiscovery.ts','services/vto/vtoLiveSession.ts','services/vto/liveVtoNativeModule.ts','services/vto/vtoLiveCapability.ts','services/vto/vtoLiveGarment.ts','services/vto/vtoEligibility.ts','services/vto/vtoLiveGarmentRegistry.ts','services/vto/vtoLivePilotCatalog.ts','services/vto/vtoCommerceGarment.ts','services/vto/vtoPhotorealHandoff.ts','services/vto/vtoDecisionLoop.ts','services/vto/vtoProgressStages.ts']);

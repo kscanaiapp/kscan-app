@@ -40,6 +40,7 @@ import {
   type VtoPersonPickOutcome,
 } from '../services/vto/vtoPersonInput';
 import { hasVtoConsent } from '../services/vto/vtoConsent';
+import { getVtoRemoteConfig } from '../services/vto/vtoFeatureControl';
 import type {
   VtoGarmentInput,
   VtoInlineGarmentLoader,
@@ -55,6 +56,12 @@ export interface UseVirtualTryOnArgs {
   devScenario?: string;
   /** Reads a user-supplied garment's bytes at generation time. See types/vto. */
   loadInlineGarment?: VtoInlineGarmentLoader;
+  /**
+   * VTO 2.0 outfit: an optional second (bottom-slot) garment sent in the SAME
+   * single governed request. Only the sheet's gated outfit tray ever sets it;
+   * absent, every call below is byte-identical to the single-garment contract.
+   */
+  outfitBottom?: VtoGarmentInput;
 }
 
 export interface UseVirtualTryOnResult extends VtoSnapshot {
@@ -119,7 +126,9 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
 
   const selectPerson = useCallback(async (): Promise<VtoPersonPickOutcome> => {
     const scope = captureActorScope();
-    const outcome = await pickVtoPersonInput();
+    // VTO 2.1: frame checks only when the operator switched them on (default OFF).
+    const config = await getVtoRemoteConfig().catch(() => null);
+    const outcome = await pickVtoPersonInput({ qualityChecks: config?.photoQualityChecks === true });
     if (!mountedRef.current || !isActorScopeCurrent(scope)) {
       if (outcome.ok === true) await releaseVtoPersonInput(outcome.person.sanitizedUri);
       return { ok: false, reason: 'cancelled' };
@@ -142,6 +151,7 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 
@@ -152,6 +162,7 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 

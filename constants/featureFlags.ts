@@ -236,6 +236,24 @@ export function resolveLiveVtoEnabled(
 export const LIVE_VTO_ENABLED = resolveLiveVtoEnabled();
 
 /**
+ * VTO Evolution 2.0 -- build-time gate for OUTFIT try-on (an upper and a lower
+ * garment in one AI Photo generation) and the Try-On Studio look workspace.
+ *
+ * Its own switch, for the same reason Live has one: turning outfits off must
+ * never take single-garment AI Photo down with it. DEFAULT OFF; only the exact
+ * string 'true' opts in. It is set in NO eas.json profile, so no approved or
+ * in-flight release artifact changes behaviour. It is also not sufficient on
+ * its own: the remote `vto_generation.value.outfit.enabled` row must agree,
+ * and the server enforces that row regardless of what this build believes.
+ */
+export function resolveVtoOutfitEnabled(
+  value: string | undefined = process.env.EXPO_PUBLIC_VTO_OUTFIT_ENABLED,
+): boolean {
+  return value === 'true';
+}
+export const VTO_OUTFIT_ENABLED = resolveVtoOutfitEnabled();
+
+/**
  * Name of the optional native module a Live-capable build would register.
  *
  * Kept here rather than inline in the adapter so the value the app looks up

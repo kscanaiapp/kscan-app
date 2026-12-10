@@ -392,6 +392,7 @@ function personHarness(overrides = {}) {
   const compressCalls = [];
   const mod = loadModule('services/vto/vtoPersonInput.ts', {
     'expo-image-picker': {},
+    './vtoPhotoQuality': loadModule('services/vto/vtoPhotoQuality.ts'),
     '../privacyImageUpload': Object.assign(
       {
         cleanupSanitizedImage: async (uri) => {
