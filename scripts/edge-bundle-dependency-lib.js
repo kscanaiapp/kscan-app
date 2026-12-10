@@ -437,7 +437,11 @@ function evaluateBundle({
 
   // 2. Candidate source identity: every bundled local module is the candidate's
   // byte-identical file AND the governed manifest's recorded file.
-  const manifestFiles = new Map(((manifestFunction && manifestFunction.files) || []).map((f) => [f.path, f.sha256]));
+  // The manifest may list more bundle-graph files than the eszip carries (the
+  // transpiler drops type-only imports), never fewer: a bundled file the
+  // manifest does not place in the bundle graph is unexplained code.
+  const manifestRecords = new Map(((manifestFunction && manifestFunction.files) || []).map((f) => [f.path, f]));
+  const manifestFiles = new Map([...manifestRecords].map(([p, f]) => [p, f.sha256]));
   const localPaths = Object.keys(summary.localModules).sort();
   if (localPaths.length === 0) fail('EVIDENCE_MISSING', 'the bundle contains no local function source');
   for (const specifier of repoPaths ? localPaths : []) {
@@ -454,6 +458,7 @@ function evaluateBundle({
       const recorded = manifestFiles.get(repoPath);
       if (!recorded) fail('SOURCE_IDENTITY', `${repoPath} is bundled but not recorded in the edge-function manifest`);
       else if (recorded !== bundled) fail('SOURCE_IDENTITY', `${repoPath} bundled bytes differ from the edge-function manifest`);
+      else if (manifestRecords.get(repoPath).bundle !== true) fail('SOURCE_IDENTITY', `${repoPath} is bundled but the edge-function manifest records it outside the bundle graph`);
     }
   }
 
