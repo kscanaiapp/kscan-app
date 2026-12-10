@@ -805,6 +805,27 @@ test('T26 the availability signal is actor-bound, one-shot and growth-only', () 
   assert.match(save, /if \(initialAction\) \{[\s\S]*recordVtoClosetGrowthIntake\(committed \? 'committed' : 'review'\);/);
 });
 
+test('B42-H actor boundary: account A\'s Closet growth departure can never refresh account B', () => {
+  // Build 42 Workstream H. A leaves for the Closet intake from a growth
+  // invitation, then the account switches before A saves anything.
+  growth.__resetVtoClosetGrowthForTests();
+  growth.markVtoClosetGrowthDeparture(ACTOR, 1000);
+  handoff.resetEliseVto21PendingContext();
+  // Whatever a later growth-route intake does, B's screens never see an advance.
+  growth.recordVtoClosetGrowthIntake('committed', 2000);
+  const after = growth.getVtoClosetAvailability();
+  assert.notEqual(after.actorKey, OTHER, 'an advance is never attributed to B');
+  assert.equal(growth.vtoClosetAvailabilityEpochFor(after, OTHER), 0, 'B never refreshes on A\'s departure');
+  // B's own departure replaces A's: only B's committed add advances B.
+  growth.__resetVtoClosetGrowthForTests();
+  growth.markVtoClosetGrowthDeparture(ACTOR, 1000);
+  growth.markVtoClosetGrowthDeparture(OTHER, 1500);
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed', 2000), 'refreshed');
+  const mine = growth.getVtoClosetAvailability();
+  assert.equal(growth.vtoClosetAvailabilityEpochFor(mine, OTHER), 1);
+  assert.equal(growth.vtoClosetAvailabilityEpochFor(mine, ACTOR), 0, 'A is not refreshed by B\'s add');
+});
+
 test('T27 MOUNTED: a Wardrobe Gap answer keeps Elise\'s looks and the chosen look; it says new pieces need a new answer', async () => {
   growth.__resetVtoClosetGrowthForTests();
   const map = new Map([[ID(1), { garment: owned(1, 'white t-shirt'), title: 'White tee', thumbnailUri: null }]]);
