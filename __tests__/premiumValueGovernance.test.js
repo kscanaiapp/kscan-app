@@ -61,7 +61,11 @@ test('C010 and C011 preserve all unrelated holds while binding the adapter to ca
   const approved = execFileSync('git', ['show', canonical + ':' + file], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
   const digest = crypto.createHash('sha256').update(approved).digest('hex');
   // Later promotions advance exactly their own file; everything else stays frozen.
-  const later = baseline.b41KPlusCommerceRecoveryPromotion?.files ?? [];
+  // Each later promotion is bound to its own exact bytes by its own test below.
+  const later = [
+    ...(baseline.b41KPlusCommerceRecoveryPromotion?.files ?? []),
+    ...(baseline.build42SkirtConvergencePromotion?.files ?? []),
+  ];
   const strip = (map) => Object.fromEntries(Object.entries(map).filter(([k]) => !later.includes(k)));
   assert.deepEqual(strip(baseline.protectedSourceDigests), strip({ ...prior.protectedSourceDigests, [file]: digest }));
   assert.deepEqual(baseline.todayByProfile, prior.todayByProfile);
@@ -90,11 +94,34 @@ test('B41: the consolidated K+ repair promotion advances only its listed protect
     assert.equal(readProtected(file).replace(/\r\n/g, '\n'), approved, file + ' differs from the reviewed bytes');
     assert.equal(record.priorDigests[file], prior.protectedSourceDigests[file], file + ' prior digest');
   }
-  const strip = (map) => Object.fromEntries(Object.entries(map).filter(([k]) => !record.files.includes(k)));
+  // A later promotion advances exactly its own files and is bound by its own test below.
+  const later = baseline.build42SkirtConvergencePromotion?.files ?? [];
+  const strip = (map) => Object.fromEntries(Object.entries(map).filter(([k]) => !record.files.includes(k) && !later.includes(k)));
   assert.deepEqual(strip(baseline.protectedSourceDigests), strip(prior.protectedSourceDigests), 'no other protected digest may move with this promotion');
   for (const file of record.files) {
     assert.throws(() => assertProtected(target => readProtected(target) + (target === file ? '\n// unreviewed mutation\n' : '')), assert.AssertionError);
   }
+});
+
+test('B42: the skirt convergence promotion advances only the VTO eligibility digest, bound to the combined backend candidate and #788', () => {
+  const { execFileSync } = require('node:child_process');
+  const record = baseline.build42SkirtConvergencePromotion;
+  const file = 'supabase/functions/vto-generate/vtoEligibility.ts';
+  assert.ok(record, 'promotion record required');
+  assert.deepEqual(record.files, [file]);
+  assert.equal(record.sha, 'c36e3518ed85c88e942602db8254df3925216181', 'pinned to the combined Build 42 backend candidate');
+  assert.deepEqual(record.backendChange, { pr: 788, head: 'de56ed89077ae06aa23c92c5b69c468469b29841', defect: 'VTO2-D03' });
+  const show = (sha) => execFileSync('git', ['show', `${sha}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r\n/g, '\n');
+  const approved = show(record.sha);
+  assert.equal(show(record.backendChange.head), approved, 'the combined candidate carries #788 bytes unchanged');
+  assert.equal(readProtected(file).replace(/\r\n/g, '\n'), approved, 'mobile copy differs from the reviewed bytes');
+  assert.equal(baseline.protectedSourceDigests[file], crypto.createHash('sha256').update(approved).digest('hex'));
+  const prior = JSON.parse(execFileSync('git', ['show', 'c808fc02ca683b1cff09b49127301e5861f3d81f:config/build35-premium-value-baseline.json'], { cwd: root, encoding: 'utf8' }));
+  assert.equal(record.priorDigests[file], prior.protectedSourceDigests[file], 'prior digest');
+  const strip = (map) => Object.fromEntries(Object.entries(map).filter(([k]) => k !== file));
+  assert.deepEqual(strip(baseline.protectedSourceDigests), strip(prior.protectedSourceDigests), 'no other protected digest may move with this promotion');
+  assert.deepEqual(baseline.todayByProfile, prior.todayByProfile);
+  assert.throws(() => assertProtected(target => readProtected(target) + (target === file ? '\n// unreviewed mutation\n' : '')), assert.AssertionError);
 });
 
 test('NC-PV-10: changing RevenueCat or the legacy acquisition implementation fails the release guard', () => {

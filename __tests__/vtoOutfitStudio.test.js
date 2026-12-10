@@ -67,9 +67,8 @@ const INLINE_TOP = {
   productRef: 'inline', imageUrl: '', category: 'silk blouse', brand: null, commerceSource: null,
   source: { type: 'user_supplied_garment', contentHash: 'a'.repeat(64), contentHashVersion: 'sha256-normalized-v1' },
 };
-// 'skirt', not 'pleated skirt': the shared normalizeCategory has no skirt rule
-// (VTO2-D03), so only the bare canonical word is servable today.
-const INLINE_SKIRT = { ...INLINE_TOP, category: 'skirt', source: { ...INLINE_TOP.source, contentHash: 'b'.repeat(64) } };
+// VTO2-D03 repaired: a real-world skirt description is servable.
+const INLINE_SKIRT = { ...INLINE_TOP, category: 'pleated skirt', source: { ...INLINE_TOP.source, contentHash: 'b'.repeat(64) } };
 
 // ── Build flag ───────────────────────────────────────────────────────────────
 
@@ -172,6 +171,77 @@ test('selection: key is order-insensitive and identity-based', () => {
   const b = { top: { ...SHIRT, imageUrl: 'https://cdn.example.com/other.jpg' }, bottom: TROUSER, fullBody: null };
   assert.equal(selection.vtoOutfitSelectionKey(a), selection.vtoOutfitSelectionKey(b));
   assert.notEqual(selection.vtoOutfitSelectionKey(a), selection.vtoOutfitSelectionKey({ ...a, bottom: OWNED_JEANS }));
+});
+
+// ── Build 42 skirt convergence (VTO2-D03, Workstream G) ───────────────────────
+// The client mirror of the server's skirt rule, through the real selection
+// module. The server matrix is supabase/functions/vto-generate/vtoOutfit.test.ts
+// (B42-G); the shared category corpus is pinned on both halves by
+// __tests__/vtoContractParity.test.js.
+
+const skirt = (category, n = 1) => ({ productRef: `prod_skirt_${n}`, imageUrl: `https://cdn.example.com/skirt-${n}.jpg`, category, brand: 'D', commerceSource: 'x' });
+
+test('B42-G selection: every recognised skirt form is a bottom that pairs with a top as ONE outfit', () => {
+  for (const [i, form] of ['skirt', 'skirts', 'Midi Skirt', 'denim miniskirt', 'boho maxiskirt', 'tennis skort', 'skorts'].entries()) {
+    const garment = skirt(form, i);
+    assert.equal(selection.deriveVtoOutfitSlot(garment, GATES_ON), 'bottom', form);
+    let s = selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, SHIRT, GATES_ON).selection;
+    s = selection.placeVtoOutfitGarment(s, garment, GATES_ON).selection;
+    const plan = selection.resolveVtoOutfitRequestPlan(s, GATES_ON);
+    assert.equal(plan.kind, 'outfit', form);
+    assert.equal(plan.bottom.productRef, garment.productRef, form);
+  }
+});
+
+test('B42-G selection: trousers, shorts and jeans keep pairing as bottoms', () => {
+  for (const category of ['wool trousers', 'denim shorts', 'slim jeans']) {
+    assert.equal(selection.deriveVtoOutfitSlot({ ...TROUSER, category }, GATES_ON), 'bottom', category);
+  }
+});
+
+test('B42-G selection: shared-taxonomy strings that mention a skirt keep their own slot', () => {
+  assert.equal(selection.deriveVtoOutfitSlot(skirt('skirt dress'), GATES_ON), 'full_body');
+  assert.equal(selection.deriveVtoOutfitSlot(skirt('silk blouse and skirt set'), GATES_ON), 'top');
+  assert.equal(selection.deriveVtoOutfitSlot(skirt('skirt suit'), GATES_ON), null);
+});
+
+test('B42-G selection: a skirt and a one-piece never combine; each replacement is reported', () => {
+  let s = selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, DRESS, GATES_ON).selection;
+  const placed = selection.placeVtoOutfitGarment(s, skirt('a-line skirt'), GATES_ON);
+  assert.equal(placed.ok, true);
+  assert.deepEqual(plain(placed.replaced.map((g) => g.productRef)), ['prod_dress']);
+  assert.equal(placed.selection.fullBody, null);
+  assert.equal(selection.resolveVtoOutfitRequestPlan(placed.selection, GATES_ON).kind, 'needs_top');
+  s = selection.placeVtoOutfitGarment(placed.selection, DRESS, GATES_ON);
+  assert.deepEqual(plain(s.replaced.map((g) => g.productRef)), ['prod_skirt_1']);
+});
+
+test('B42-G selection: missing, unknown and unsupported categories are refused', () => {
+  for (const category of [undefined, null, '', '   ', 'garment', 'kilt', 'sarong', 'tutu', 'sneakers', 'leather handbag']) {
+    const g = { ...skirt('x'), category };
+    assert.equal(selection.deriveVtoOutfitSlot(g, GATES_ON), null, String(category));
+    assert.equal(selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, g, GATES_ON).reason, 'unsupported_category', String(category));
+  }
+});
+
+test('B42-G selection: a second bottom replaces the first; the selection never holds two', () => {
+  let s = selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, SHIRT, GATES_ON).selection;
+  s = selection.placeVtoOutfitGarment(s, skirt('pleated skirt', 1), GATES_ON).selection;
+  const second = selection.placeVtoOutfitGarment(s, skirt('denim skort', 2), GATES_ON);
+  assert.deepEqual(plain(second.replaced.map((g) => g.productRef)), ['prod_skirt_1']);
+  const third = selection.placeVtoOutfitGarment(second.selection, TROUSER, GATES_ON);
+  assert.deepEqual(plain(third.replaced.map((g) => g.productRef)), ['prod_skirt_2']);
+  assert.equal(third.selection.bottom.productRef, 'prod_trouser');
+});
+
+test('B42-G selection: a skirt alone needs a top, the switch off refuses it, the allowlist governs it', () => {
+  const alone = selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, skirt('pleated skirt'), GATES_ON).selection;
+  assert.equal(selection.resolveVtoOutfitRequestPlan(alone, GATES_ON).kind, 'needs_top');
+  assert.equal(alone.top, null, 'no fabricated top');
+  assert.equal(selection.placeVtoOutfitGarment(selection.EMPTY_VTO_OUTFIT_SELECTION, skirt('pleated skirt'), GATES_OFF).reason, 'outfit_unavailable');
+  assert.equal(selection.deriveVtoOutfitSlot(skirt('pleated skirt'), { ...GATES_ON, bottomCategories: ['pants'] }), null);
+  // The client default lists skirts, but nothing turns the outfit switch on.
+  assert.equal(selection.isVtoOutfitAvailable({ ...GATES_ON, buildEnabled: false }), false);
 });
 
 test('copy: no fit or size promise anywhere in outfit or studio copy', () => {
