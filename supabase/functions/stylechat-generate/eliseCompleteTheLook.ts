@@ -379,6 +379,26 @@ export function isCompleteTheLookRequest(message: string): boolean {
 }
 
 /**
+ * VTO 2.1 "Style with my wardrobe". The fixed, editable request a commerce
+ * product pre-fills into Elise's composer. It mentions "already own", which the
+ * pre-existing classifier reads as find_owned_alternative (no looks), so the
+ * request is recognised here and served by the same Complete the Look path.
+ *
+ * Gated separately (ELISE_STYLE_WITH_WARDROBE_V1_ENABLED, default OFF): Complete
+ * the Look itself is already on in some environments, and widening its matcher
+ * under that flag would change their behaviour on deploy.
+ */
+export const STYLE_WITH_MY_WARDROBE_PROMPT = 'Show me how I could style this with clothing I already own.';
+
+const STYLE_WITH_MY_WARDROBE_REQUEST =
+  /\bstyle\s+(?:this|it)\s+with\s+(?:the\s+)?(?:clothing|clothes|pieces|items|what)\s+(?:that\s+)?i\s+(?:already\s+)?(?:own|have)\b/i;
+
+/** True when the customer asked to style the item with what they already own. */
+export function isStyleWithMyWardrobeRequest(message: string): boolean {
+  return typeof message === 'string' && STYLE_WITH_MY_WARDROBE_REQUEST.test(message);
+}
+
+/**
  * Build the Complete the Look result, or null when there is no anchor whose
  * role can be composed around. Null is a normal outcome: the caller keeps the
  * pre-existing multi-look behaviour.
