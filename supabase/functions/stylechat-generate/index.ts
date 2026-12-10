@@ -123,6 +123,13 @@ import {
 } from './attachmentContext.ts';
 import { extractActionsBlock, validateStyleChatActions } from './actions.ts';
 import {
+  buildEliseVtoReplacementInstructions,
+  extractEliseVtoReplacementIntentBlock,
+  parseEliseVtoReplacementContext,
+  validateEliseVtoReplacementIntent,
+  type EliseVtoReplacementIntentDelivery,
+} from './eliseVtoReplacementIntent.ts';
+import {
   hasGreetingUiBlock,
   selectRecentModelContextMessages,
   type ContextMessageRow,
@@ -1082,6 +1089,9 @@ Deno.serve(async (req) => {
     // Phase 2B.3 — canonical Elise fashion identity. Additive and optional:
     // absent on every current client, and absence must change nothing.
     fashionContextV2?: unknown;
+    // VTO 2.1 -- shape of the active Try-On Studio look. Read only with
+    // ELISE_VTO_REPLACEMENT_INTENT_V1_ENABLED; absent or flag off changes nothing.
+    vtoReplacementContext?: unknown;
   } = {};
   try {
     body = await req.json();
@@ -1328,6 +1338,14 @@ Deno.serve(async (req) => {
 
   const sourceMessageId = typeof body.sourceMessageId === 'string'
     ? body.sourceMessageId.trim()
+    : null;
+
+  // VTO 2.1 -- the SHAPE of the customer's active Try-On Studio look (which
+  // slots exist, whether an original exists; never a garment or id). Read only
+  // with ELISE_VTO_REPLACEMENT_INTENT_V1_ENABLED; off or malformed -> null, and
+  // the request takes exactly the path it takes today.
+  const vtoReplacementContext = config.flags.vtoReplacementIntentV1
+    ? parseEliseVtoReplacementContext(body.vtoReplacementContext)
     : null;
 
   // ── Phase 2B.3: canonical Elise fashion context ────────────────────────────
@@ -2567,6 +2585,7 @@ Deno.serve(async (req) => {
           purchaseAdviceV1: config.flags.purchaseAdviceV1,
           multiLookV1: config.flags.multiLookV1,
           completeTheLookV1: config.flags.completeTheLookV1,
+          styleWithWardrobeV1: config.flags.styleWithWardrobeV1,
           conciergeV1: config.flags.conciergeV1,
         },
         census: closetCensus,
@@ -2725,6 +2744,7 @@ Deno.serve(async (req) => {
         ]
       : []),
     fashionContextBlock,
+    vtoReplacementContext ? buildEliseVtoReplacementInstructions(vtoReplacementContext) : null,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -3178,6 +3198,20 @@ Deno.serve(async (req) => {
   // and validated against the authenticated resolved attachment set. Invalid
   // actions are dropped entirely; the text reply is always preserved. On the
   // v1 path this whole step is skipped and the text is untouched.
+  // VTO 2.1 replacement intent. With the flag on, EVERY <vto_intent> tag is
+  // stripped from the visible reply (whether or not the request carried Studio
+  // context), and an intent is returned only when exactly one tag parses and
+  // validates against that context. Flag off -> nothing here runs.
+  let vtoReplacementIntent: EliseVtoReplacementIntentDelivery | null = null;
+  if (config.flags.vtoReplacementIntentV1 && !usedFallback) {
+    const extractedIntent = extractEliseVtoReplacementIntentBlock(assistantText);
+    assistantText = extractedIntent.text;
+    vtoReplacementIntent = validateEliseVtoReplacementIntent(
+      extractedIntent.rawIntent,
+      vtoReplacementContext,
+    );
+  }
+
   let rawActions: unknown = [];
   let validatedActions: ReturnType<typeof validateStyleChatActions> = [];
   if (isV2Request && !usedFallback) {
@@ -3659,6 +3693,7 @@ Deno.serve(async (req) => {
         : {}),
       ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
     ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
+    ...(vtoReplacementIntent && !usedFallback ? { vtoReplacementIntent } : {}),
     });
   }
 
@@ -3685,5 +3720,6 @@ Deno.serve(async (req) => {
       : {}),
     ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
     ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
+    ...(vtoReplacementIntent && !usedFallback ? { vtoReplacementIntent } : {}),
   });
 });
