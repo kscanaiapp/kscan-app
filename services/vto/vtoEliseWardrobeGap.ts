@@ -265,7 +265,11 @@ export const ELISE_WARDROBE_GAP_COPY = Object.freeze({
   missingExhaustive: 'Not in your digital Closet',
   vtoEligible: 'Included in try-on',
   notVisualized: 'Not shown in try-on',
-  unresolved: 'A suggested piece is no longer in your Closet.',
+  // Truthful for every unresolved case: a room-shared piece (never owned), a
+  // removed Closet piece, or one not yet synced. It never implies prior ownership.
+  unresolved: 'A suggested piece is not in your Closet.',
+  closetUpdated:
+    'You added clothing to your Closet after Elise made these looks. The looks stay as Elise suggested them. Ask Elise again to include your new pieces.',
   noOwnedMatch: "I couldn't find a matching item in your digital Closet. If you already own something similar, you can add it.",
   selectLook: 'Choose this look',
   selectedLook: 'Selected',

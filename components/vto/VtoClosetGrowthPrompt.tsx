@@ -12,8 +12,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { CLOSET_DIRECT_INTAKE_ACTIVE } from '../../constants/featureFlags';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
+import { currentActorScopeKey } from '../../services/actorScope';
 import {
   canOfferVtoClosetGrowth,
+  markVtoClosetGrowthDeparture,
   VTO_CLOSET_GROWTH_COPY,
   vtoClosetGrowthRoute,
   type VtoClosetGrowthAction,
@@ -29,6 +31,9 @@ export interface VtoClosetGrowthPromptProps {
 
 export function VtoClosetGrowthPrompt({ placement, lead, testID }: VtoClosetGrowthPromptProps) {
   const open = useCallback((action: VtoClosetGrowthAction) => {
+    // Remember who left from here, so only THIS actor's committed add makes the
+    // originating screen re-read its Closet on return.
+    markVtoClosetGrowthDeparture(currentActorScopeKey());
     router.push(vtoClosetGrowthRoute(action) as never);
   }, []);
   if (!canOfferVtoClosetGrowth(CLOSET_DIRECT_INTAKE_ACTIVE)) return null;

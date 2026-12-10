@@ -99,8 +99,25 @@ function growthPromptModule(r, pushed, directIntake = true) {
     'expo-router': { router: { push: (to) => pushed.push(to) } },
     '../../constants/featureFlags': { CLOSET_DIRECT_INTAKE_ACTIVE: directIntake },
     '../../constants/theme': THEME,
+    '../../services/actorScope': { currentActorScopeKey: () => ACTOR },
     '../../services/vto/vtoClosetGrowth': growth,
   });
+}
+
+/**
+ * The renderer has no useSyncExternalStore; this one is built from its own
+ * useState/useEffect, so a store notification genuinely schedules a re-render
+ * (no snapshot is faked).
+ */
+function withExternalStore(r) {
+  const modules = r.runtimeModules;
+  const react = modules.react;
+  react.useSyncExternalStore = (subscribe, getSnapshot) => {
+    const [, force] = react.useState(0);
+    react.useEffect(() => subscribe(() => force((n) => n + 1)), []);
+    return getSnapshot();
+  };
+  return modules;
 }
 
 // ── B: Style with my wardrobe ────────────────────────────────────────────────
@@ -261,7 +278,8 @@ function mountGap({ experiences = ON, byServerId, block, onAskAgain, directIntak
     [ID(2), { garment: owned(2, 'black trousers'), title: 'Black trousers', thumbnailUri: null }],
   ]);
   const mod = runModule('components/style-chat/EliseWardrobeGapBlock.tsx', {
-    ...r.runtimeModules,
+    ...withExternalStore(r),
+    '../../services/vto/vtoClosetGrowth': growth,
     'react-native': rnStub(),
     '../../constants/theme': THEME,
     '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences }) },
@@ -563,4 +581,278 @@ test('T22 the conversation seam: hook stays VTO-free, flags OFF change nothing, 
   for (const file of ['services/vto/vtoEliseConversation.ts', 'services/vto/vtoEliseReplacement.ts', 'services/vto/vtoEliseWardrobeGap.ts', 'services/style-chat/eliseProductStylingHandoff.ts', 'services/vto/vtoClosetGrowth.ts']) {
     assert.doesNotMatch(stripComments(read(file)), /functions\.invoke|fetch\(|supabase|storage\.from/, file);
   }
+});
+
+// ── Closeout repairs B and C: Closet growth return, refresh, truthful copy ──
+//
+// MOUNTED: the real ClosetIntakeModal (camera -> details -> save), the real
+// growth availability store, the real owned-options hook (useVtoLookSources)
+// over a synthetic Closet loader, and the real Replacement / Studio growth /
+// Wardrobe Gap components. Synthetic: native hosts, the image picker, the
+// Closet loader's storage and navigation. The Library screen itself is not
+// mounted (its intake-close wiring is pinned in T21).
+
+const SKIRT_ITEM = { id: ID(3), title: 'Pleated skirt', category: 'skirt', thumbnailUri: null };
+const TROUSER_ITEM = { id: ID(2), title: 'Black trousers', category: 'pants', thumbnailUri: null };
+
+function closetWorld(initialItems) {
+  const world = { items: [...initialItems], loads: 0, actor: { actorId: 'user-a', epoch: 1 } };
+  world.hook = (r) => runModule('hooks/useVtoLookSources.ts', {
+    react: withExternalStore(r).react,
+    '../services/actorScope': {
+      captureActorScope: () => ({ ...world.actor, requestId: 'req' }),
+      isActorScopeCurrent: (scope) => scope.actorId === world.actor.actorId && scope.epoch === world.actor.epoch,
+    },
+    '../services/closetItemProjection': { getClosetItemProjections: (items) => items },
+    '../services/closetLibrary': {
+      loadClosetTyped: async () => { world.loads += 1; return { ok: true, items: [...world.items] }; },
+    },
+    '../services/vto/vtoClosetGrowth': growth,
+    '../services/vto/vtoOutfitSelection': sel,
+    '../services/vto/vtoOwnedGarment': {
+      ownedClosetVtoCategory: (item) => item.category,
+      resolveOwnedClosetVtoInput: async (item) => ({ ok: true, garment: { ...owned(3, item.category), productRef: `closet_item:${item.id}`, source: { type: 'closet_item', closetItemId: item.id } } }),
+    },
+    '../types/vto': types,
+  }, { jsx: false });
+  return world;
+}
+
+function intakeModal(r, { picker, onSave, onClose, stagingActive = false, alerts = [] }) {
+  const mod = runModule('components/closet/ClosetIntakeModal.tsx', {
+    ...r.runtimeModules,
+    'react-native': { ...rnStub(), Modal: 'Modal', Platform: { OS: 'ios' }, Alert: { alert: (...a) => alerts.push(a[0]) } },
+    'expo-image-picker': picker,
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    '../StyleObjectCards': { TextField: 'TextField' },
+    '../luxury': { InlineNotice: 'InlineNotice', PrimaryButton: 'PrimaryButton', SecondaryButton: 'SecondaryButton' },
+    '../../constants/theme': { ...THEME, SPACING: { ...THEME.SPACING, xl: 24, xxl: 32 } },
+    '../../services/photoLibraryAccess': { hasUsablePhotoLibraryAccess: () => true },
+    '../../services/vto/vtoClosetGrowth': growth,
+  });
+  return { type: mod.ClosetIntakeModal, props: { visible: true, initialAction: 'camera', onClose, onSave, stagingActive }, key: null };
+}
+const grantedCamera = (result) => ({
+  requestCameraPermissionsAsync: async () => ({ status: 'granted' }),
+  launchCameraAsync: async () => result,
+});
+const PHOTO = { canceled: false, assets: [{ uri: 'file:///new-skirt.jpg' }] };
+
+/** The customer adds a piece through the REAL intake, opened by a growth action. Returns what happened. */
+async function addThroughIntake({ picker = grantedCamera(PHOTO), save = async () => ({ ok: true }), stagingActive = false, world, pressSave = true } = {}) {
+  const r = createRenderer();
+  const events = { saved: 0, closed: 0, back: 0, alerts: [] };
+  const element = intakeModal(r, {
+    picker,
+    stagingActive,
+    alerts: events.alerts,
+    onSave: async (...args) => {
+      const result = await save(...args);
+      if (result.ok && world && !stagingActive) world.items.push(SKIRT_ITEM);
+      events.saved += result.ok ? 1 : 0;
+      return result;
+    },
+    // What the Library does on close of a growth-opened intake (T21 pins it).
+    onClose: () => { events.closed += 1; events.back += 1; },
+  });
+  r.render(element); await settle();
+  let tree = r.render(element);
+  const save_ = byTestId(tree, 'closet-intake-save');
+  const saveButton = Array.isArray(save_) ? save_[0] : save_;
+  if (pressSave && saveButton) { await saveButton.props.onPress(); await settle(); tree = r.render(element); }
+  return { events, tree, r, element };
+}
+
+function mountRealReplacement(world, session) {
+  const r = createRenderer();
+  const calls = { setActive: [], pushed: [] };
+  const live = { value: session };
+  const mod = runModule('components/style-chat/EliseReplacementProposalBlock.tsx', {
+    ...withExternalStore(r),
+    'react-native': rnStub(),
+    '../../constants/theme': THEME,
+    '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences: ON }) },
+    '../../hooks/useVtoLookSources': world.hook(r),
+    '../../services/actorScope': { currentActorScopeKey: () => ACTOR },
+    '../../services/vto/vtoResultStyling': rs,
+    '../../services/vto/vtoEliseReplacement': erep,
+    '../../services/vto/vtoReplacement': rep,
+    '../../services/vto/vtoOutfitSelection': sel,
+    '../../services/vto/vtoStudioSessionStore': {
+      getVtoStudioSession: () => live.value,
+      subscribeVtoStudioSession: () => () => {},
+      studioSetActiveSelection: (s) => calls.setActive.push(plain(s)),
+      studioRevertToOriginal: () => {},
+    },
+    '../vto/VtoClosetGrowthPrompt': growthPromptModule(r, calls.pushed),
+  });
+  const block = erep.buildEliseVtoReplacementBlock({ delivery: { contractVersion: 'elise_vto_replacement_intent_v1', intent: { kind: 'replace_bottom' } }, studioSessionId: 'studio-1' });
+  const element = { type: mod.EliseReplacementProposalBlock, props: { block: plain(block) }, key: null };
+  return { r, element, calls, live };
+}
+
+test('T23 MOUNTED: Replacement with no options -> Scan clothing -> real intake saves -> return shows the new piece; Studio untouched', async () => {
+  growth.__resetVtoClosetGrowthForTests();
+  const world = closetWorld([]);
+  const session = studioWith({ active: { top: JACKET, bottom: TROUSERS, fullBody: null }, lastActiveAtMs: Date.now() });
+  const m = mountRealReplacement(world, session);
+  m.r.render(m.element); await settle();
+  let tree = m.r.render(m.element);
+  one(tree, 'elise-replacement-no-options');
+  assert.equal(world.loads, 1);
+  press(one(tree, 'vto-closet-growth-replacement-scan'));
+  assert.equal(m.calls.pushed[0].pathname, '/library');
+
+  const intake = await addThroughIntake({ world });
+  assert.equal(intake.events.saved, 1);
+  assert.equal(intake.events.closed, 1, 'the intake closes and the Library returns to the origin');
+  assert.equal(growth.getVtoClosetAvailability().epoch, 1);
+
+  // The store notification schedules the re-render; its effect re-reads once.
+  m.r.render(m.element); await settle();
+  tree = m.r.render(m.element);
+  assert.equal(world.loads, 2, 'exactly one read-only re-read on return (no polling)');
+  one(tree, `elise-replacement-option-${ID(3)}`);
+  none(tree, 'elise-replacement-no-options');
+  none(tree, 'vto-closet-growth-replacement');
+  assert.deepEqual(m.calls.setActive, [], 'nothing applied to the Studio until the customer accepts');
+  assert.equal(m.live.value, session, 'the Studio session and outfit are the same object');
+  // Choosing the new piece proposes; only Accept writes the Studio selection.
+  press(one(tree, `elise-replacement-option-${ID(3)}`)); await settle();
+  tree = m.r.render(m.element);
+  one(tree, 'elise-replacement-proposal');
+  assert.deepEqual(m.calls.setActive, []);
+});
+
+test('T24 MOUNTED: Studio Closet count refreshes -- the growth invitation leaves once the Closet is sufficient', async () => {
+  growth.__resetVtoClosetGrowthForTests();
+  const world = closetWorld([TROUSER_ITEM]);
+  const r = createRenderer();
+  const pushed = [];
+  const mod = runModule('components/vto/VtoStudioClosetGrowth.tsx', {
+    ...withExternalStore(r),
+    '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences: ON }) },
+    '../../hooks/useVtoLookSources': world.hook(r),
+    '../../services/vto/vtoOutfitSelection': sel,
+    '../../services/vto/vtoResultStyling': rs,
+    './VtoClosetGrowthPrompt': growthPromptModule(r, pushed),
+  });
+  const element = { type: mod.VtoStudioClosetGrowth, props: {}, key: null };
+  r.render(element); await settle();
+  let tree = r.render(element);
+  one(tree, 'try-on-studio-closet-growth');
+  press(one(tree, 'try-on-studio-closet-growth-upload'));
+  await addThroughIntake({ world });
+  r.render(element); await settle();
+  tree = r.render(element);
+  assert.equal(world.loads, 2);
+  assert.equal(world.items.length, 2, 'the Closet now holds two try-on-able pieces');
+  none(tree, 'try-on-studio-closet-growth');
+  // Non-vacuous: below the threshold the SAME mounted component does show it.
+  const thin = closetWorld([]);
+  const r2 = createRenderer();
+  const mod2 = runModule('components/vto/VtoStudioClosetGrowth.tsx', {
+    ...withExternalStore(r2),
+    '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences: ON }) },
+    '../../hooks/useVtoLookSources': thin.hook(r2),
+    '../../services/vto/vtoOutfitSelection': sel,
+    '../../services/vto/vtoResultStyling': rs,
+    './VtoClosetGrowthPrompt': growthPromptModule(r2, []),
+  });
+  const el2 = { type: mod2.VtoStudioClosetGrowth, props: {}, key: null };
+  r2.render(el2); await settle();
+  one(r2.render(el2), 'try-on-studio-closet-growth');
+});
+
+test('T25 MOUNTED: cancelled, denied, failed or review-queue intake -> no refresh and no false success', async () => {
+  for (const [label, run] of [
+    ['picker cancelled', () => addThroughIntake({ picker: grantedCamera({ canceled: true, assets: [] }) })],
+    ['camera permission denied', () => addThroughIntake({ picker: { requestCameraPermissionsAsync: async () => ({ status: 'denied' }), launchCameraAsync: async () => PHOTO } })],
+    ['save failed', () => addThroughIntake({ save: async () => ({ ok: false, reason: 'upload_failed' }) })],
+  ]) {
+    growth.__resetVtoClosetGrowthForTests();
+    growth.markVtoClosetGrowthDeparture(ACTOR);
+    const outcome = await run();
+    assert.equal(growth.getVtoClosetAvailability().epoch, 0, label);
+    assert.equal(outcome.events.saved, 0, label);
+    if (label === 'save failed') one(outcome.tree, 'closet-intake-error');
+    if (label === 'camera permission denied') assert.equal(outcome.events.alerts[0], 'Camera Access Required');
+  }
+  // Review queue (candidate staging): saved for REVIEW, not in the Closet yet -> no refresh claimed.
+  growth.__resetVtoClosetGrowthForTests();
+  growth.markVtoClosetGrowthDeparture(ACTOR);
+  const queued = await addThroughIntake({ stagingActive: true });
+  assert.equal(queued.events.saved, 1);
+  assert.equal(growth.getVtoClosetAvailability().epoch, 0);
+});
+
+test('T26 the availability signal is actor-bound, one-shot and growth-only', () => {
+  growth.__resetVtoClosetGrowthForTests();
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed'), 'ignored', 'a Library add not started from growth');
+  growth.markVtoClosetGrowthDeparture(ACTOR, 1000);
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed', 1000 + growth.VTO_CLOSET_GROWTH_RETURN_TTL_MS + 1), 'ignored', 'expired');
+  growth.markVtoClosetGrowthDeparture(ACTOR, 1000);
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed', 2000), 'refreshed');
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed', 2001), 'ignored', 'one departure, one refresh');
+  const now = growth.getVtoClosetAvailability();
+  assert.equal(growth.vtoClosetAvailabilityEpochFor(now, ACTOR), 1);
+  assert.equal(growth.vtoClosetAvailabilityEpochFor(now, OTHER), 0, 'another account never refreshes on it');
+  growth.markVtoClosetGrowthDeparture(null);
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed'), 'ignored', 'signed out');
+  // The intake reports only when opened from growth, and only after a successful save.
+  const modal = stripComments(read('components/closet/ClosetIntakeModal.tsx'));
+  const save = modal.slice(modal.indexOf('if (result.ok) {'), modal.indexOf('const outcome = result.batchOutcome;'));
+  assert.match(save, /if \(initialAction\) \{[\s\S]*recordVtoClosetGrowthIntake\(committed \? 'committed' : 'review'\);/);
+});
+
+test('T27 MOUNTED: a Wardrobe Gap answer keeps Elise\'s looks and the chosen look; it says new pieces need a new answer', async () => {
+  growth.__resetVtoClosetGrowthForTests();
+  const map = new Map([[ID(1), { garment: owned(1, 'white t-shirt'), title: 'White tee', thumbnailUri: null }]]);
+  let asked = 0;
+  const g = mountGap({ byServerId: map, onAskAgain: () => { asked += 1; } });
+  g.r.render(g.element); await settle();
+  let tree = g.r.render(g.element);
+  press(one(tree, 'elise-wardrobe-gap-look-0-select'));
+  tree = g.r.render(g.element);
+  const looksBefore = [0, 1, 2].map((i) => textContent(one(tree, `elise-wardrobe-gap-look-${i}`)).replace(/Selected|Choose this look/g, ''));
+  none(tree, 'elise-wardrobe-gap-closet-updated');
+
+  growth.markVtoClosetGrowthDeparture(ACTOR);
+  // The trousers Elise named sync into the Closet; a brand-new piece is added too.
+  map.set(ID(2), { garment: owned(2, 'black trousers'), title: 'Black trousers', thumbnailUri: null });
+  assert.equal(growth.recordVtoClosetGrowthIntake('committed'), 'refreshed');
+  tree = g.r.render(g.element);
+  none(tree, 'elise-wardrobe-gap-loading', 'a refresh keeps the current view');
+  await settle();
+  tree = g.r.render(g.element);
+  assert.equal(g.calls.resolveIds.length, 2, 'one read-only re-resolution of the pieces Elise named');
+  assert.deepEqual(g.calls.resolveIds[1], g.calls.resolveIds[0], 'no new piece is injected into Elise\'s looks');
+  one(tree, 'elise-wardrobe-gap-look-0-try-on');
+  assert.match(textContent(one(tree, 'elise-wardrobe-gap-look-0-owned_1')), /From your Closet.*Black trousers/s);
+  const looksAfter = [0, 1, 2].map((i) => textContent(one(tree, `elise-wardrobe-gap-look-${i}`)).replace(/Selected|Choose this look/g, ''));
+  assert.deepEqual(looksAfter.map((t) => t.includes('Casual')), looksBefore.map((t) => t.includes('Casual')));
+  assert.match(textContent(one(tree, 'elise-wardrobe-gap-closet-updated')), /The looks stay as Elise suggested them\. Ask Elise again/);
+  assert.deepEqual(g.calls.studioStart, [], 'no try-on starts');
+  press(one(tree, 'elise-wardrobe-gap-ask-again'));
+  assert.equal(asked, 1, 'only the customer asks again (it pre-fills; T06 pins never-send)');
+});
+
+test('T28 ownership copy: an unresolved or room-shared piece is "not in your Closet", never "no longer"', async () => {
+  assert.equal(egap.ELISE_WARDROBE_GAP_COPY.unresolved, 'A suggested piece is not in your Closet.');
+  const g = mountGap();
+  g.r.render(g.element); await settle();
+  const tree = g.r.render(g.element);
+  assert.equal(textContent(one(tree, 'elise-wardrobe-gap-look-1-unresolved')), 'A suggested piece is not in your Closet.', 'owned_room (Dressing Room) piece');
+  assert.doesNotMatch(textContent(tree), /no longer/i);
+  assert.doesNotMatch(textContent(one(tree, 'elise-wardrobe-gap-look-1')), /From your Closet/, 'a Dressing Room piece is not shown as owned');
+});
+
+test('T29 the refresh path sends nothing, generates nothing and holds no Closet cache of its own', () => {
+  for (const file of ['services/vto/vtoClosetGrowth.ts', 'hooks/useVtoLookSources.ts', 'components/style-chat/EliseWardrobeGapBlock.tsx']) {
+    const src = stripComments(read(file));
+    assert.doesNotMatch(src, /setInterval|setTimeout\(|functions\.invoke|fetch\(|sendMessage|generate\(|reserve|AsyncStorage/, file);
+  }
+  const store = stripComments(read('services/vto/vtoClosetGrowth.ts'));
+  assert.doesNotMatch(store, /^import /m, 'the store holds no Closet data and imports nothing');
+  assert.doesNotMatch(store, /items|garment/i);
 });

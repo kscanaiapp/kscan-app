@@ -52,3 +52,72 @@ export const VTO_CLOSET_GROWTH_COPY = Object.freeze({
   uploadHint: 'Choose photos of pieces you own to add to your Closet',
   optional: 'Optional. Elise can still style without it.',
 });
+
+// ── Return from the Closet intake: a success-only availability signal ───────
+//
+// There is no app-wide "Closet changed" event, so the growth journey carries
+// its own narrow one. Pressing a growth action records a DEPARTURE for this
+// actor. The Library intake, opened from that action, reports its outcome:
+//   committed -> the pieces are in the Closet now: the availability epoch for
+//                that actor advances once and the originating surfaces re-read
+//                the EXISTING Closet loader (read-only, no new cache).
+//   review    -> the pieces went to the review queue; nothing new is available,
+//                so nothing advances (no false success).
+// A cancelled or failed intake reports nothing. Nothing here sends a request,
+// asks Elise again, generates a try-on or touches entitlement.
+
+/** How long after a growth press an intake outcome still belongs to it. */
+export const VTO_CLOSET_GROWTH_RETURN_TTL_MS = 30 * 60 * 1000;
+
+export type VtoClosetGrowthIntakeOutcome = 'committed' | 'review';
+export type VtoClosetGrowthIntakeResult = 'refreshed' | 'pending_review' | 'ignored';
+
+export interface VtoClosetAvailability {
+  /** Advances once per committed add made from a growth action. */
+  epoch: number;
+  /** Actor scope key the latest advance belongs to; another actor ignores it. */
+  actorKey: string | null;
+}
+
+let growthDeparture: { actorKey: string; atMs: number } | null = null;
+let availability: VtoClosetAvailability = Object.freeze({ epoch: 0, actorKey: null });
+const availabilityListeners = new Set<() => void>();
+
+export function markVtoClosetGrowthDeparture(actorKey: string | null | undefined, nowMs: number = Date.now()): void {
+  growthDeparture = typeof actorKey === 'string' && actorKey ? { actorKey, atMs: nowMs } : null;
+}
+
+export function recordVtoClosetGrowthIntake(
+  outcome: VtoClosetGrowthIntakeOutcome,
+  nowMs: number = Date.now(),
+): VtoClosetGrowthIntakeResult {
+  const departure = growthDeparture;
+  growthDeparture = null;
+  if (!departure || nowMs - departure.atMs > VTO_CLOSET_GROWTH_RETURN_TTL_MS || nowMs < departure.atMs) return 'ignored';
+  if (outcome !== 'committed') return 'pending_review';
+  availability = Object.freeze({ epoch: availability.epoch + 1, actorKey: departure.actorKey });
+  for (const listener of [...availabilityListeners]) {
+    try { listener(); } catch { /* a listener never blocks the others */ }
+  }
+  return 'refreshed';
+}
+
+export function getVtoClosetAvailability(): VtoClosetAvailability {
+  return availability;
+}
+
+export function subscribeVtoClosetAvailability(listener: () => void): () => void {
+  availabilityListeners.add(listener);
+  return () => { availabilityListeners.delete(listener); };
+}
+
+/** The epoch that applies to THIS actor (0 when the latest advance was someone else's). */
+export function vtoClosetAvailabilityEpochFor(value: VtoClosetAvailability, actorKey: string | null | undefined): number {
+  return value.actorKey !== null && value.actorKey === actorKey ? value.epoch : 0;
+}
+
+export function __resetVtoClosetGrowthForTests(): void {
+  growthDeparture = null;
+  availability = Object.freeze({ epoch: 0, actorKey: null });
+  availabilityListeners.clear();
+}

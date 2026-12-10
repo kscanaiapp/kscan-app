@@ -12,7 +12,7 @@
 // look" is the ONE shared Try It On control (consent, K+ and reservation live
 // there), shown only for a look that can be visualized.
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
 import { useVtoOutfitControls } from '../../hooks/useVtoOutfitGates';
@@ -29,6 +29,11 @@ import {
 } from '../../services/vto/vtoEliseWardrobeGap';
 import { resolveVtoClosetGarmentsByServerId, type VtoResolvedClosetGarment } from '../../services/vto/vtoClosetServerResolver';
 import { buildVtoWardrobeGapCandidates, VTO_WARDROBE_GAP_COPY } from '../../services/vto/vtoWardrobeGap';
+import {
+  getVtoClosetAvailability,
+  subscribeVtoClosetAvailability,
+  vtoClosetAvailabilityEpochFor,
+} from '../../services/vto/vtoClosetGrowth';
 import { studioStartSelection } from '../../services/vto/vtoStudioSessionStore';
 import { TryItOnEntry } from '../vto/TryItOnEntry';
 import { VtoClosetGrowthPrompt } from '../vto/VtoClosetGrowthPrompt';
@@ -41,7 +46,9 @@ export interface EliseWardrobeGapBlockProps {
   testID?: string;
 }
 
-type Resolution = { status: 'loading' } | { status: 'ready'; byServerId: Map<string, VtoResolvedClosetGarment> };
+type Resolution =
+  | { status: 'loading' }
+  | { status: 'ready'; actorKey: string; byServerId: Map<string, VtoResolvedClosetGarment> };
 
 export function EliseWardrobeGapBlock({ block, onAskAgain, testID = 'elise-wardrobe-gap' }: EliseWardrobeGapBlockProps) {
   const { gates, experiences } = useVtoOutfitControls();
@@ -51,17 +58,31 @@ export function EliseWardrobeGapBlock({ block, onAskAgain, testID = 'elise-wardr
   const serverIds = useMemo(() => (parsed ? wardrobeGapClosetServerIds(parsed.looks) : []), [parsed]);
   const [resolution, setResolution] = useState<Resolution>({ status: 'loading' });
   const [selectedLookId, setSelectedLookId] = useState<string | null>(null);
+  // VTO 2.1 Closet growth: a committed add made from a growth action advances
+  // this actor's epoch. The block then re-resolves the Closet pieces Elise
+  // ALREADY named (read-only). It never rewrites Elise's looks: new pieces can
+  // only join a look through a new Elise answer, which the customer asks for.
+  const closetAvailability = useSyncExternalStore(
+    subscribeVtoClosetAvailability,
+    getVtoClosetAvailability,
+    getVtoClosetAvailability,
+  );
+  const availabilityEpoch = vtoClosetAvailabilityEpochFor(closetAvailability, actorKey);
+  const [baselineEpoch] = useState(availabilityEpoch);
+  const closetGrewSinceLooks = availabilityEpoch > baselineEpoch;
 
   useEffect(() => {
     if (!enabled || !parsed) return undefined;
     let cancelled = false;
-    setResolution({ status: 'loading' });
+    // A refresh for the SAME actor keeps the current view (and the chosen look)
+    // while it reads; anything else starts from loading.
+    setResolution((prev) => (prev.status === 'ready' && prev.actorKey === actorKey ? prev : { status: 'loading' }));
     void resolveVtoClosetGarmentsByServerId(serverIds).then((byServerId) => {
-      if (!cancelled) setResolution({ status: 'ready', byServerId });
+      if (!cancelled) setResolution({ status: 'ready', actorKey, byServerId });
     });
     return () => { cancelled = true; };
     // Re-resolve when the actor changes: another account's Closet never applies.
-  }, [enabled, parsed, serverIds, actorKey]);
+  }, [enabled, parsed, serverIds, actorKey, availabilityEpoch]);
 
   const candidates = useMemo(() => {
     if (!parsed || resolution.status !== 'ready') return [];
@@ -77,7 +98,7 @@ export function EliseWardrobeGapBlock({ block, onAskAgain, testID = 'elise-wardr
   }, [parsed, resolution, gates]);
 
   if (!enabled || !parsed) return null;
-  if (resolution.status === 'loading') {
+  if (resolution.status === 'loading' || resolution.actorKey !== actorKey) {
     return <View style={styles.card} testID={`${testID}-loading`}><Text style={styles.hint}>{ELISE_WARDROBE_GAP_COPY.title}</Text></View>;
   }
 
@@ -159,7 +180,10 @@ export function EliseWardrobeGapBlock({ block, onAskAgain, testID = 'elise-wardr
           lead={growth === 'empty' ? ELISE_WARDROBE_GAP_COPY.noOwnedMatch : null}
         />
       ) : null}
-      {growth && onAskAgain ? (
+      {closetGrewSinceLooks ? (
+        <Text style={styles.hint} testID={`${testID}-closet-updated`}>{ELISE_WARDROBE_GAP_COPY.closetUpdated}</Text>
+      ) : null}
+      {(growth || closetGrewSinceLooks) && onAskAgain ? (
         <Pressable
           onPress={onAskAgain}
           accessibilityRole="button"

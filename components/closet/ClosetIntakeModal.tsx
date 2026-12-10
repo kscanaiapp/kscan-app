@@ -35,6 +35,7 @@ import { TextField } from '../StyleObjectCards';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { hasUsablePhotoLibraryAccess } from '../../services/photoLibraryAccess';
+import { recordVtoClosetGrowthIntake } from '../../services/vto/vtoClosetGrowth';
 
 type IntakeStep = 'choose' | 'details' | 'saving';
 
@@ -260,6 +261,13 @@ export function ClosetIntakeModal({
         : await onSave(imageUri, draft, sourceType);
       if (!isCurrent(operationId)) return;
       if (result.ok) {
+        // VTO 2.1 Closet growth: only an intake opened from a growth action
+        // reports, and only a committed add (not the review queue) makes the
+        // originating screen re-read its Closet. Failures report nothing.
+        if (initialAction) {
+          const committed = !stagingActive && !(batchIntakeActive && onSaveBatch);
+          recordVtoClosetGrowthIntake(committed ? 'committed' : 'review');
+        }
         const outcome = result.batchOutcome;
         if (outcome?.rejectedForCapacityCount) {
           Alert.alert(
@@ -303,6 +311,8 @@ export function ClosetIntakeModal({
     onClose,
     startOperation,
     isCurrent,
+    initialAction,
+    stagingActive,
   ]);
 
   return (

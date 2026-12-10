@@ -972,8 +972,12 @@ const VTO_ALLOWED_IMPORTS = {
   // Scanner's own cards via the result shelf's mapper and destination rule; the
   // try-on goes through the standard TryItOnEntry. No network or store writes
   // beyond the in-memory Studio session.
+  // VTO 2.1 closeout repair B: `../services/vto/vtoClosetGrowth` is the
+  // in-memory, success-only availability epoch (no I/O); a committed Closet add
+  // made from a growth action re-runs the SAME read-only load once.
   'hooks/useVtoLookSources.ts': [
     '../services/actorScope', '../services/closetItemProjection', '../services/closetLibrary',
+    '../services/vto/vtoClosetGrowth',
     '../services/vto/vtoOutfitSelection', '../services/vto/vtoOwnedGarment', '../types/vto', 'react',
   ],
   'components/vto/VtoOutfitTransferEntry.tsx': [
@@ -1007,9 +1011,12 @@ const VTO_ALLOWED_IMPORTS = {
     '../../services/vto/vtoOutfitSelection', '../../services/vto/vtoResultStyling', '../../types/vto',
     'expo-router', 'react', 'react-native',
   ],
-  // Navigation to the existing Library intake only.
+  // Navigation to the existing Library intake only. `../../services/actorScope`
+  // (repair B) records WHICH actor left, so only that actor's committed add
+  // refreshes the originating screen.
   'components/vto/VtoClosetGrowthPrompt.tsx': [
-    '../../constants/featureFlags', '../../constants/theme', '../../services/vto/vtoClosetGrowth',
+    '../../constants/featureFlags', '../../constants/theme', '../../services/actorScope',
+    '../../services/vto/vtoClosetGrowth',
     'expo-router', 'react', 'react-native',
   ],
   // Reads owned options (count only) through the existing read-only hook.
