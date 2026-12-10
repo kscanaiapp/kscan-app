@@ -296,6 +296,20 @@ test('a suffix-only name match does not identify the function', () => {
   assertFails(r, 'FUNCTION_IDENTITY');
 });
 
+test('an entrypoint from another tree that ends in <fn>/index.ts does not identify the function', () => {
+  const entry = `vendor/${FN}/index.ts`;
+  const buf = bundle((spec) => {
+    Object.assign(mod(spec, ENTRY), { specifier: entry, map: sourceMap(entry, ENTRY_TS) });
+    mod(spec, lib.METADATA_KEY).source = `${entry}{}`;
+  });
+  assertFails(judge(buf), 'FUNCTION_IDENTITY', /does not identify/);
+  assert.equal(lib.resolveLocalRoot(entry, FN), null);
+  assert.equal(lib.resolveLocalRoot(`${FN}/index.ts`, FN), 'supabase/functions/');
+  assert.equal(lib.resolveLocalRoot(ENTRY, FN), 'supabase/');
+  assert.equal(lib.resolveLocalRoot('index.ts', FN), null);
+  assert.equal(lib.resolveLocalRoot(`../${FN}/index.ts`, FN), null);
+});
+
 test('missing or mismatched edge-runtime metadata fails', () => {
   assertFails(judge(bundle((spec) => { spec.modules = spec.modules.filter((m) => m.specifier !== lib.METADATA_KEY); })), 'EVIDENCE_MISSING', /metadata is absent/);
   assertFails(judge(bundle((spec) => { mod(spec, lib.METADATA_KEY).source = 'functions/other/index.ts{}'; })), 'FUNCTION_IDENTITY', /metadata names a different entrypoint/);
