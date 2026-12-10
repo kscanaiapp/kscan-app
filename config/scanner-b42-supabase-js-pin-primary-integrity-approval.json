@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "scanner-b42-supabase-js-pin-primary-integrity-approval-v1",
+  "issue": "Build 42 backend Supabase JS dependency reproducibility repair (fix/backend-supabase-dependency-reproducibility-v1)",
+  "baseCommit": "640d0cd0acfaff3f251037f8f137b58c05c36c22",
+  "authority": "Build 42 management authorization (2026-12-10): Supabase JS Dependency Reproducibility Repair -- scoped backend dependency declarations and necessary dependency configuration. This record makes the exact Scanner-entrypoint edit reviewable; it does not approve merge, deployment or activation.",
+  "note": "Additive exact-digest record chained AFTER the B42 second-pass shadow record. It does not rewrite the Black-owned baseline, VRI-03, BOBSE, #612, B42 match-confidence or second-pass records. The invariant test proves the approved bytes equal the second-pass-approved bytes plus exactly the single dependency-specifier edit listed below.",
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "ba087ee0de7f7e003f6d79b62173e5f6fcd9a47919070f65c74e691f079a7c7a",
+      "approvedSha256": "46bf20ec3962e6acb43e1b19a9470327d98bf49ab6742ef3ead276eff08014f2",
+      "reason": "Dependency reproducibility: the floating npm:@supabase/supabase-js@2 import resolved to the registry latest at deploy time (2.120.0 today, which changes auth.admin.deleteUser) and to 2.105.4 under the governed test suite. Pinning it to the governed exact 2.105.4 changes no Scanner logic, request, response, ranking, provider, consent or commerce behaviour; only the resolved SDK version becomes fixed.",
+      "edits": [
+        {
+          "from": "import { createClient } from 'npm:@supabase/supabase-js@2';",
+          "to": "import { createClient } from 'npm:@supabase/supabase-js@2.105.4';"
+        }
+      ]
+    }
+  },
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "e1689c9b0bbe36c91419d19c4b6e0a16904c33b1d1235133e6debd088c9d5762",
+    "approvedConsentStrippedSha256": "23ef94a470551f6ab5ce3e120d8fec10b2e97599eae5fdf50168147c3c8bcdc4"
+  },
+  "evidence": [
+    "scripts/check-supabase-js-pins.js",
+    "config/deno-backend.lock",
+    "__tests__/security/supabaseJsPinGovernance.test.js",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "Only the supabase-js module specifier changes; any other Scanner entrypoint edit still fails against the second-pass record",
+    "Changing the governed supabase-js version requires a new reviewed record",
+    "No Staging or Production deployment or activation approval"
+  ]
+}
