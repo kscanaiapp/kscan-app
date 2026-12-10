@@ -46,6 +46,29 @@ const ENTRY_KIND = { 0: 'module', 1: 'redirect', 2: 'npm' };
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
+/**
+ * The bundler stores EMITTED JavaScript for TypeScript modules and keeps the
+ * original input in the module's source map (`sourcesContent`). The original
+ * input is what the candidate tree, the manifest and the lock hash, so it is
+ * the identity compared. A module with no source map (plain JS, JSON) is
+ * compared on its stored bytes. A map that names a different source, or has
+ * no content, fails closed: there is then no evidence of the input.
+ */
+function moduleInputDigest(mod) {
+  if (!mod.sourceMap || mod.sourceMap.length === 0) return { digest: sha256(mod.source), basis: 'stored-bytes' };
+  let map;
+  try { map = JSON.parse(mod.sourceMap.toString('utf8')); } catch {
+    return { digest: null, basis: 'unreadable-source-map' };
+  }
+  const sources = Array.isArray(map.sources) ? map.sources : [];
+  const contents = Array.isArray(map.sourcesContent) ? map.sourcesContent : [];
+  if (sources.length !== 1 || contents.length !== 1 || typeof contents[0] !== 'string') {
+    return { digest: null, basis: 'source-map-without-single-input' };
+  }
+  if (sources[0] !== mod.specifier) return { digest: null, basis: `source-map-names-${sources[0]}` };
+  return { digest: sha256(Buffer.from(contents[0], 'utf8')), basis: 'source-map-input' };
+}
+
 class BundleFormatError extends Error {
   constructor(code, message) {
     super(`${code}: ${message}`);
@@ -183,6 +206,7 @@ function parseEszip(buffer) {
   const sourcesStart = reader.offset;
   reader.bytes(sourcesLength, 'sources');
   const mapsLength = reader.u32('source maps length');
+  const mapsStart = reader.offset;
   reader.bytes(mapsLength, 'source maps');
   if (reader.offset !== buffer.length) {
     throw new BundleFormatError('TRAILING_BYTES', `${buffer.length - reader.offset} unexplained bytes after the source maps`);
@@ -193,6 +217,9 @@ function parseEszip(buffer) {
     const end = mod.sourceOffset + mod.sourceLength;
     if (end > sourcesLength) throw new BundleFormatError('MALFORMED_SOURCES', `${mod.specifier} source lies outside the sources section`);
     mod.source = buffer.subarray(sourcesStart + mod.sourceOffset, sourcesStart + end);
+    const mapEnd = mod.mapOffset + mod.mapLength;
+    if (mapEnd > mapsLength) throw new BundleFormatError('MALFORMED_SOURCES', `${mod.specifier} source map lies outside the source maps section`);
+    mod.sourceMap = buffer.subarray(mapsStart + mod.mapOffset, mapsStart + mapEnd);
     if (checksum.size > 0 && mod.sourceLength > 0) {
       const stored = buffer.subarray(sourcesStart + end, sourcesStart + end + checksum.size);
       const actual = crypto.createHash('sha256').update(mod.source).digest().subarray(0, checksum.size);
@@ -224,6 +251,7 @@ function summarizeBundle(parsed) {
   let metadata = null;
   let runtimeEszipVersion = null;
   const npmRequirements = [];
+  const unreadableInputs = [];
   for (const mod of parsed.modules) {
     if (mod.kind === 'redirect') {
       if (mod.specifier.startsWith('npm:') && mod.target.startsWith('npm:/')) {
@@ -241,9 +269,13 @@ function summarizeBundle(parsed) {
     } else if (mod.specifier.startsWith(VFS_PREFIX)) {
       vfs.push(mod);
     } else if (mod.specifier.startsWith(LOCAL_PREFIX)) {
-      local[mod.specifier] = sha256(mod.source);
+      const input = moduleInputDigest(mod);
+      local[mod.specifier] = input.digest;
+      if (!input.digest) unreadableInputs.push(`${mod.specifier} (${input.basis})`);
     } else if (/^https:\/\//.test(mod.specifier)) {
-      remote[mod.specifier] = sha256(mod.source);
+      const input = moduleInputDigest(mod);
+      remote[mod.specifier] = input.digest;
+      if (!input.digest) unreadableInputs.push(`${mod.specifier} (${input.basis})`);
     } else if (/^npm:\//.test(mod.specifier)) {
       // A resolved npm module path; its bytes are covered by the VFS digest.
       npmRoots.push({ specifier: mod.specifier, packageId: null, resolvedPath: true });
@@ -297,6 +329,7 @@ function summarizeBundle(parsed) {
     npmFileCount: fileDigests.length,
     npmContentSha256: fileDigests.length ? sha256(fileDigests.join('\n')) : null,
     unknownModules: unknown,
+    unreadableInputs,
   };
 }
 
@@ -367,6 +400,7 @@ function evaluateBundle({
   const certified = certification && certification.functions ? certification.functions[functionName] : undefined;
   if (!certified) fail('FUNCTION_NOT_CERTIFIED', `${functionName} has no record in the bundle certification`);
   if (summary.unknownModules.length) fail('UNKNOWN_MODULE', `unrecognised bundle entries: ${summary.unknownModules.slice(0, 5).join(', ')}`);
+  if ((summary.unreadableInputs || []).length) fail('EVIDENCE_MISSING', `no verifiable source input for: ${summary.unreadableInputs.slice(0, 5).join(', ')}`);
 
   // 2. Candidate source identity: every bundled local module is the candidate's
   // byte-identical file AND the governed manifest's recorded file.
