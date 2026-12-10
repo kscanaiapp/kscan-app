@@ -57,8 +57,15 @@ export function ClosetIntakeModal({
   stagingActive = false,
   batchIntakeActive = false,
   onImportPurchase,
+  initialAction = null,
 }: {
   visible: boolean;
+  /**
+   * VTO 2.1 Closet growth: open straight into the camera or the photo library
+   * once per opening. Absent (null), the modal starts on its choice step as
+   * always. The rest of the flow -- details, review, save -- is unchanged.
+   */
+  initialAction?: 'camera' | 'library' | null;
   onClose: () => void;
   /** Opens the reviewed receipt/order import flow when that feature is enabled. */
   onImportPurchase?: () => void;
@@ -223,6 +230,19 @@ export function ClosetIntakeModal({
       inFlightRef.current = false;
     }
   }, [startOperation, handlePicked, isCurrent, batchIntakeActive]);
+
+  // Once per opening, never again until the modal is closed and reopened.
+  const autoPickedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      autoPickedRef.current = false;
+      return;
+    }
+    if (!initialAction || autoPickedRef.current) return;
+    autoPickedRef.current = true;
+    void (initialAction === 'camera' ? pickFromCamera() : pickFromLibrary());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
+  }, [visible, initialAction]);
 
   const handleSave = useCallback(async () => {
     if (!imageUri) return;

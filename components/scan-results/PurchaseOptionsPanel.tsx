@@ -24,6 +24,7 @@ import { resolveWatchlistAvailable } from '../../services/watchlist/watchlistAva
 // the sheet; this surface only decides which rows may offer it.
 import { VTO_UI_ENABLED } from '../../constants/featureFlags';
 import { TryItOnEntry } from '../vto/TryItOnEntry';
+import { StyleWithMyWardrobeEntry } from '../vto/StyleWithMyWardrobeEntry';
 import { hasVerifiedOwnership, type OwnershipIdentity } from '../../services/blackOwnedDiscovery';
 import { useOwnershipExpiryRefresh } from '../../hooks/useOwnershipExpiryRefresh';
 // Customer activation: this is the surface the one-time Try It On cue teaches
@@ -266,6 +267,14 @@ export function PurchaseOptionsPanel({
                         ? () => setWatchCandidate(option.watchCandidate ?? null)
                         : undefined}
                       testID={`purchase-option-try-it-on-${option.id}`}
+                    />
+                  ) : null}
+                  {/* VTO 2.1: renders nothing unless its journey and control are on. */}
+                  {VTO_UI_ENABLED && option.vtoGarment ? (
+                    <StyleWithMyWardrobeEntry
+                      garment={option.vtoGarment}
+                      garmentTitle={option.title ?? option.retailer}
+                      testID={`purchase-option-style-with-my-wardrobe-${option.id}`}
                     />
                   ) : null}
                 </View>

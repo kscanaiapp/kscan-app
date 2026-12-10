@@ -20,6 +20,7 @@ import {
 } from '../../services/vto/vtoResultStyling';
 import { getVtoStudioSession, subscribeVtoStudioSession } from '../../services/vto/vtoStudioSessionStore';
 import { SecondaryButton } from '../luxury';
+import { VtoStudioClosetGrowth } from './VtoStudioClosetGrowth';
 
 /** One destination per entry; each is an existing route. */
 export function goToVto21Entry(action: Vto21EntryAction): void {
@@ -42,7 +43,9 @@ export function VtoStudio21Entries({ testID = 'try-on-studio-21' }: { testID?: s
   // Compare and "Style with Elise" act on a specific look, so they live in the
   // looks section (VtoStudioLooks), not here.
   }).filter((action) => action !== 'compare_looks' && action !== 'style_item');
-  if (actions.length === 0) return null;
+  // VTO 2.1 Closet growth renders itself only when a Closet-based journey is
+  // on and the Closet is too thin to build a look; otherwise nothing.
+  if (actions.length === 0) return <VtoStudioClosetGrowth />;
   return (
     <View style={styles.block} testID={testID}>
       {actions.map((action) => (
@@ -56,6 +59,7 @@ export function VtoStudio21Entries({ testID = 'try-on-studio-21' }: { testID?: s
           <Text style={styles.hint}>{VTO_21_ENTRY_HINTS[action]}</Text>
         </View>
       ))}
+      <VtoStudioClosetGrowth />
     </View>
   );
 }

@@ -247,6 +247,7 @@ test('Try-On Studio: "Recreate a look" appears only with the gates and switch op
       '../../services/vto/vtoResultStyling': rs,
       '../../services/vto/vtoStudioSessionStore': { getVtoStudioSession: () => ({ looks: Array.from({ length: looks }) }), subscribeVtoStudioSession: () => () => {} },
       '../luxury': { SecondaryButton: 'SecondaryButton' },
+      './VtoStudioClosetGrowth': { VtoStudioClosetGrowth: () => null },
     });
     return r.render({ type: mod.VtoStudio21Entries, props: {}, key: null });
   };

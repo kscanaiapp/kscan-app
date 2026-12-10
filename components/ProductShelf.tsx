@@ -49,6 +49,7 @@ import {
 } from '../services/dressingRoomCommerce';
 import { VTO_UI_ENABLED } from '../constants/featureFlags';
 import { TryItOnEntry } from './vto/TryItOnEntry';
+import { StyleWithMyWardrobeEntry } from './vto/StyleWithMyWardrobeEntry';
 import { buildVtoGarmentFromCommerceRecord } from '../services/vto/vtoCommerceGarment';
 import type { VtoGarmentInput } from '../types/vto';
 import { ProductCompareSheet } from './commerce/ProductCompareSheet';
@@ -568,6 +569,14 @@ export function ProductShelf({
                       ? () => setWatchModalProduct(p)
                       : undefined}
                     testID={`try-it-on-${productKey}`}
+                  />
+                ) : null}
+                {/* VTO 2.1: renders nothing unless its journey and control are on. */}
+                {VTO_UI_ENABLED && vtoGarment ? (
+                  <StyleWithMyWardrobeEntry
+                    garment={vtoGarment}
+                    garmentTitle={productTitle}
+                    testID={`style-with-my-wardrobe-${productKey}`}
                   />
                 ) : null}
                 {dressingRoomsEnabled ? (

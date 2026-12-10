@@ -14,6 +14,7 @@ import {
   parseEliseCommerceBlock,
 } from '../../services/style-chat/eliseCommerceResults';
 import { EliseVtoOffer } from './EliseVtoOffer';
+import { EliseVto21Block, isEliseVto21BlockType } from './EliseVto21Block';
 import {
   ELISE_VTO_OFFER_BLOCK_TYPE,
   parseEliseVtoOfferBlock,
@@ -68,6 +69,11 @@ interface StyleChatBubbleProps {
   onDismissFeedbackEducation?: () => void;
   onFeedbackMenuOpened?: () => void;
   onSignatureStyleFeedbackSaved?: () => void;
+  /**
+   * VTO 2.1: puts a request back into the conversation's composer when it is
+   * EMPTY. Never sends. Absent, the block offers no "ask again".
+   */
+  onPrefillComposer?: (text: string) => void;
 }
 
 type AssistantContentBlock =
@@ -144,6 +150,7 @@ export function StyleChatBubble({
   onDismissFeedbackEducation,
   onFeedbackMenuOpened,
   onSignatureStyleFeedbackSaved,
+  onPrefillComposer,
 }: StyleChatBubbleProps) {
   const isUser = message.sender === 'user';
   const { identity } = useStylistIdentity();
@@ -312,6 +319,14 @@ export function StyleChatBubble({
                 return offer ? (
                   <EliseVtoOffer key={`vto-offer-${i}`} localBindingId={offer.localBindingId} />
                 ) : null;
+              }
+
+              // VTO 2.1 Wardrobe Gap and Replacement: APP-OWNED blocks,
+              // re-validated and re-gated at render (journey mounted AND its
+              // experience control on). Unreadable or gated -> nothing; never
+              // the generic block view.
+              if (isEliseVto21BlockType(block?.type)) {
+                return <EliseVto21Block key={`vto21-${i}`} block={block} onPrefillComposer={onPrefillComposer} />;
               }
 
               // Build 34 / K+ Wardrobe Concierge V1 (C4 section 41). Rendered
