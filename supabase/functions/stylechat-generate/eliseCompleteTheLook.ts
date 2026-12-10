@@ -35,6 +35,7 @@ import type {
   EliseAdviceLook,
 } from './eliseAdviceTypes.ts';
 import { censusConfirmsRoleAbsent } from './eliseClosetCensus.ts';
+import type { EliseVisualContextEnvelope } from './eliseVisualContextTypes.ts';
 
 export const ELISE_COMPLETE_THE_LOOK_CONTRACT_VERSION = 'elise_complete_the_look_v1';
 
@@ -376,6 +377,90 @@ const COMPLETE_THE_LOOK_REQUEST =
 /** True when the customer explicitly asked to complete a look. */
 export function isCompleteTheLookRequest(message: string): boolean {
   return typeof message === 'string' && COMPLETE_THE_LOOK_REQUEST.test(message);
+}
+
+/**
+ * VTO 2.1 "Style with my wardrobe". The fixed, editable request a commerce
+ * product pre-fills into Elise's composer. It mentions "already own", which the
+ * pre-existing classifier reads as find_owned_alternative (no looks), so the
+ * request is recognised here and served by the same Complete the Look path.
+ *
+ * Gated separately (ELISE_STYLE_WITH_WARDROBE_V1_ENABLED, default OFF): Complete
+ * the Look itself is already on in some environments, and widening its matcher
+ * under that flag would change their behaviour on deploy.
+ */
+export const STYLE_WITH_MY_WARDROBE_PROMPT = 'Show me how I could style this with clothing I already own.';
+
+// Deterministic, sentence-scoped signals -- no model call. A sentence asks to
+// style the anchored product with the customer's own clothing when it refers to
+// the product ("this"/"it") AND either
+//   (a) asks to style/wear/pair it AND refers to clothing the customer owns, or
+//   (b) asks for outfits/looks composed around it.
+// Requests that belong to another intent are excluded on the WHOLE message:
+// finding an owned look-alike, swapping a piece (Intelligent Replacement),
+// shopping/discovery and Closet housekeeping keep their pre-existing routes.
+const WARDROBE_DEICTIC = /\b(?:this|it|these)\b/i;
+const WARDROBE_STYLE_VERB =
+  /\b(?:style|styling|wear|wearing|pair|pairing|match|matches|goes?\s+with|going\s+with|go\s+well\s+with|works?\s+with|team\s+(?:it|this)\s+with|combine)\b/i;
+const WARDROBE_OWNED_REFERENCE = new RegExp(
+  [
+    '\\bmy\\s+(?:own\\s+)?(?:digital\\s+)?(?:closet|wardrobe|clothes|clothing|pieces|items|things|stuff|outfits)\\b',
+    '\\b(?:clothes|clothing|pieces|items|things|stuff|what)\\s+(?:that\\s+)?i\\s+(?:already\\s+)?(?:own|have)\\b',
+    '\\b(?:do|did)\\s+i\\s+(?:already\\s+)?(?:own|have)\\b',
+    '\\bi\\s+already\\s+(?:own|have)\\b',
+  ].join('|'),
+  'i',
+);
+const WARDROBE_COMPOSE_AROUND =
+  /\b(?:outfits?|looks?)\b[^.?!;]{0,30}?\b(?:around|with|for|using|featuring|including)\s+(?:this|it|these)\b/i;
+const WARDROBE_COMPOSE_VERB = /\b(?:put\s+together|build|create|make|give\s+me|show\s+me|suggest|style|plan)\b/i;
+const WARDROBE_EXCLUDED = new RegExp(
+  [
+    // Owned alternative / look-alike (find_owned_alternative).
+    '\\b(?:similar|alternatives?|instead\\s+of|same\\s+as|dupes?|look-?alikes?|equivalent|substitute)\\b',
+    // Intelligent Replacement of a piece in a look.
+    '\\b(?:replace|replacement|swap|switch\\s+out|change\\s+the|different)\\b',
+    // Product discovery / purchase.
+    '\\b(?:buy|purchase|shop|order|price|prices|cost|cheaper|on\\s+sale|in\\s+stock|where\\s+(?:can|do|could)\\s+i\\s+(?:get|find)|find\\s+me)\\b',
+    // Closet housekeeping.
+    '\\b(?:delete|remove|how\\s+many|organi[sz]e|sort)\\b',
+    // Explicit refusal of the wardrobe.
+    '\\bwithout\\s+(?:using\\s+)?my\\s+(?:closet|wardrobe|clothes)\\b',
+    '\\bnot\\s+(?:from|with|using)\\s+my\\s+(?:closet|wardrobe|clothes)\\b',
+  ].join('|'),
+  'i',
+);
+
+function sentenceAsksStyleWithWardrobe(sentence: string): boolean {
+  if (!WARDROBE_DEICTIC.test(sentence)) return false;
+  if (WARDROBE_STYLE_VERB.test(sentence) && WARDROBE_OWNED_REFERENCE.test(sentence)) return true;
+  return WARDROBE_COMPOSE_AROUND.test(sentence) && WARDROBE_COMPOSE_VERB.test(sentence);
+}
+
+/**
+ * True when the customer asked to style the anchored item with clothing they
+ * already own (the pre-filled request or a natural rewording). Pure and
+ * deterministic; callers must ALSO require a commerce-product anchor
+ * ({@link isCommerceProductAnchored}) and the existing CTL gates.
+ */
+export function isStyleWithMyWardrobeRequest(message: string): boolean {
+  if (typeof message !== 'string') return false;
+  const text = message.trim();
+  if (!text || text.length > 600) return false;
+  if (WARDROBE_EXCLUDED.test(text)) return false;
+  return text.split(/[.?!;\n]+/).some((sentence) => sentenceAsksStyleWithWardrobe(sentence));
+}
+
+/**
+ * The turn is anchored to a prospective commerce product: the FOCUSED evidence
+ * is the server-normalized `commerce_product` entry, labelled `discovered`
+ * (never owned). Any other anchor (a Closet photo, a room item, a scan) keeps
+ * its pre-existing routing.
+ */
+export function isCommerceProductAnchored(envelope: EliseVisualContextEnvelope | null | undefined): boolean {
+  if (!envelope || !Array.isArray(envelope.evidence) || !envelope.focusedEvidenceId) return false;
+  const focused = envelope.evidence.find((item) => item.evidenceId === envelope.focusedEvidenceId);
+  return Boolean(focused && focused.sourceType === 'commerce_product' && focused.actorRelationship === 'discovered');
 }
 
 /**
