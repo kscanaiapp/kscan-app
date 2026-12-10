@@ -33,6 +33,8 @@ import {
   buildCompleteTheLook,
   completeTheLookToAdviceLooks,
   isCompleteTheLookRequest,
+  isCommerceProductAnchored,
+  isStyleWithMyWardrobeRequest,
 } from './eliseCompleteTheLook.ts';
 
 export interface EliseAdviceFlagState {
@@ -52,6 +54,12 @@ export interface EliseAdviceFlagState {
    * the pre-existing multi-look behaviour, byte-identical.
    */
   completeTheLookV1?: boolean;
+  /**
+   * VTO 2.1 "Style with my wardrobe". Lets the fixed product-styling request
+   * reach the Complete the Look path. Needs completeTheLookV1 + multiLookV1 and
+   * an anchoring envelope too; off -> classification byte-identical.
+   */
+  styleWithWardrobeV1?: boolean;
 }
 
 function extractOccasionTokens(message: string): string[] {
@@ -127,7 +135,12 @@ export async function runEliseAdvicePipeline(input: {
     flags.completeTheLookV1 &&
       flags.multiLookV1 &&
       (input.envelope?.evidence?.length ?? 0) > 0 &&
-      isCompleteTheLookRequest(input.message),
+      (isCompleteTheLookRequest(input.message) ||
+        // VTO 2.1: a natural "style this with what I own" request, ONLY when
+        // the focused evidence is the prospective commerce product.
+        (flags.styleWithWardrobeV1 === true &&
+          isCommerceProductAnchored(input.envelope) &&
+          isStyleWithMyWardrobeRequest(input.message))),
   );
   const intent: EliseAdviceIntent = completeTheLookRequested
     ? 'build_outfit'

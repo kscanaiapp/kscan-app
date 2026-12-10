@@ -81,6 +81,26 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/functions/vto-generate/providers/mockProvider.test.ts',
   'supabase/functions/vto-generate/providers/aiLabToolsProvider.test.ts',
   'supabase/functions/stylechat-generate/index.ts',
+  // VTO 2.1 WARDROBE GAP + INTELLIGENT REPLACEMENT through Elise (owner
+  // directive 2026-12-09, "Build 42, VTO 2.1"; PR #796; manifest rows in
+  // docs/vto-live-integration-manifest.md). Exact stylechat paths only, both
+  // behind default-OFF env flags; vto-generate and every other backend file
+  // stay read-only:
+  //   eliseCompleteTheLook.ts   the fixed "style with my wardrobe" matcher.
+  //   eliseAdvicePipeline.ts    routes it to the EXISTING Complete the Look
+  //                             path; all existing gates still apply.
+  //   eliseConfig.ts            the two default-OFF flags.
+  //   eliseVtoReplacementIntent(.test).ts
+  //                             closed-vocabulary replacement intent: prompt
+  //                             block, tag extraction, strict validation.
+  //   eliseStyleWithWardrobe.test.ts
+  //                             envelope/anchor/gate regressions.
+  'supabase/functions/stylechat-generate/eliseCompleteTheLook.ts',
+  'supabase/functions/stylechat-generate/eliseAdvicePipeline.ts',
+  'supabase/functions/stylechat-generate/eliseConfig.ts',
+  'supabase/functions/stylechat-generate/eliseVtoReplacementIntent.ts',
+  'supabase/functions/stylechat-generate/eliseVtoReplacementIntent.test.ts',
+  'supabase/functions/stylechat-generate/eliseStyleWithWardrobe.test.ts',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────
