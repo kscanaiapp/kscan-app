@@ -572,3 +572,124 @@ Deno.test('adapter: a lower garment beside a full-body slot is refused before an
   if (!outcome.ok) assertEquals(outcome.billable, false);
   assertEquals(calls.length, 0);
 });
+
+// ── Build 42 skirt convergence matrix (VTO2-D03, Workstream G) ──────────────
+//
+// Every skirt form the existing VTO-local rule recognises, against the real
+// handler. The category list is the rule's own (vtoEligibility.ts:
+// skirt/skirts, skort/skorts, miniskirt/miniskirts, maxiskirt/maxiskirts); no
+// new taxonomy. The client mirror is pinned to the same rule by
+// __tests__/vtoContractParity.test.js on the mobile line.
+
+const skirtGarment = (category: string, n = 1) => ({
+  productRef: `prod_skirt_${n}`,
+  imageUrl: `https://cdn.example.com/skirt-${n}.jpg`,
+  category,
+});
+
+Deno.test('B42-G: every recognised skirt form pairs with a compatible top as one bottom request', async () => {
+  const forms = ['skirt', 'skirts', 'Midi Skirt', 'denim miniskirt', 'miniskirts', 'boho maxiskirt',
+    'maxiskirts', 'tennis skort', 'skorts'];
+  for (const [i, form] of forms.entries()) {
+    await expectPaired(
+      [{ slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment(form, i) }],
+      `skirt-${i}.jpg`,
+      'skirt',
+    );
+  }
+});
+
+Deno.test('B42-G: existing trousers and shorts still pair as pants', async () => {
+  for (const [i, category] of ['wool trousers', 'denim shorts', 'slim jeans'].entries()) {
+    await expectPaired(
+      [{ slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: { productRef: `prod_p${i}`, imageUrl: `https://cdn.example.com/p-${i}.jpg`, category } }],
+      `p-${i}.jpg`,
+      'pants',
+    );
+  }
+});
+
+Deno.test('B42-G: shared-taxonomy strings that mention a skirt keep their own slot', async () => {
+  // A skirt dress is a dress (full body): it cannot also take a bottom.
+  await expectRefused(outfitBody([
+    { slot: 'full_body', garment: { ...commerceDress, category: 'skirt dress' } },
+    { slot: 'bottom', garment: skirtGarment('pleated skirt') },
+  ]), 'unsupported_category');
+  // Declared as a bottom, a skirt dress is a slot mismatch, not a skirt.
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment('skirt dress') },
+  ]), 'invalid_garment_input');
+  // A blouse-and-skirt set is a top; a skirt suit is a two-piece and unservable.
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment('silk blouse and skirt set') },
+  ]), 'invalid_garment_input');
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment('skirt suit') },
+  ]), 'unsupported_category');
+});
+
+Deno.test('B42-G: a full-body garment and a skirt are an incompatible one-piece combination', async () => {
+  const rec = await expectRefused(outfitBody([
+    { slot: 'full_body', garment: commerceDress }, { slot: 'bottom', garment: skirtGarment('a-line skirt') },
+  ]), 'unsupported_category');
+  assertEquals(rec.ownedCalls.length, 0);
+});
+
+Deno.test('B42-G: missing, unknown and unsupported bottom categories are refused before any paid step', async () => {
+  for (const category of [undefined, '', '   ', 'garment', 'kilt', 'sarong', 'tutu', 'sneakers', 'leather handbag']) {
+    const bottom = { productRef: 'prod_x', imageUrl: 'https://cdn.example.com/x.jpg', ...(category === undefined ? {} : { category }) };
+    await expectRefused(outfitBody([
+      { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: bottom },
+    ]), 'unsupported_category');
+  }
+});
+
+Deno.test('B42-G: a skirt declared in the wrong slot is a slot mismatch', async () => {
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: skirtGarment('pleated skirt') }, { slot: 'bottom', garment: commercePants },
+  ]), 'invalid_garment_input');
+  await expectRefused(outfitBody([
+    { slot: 'full_body', garment: skirtGarment('pleated skirt') },
+  ]), 'invalid_garment_input');
+});
+
+Deno.test('B42-G: two bottoms (skirt and trousers, or two skirts) are duplicate slots', async () => {
+  await expectRefused(outfitBody([
+    { slot: 'bottom', garment: skirtGarment('pleated skirt', 1) }, { slot: 'bottom', garment: commercePants },
+  ]), 'invalid_garment_input');
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop },
+    { slot: 'bottom', garment: skirtGarment('pleated skirt', 1) },
+    { slot: 'bottom', garment: skirtGarment('denim skort', 2) },
+  ]), 'invalid_garment_input');
+});
+
+Deno.test('B42-G: a skirt alone is never generated (no bottom-only, no single-garment widening)', async () => {
+  await expectRefused(outfitBody([{ slot: 'bottom', garment: skirtGarment('pleated skirt') }]), 'unsupported_category');
+  await expectRefused(
+    outfitBody([{ slot: 'bottom', garment: skirtGarment('pleated skirt') }]),
+    'unsupported_category',
+    { readVtoFeatureConfig: () => Promise.resolve(config({ ...OUTFIT_ON, allowBottomOnly: true })) },
+  );
+  const { deps, rec } = harness();
+  const res = await handleVtoRequest(post({
+    requestId: 'r', origin: 'commerce_product', person: { dataUri: PERSON_DATA_URI }, garment: skirtGarment('pleated skirt'),
+  }), deps);
+  assertEquals(await code(res), 'unsupported_category');
+  assertEquals(rec.inputs.length, 0);
+});
+
+Deno.test('B42-G: skirts follow the operator allowlist and the default-OFF control', async () => {
+  await expectRefused(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment('pleated skirt') },
+  ]), 'unsupported_category', {
+    readVtoFeatureConfig: () => Promise.resolve(config({ ...OUTFIT_ON, bottomCategories: ['pants'] })),
+  });
+  const { deps, rec } = harness({ readVtoFeatureConfig: () => { const { outfit: _absent, ...noOutfit } = config(); return Promise.resolve(noOutfit); } });
+  const res = await handleVtoRequest(post(outfitBody([
+    { slot: 'top', garment: commerceTop }, { slot: 'bottom', garment: skirtGarment('pleated skirt') },
+  ])), deps);
+  assertEquals(res.status, 403);
+  assertEquals(await code(res), 'feature_disabled');
+  assertEquals(rec.inputs.length + rec.reservations.length, 0);
+});

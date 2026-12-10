@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-10T15:51:21.330Z",
-    "generatedFromGitSha": "4dd1fc5cd7e6e1fd5b627afd1b018c046eebf44e"
+    "generatedAtUtc": "2026-12-10T20:58:26.557Z",
+    "generatedFromGitSha": "c36e3518ed85c88e942602db8254df3925216181"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3248,7 +3248,7 @@
         "bundleFileCount": 21,
         "treeFileCount": 32,
         "bundleHash": "16fb392b94681aed77d074cfcb5a81047cacb17ab2592ee1635c14ebb81bde86",
-        "treeHash": "f9b211b8ae7fff6fbd544b0bddede36a7daf09f0fe4aa444c0d190c886345a96",
+        "treeHash": "3721d61339bcbcdb04c281d306241c8ac43cbe9ea46acac85f3f2f26d1f2de69",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3357,7 +3357,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoOutfit.test.ts",
-            "sha256": "72851f6dc421b7f29758a4a1b62fe856262b6a57d97d09cd8540ac8ae91b15ec",
+            "sha256": "7556c2b82916eb2f07680397aaf673ae6caa07d130329ef08b80df4d64002c01",
             "bundle": false
           },
           {
