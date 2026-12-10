@@ -101,10 +101,11 @@ function candidateIdentity(root) {
   return { ok: true, sha: head.stdout.trim() };
 }
 
-function fileDigests(root, specifiers) {
+/** Candidate-tree digests for the repository paths the bundle's local modules resolve to. */
+function fileDigests(root, repoPaths) {
   const out = {};
-  for (const specifier of specifiers) {
-    const rel = `supabase/${specifier}`;
+  for (const rel of Object.values(repoPaths || {})) {
+    if (!rel.startsWith('supabase/')) continue;
     const abs = path.join(root, ...rel.split('/'));
     if (fs.existsSync(abs)) out[rel] = lib.sha256(fs.readFileSync(abs));
   }
@@ -245,7 +246,7 @@ function main() {
       governedSupabaseJsVersion: GOVERNED_VERSION,
       certification: args.write ? null : certification,
       manifestFunction: manifestFunctions.get(fn),
-      candidateFileSha256: fileDigests(root, Object.keys(summary.localModules)),
+      candidateFileSha256: fileDigests(root, lib.localRepoPaths(summary, fn)),
     });
     result.facts = verdict.facts;
     // In re-certification mode only the certification record itself may be
@@ -262,29 +263,15 @@ function main() {
       console.error('Refusing to write a certification: at least one bundle fails the lock, version, source or evidence checks.');
       finish(toolingFailure ? 3 : 1);
     }
-    const npmContent = {};
-    const functions = {};
-    for (const fn of names) {
-      const s = freshSummaries[fn];
-      const roots = [...new Set(s.npmRoots.filter((r) => !r.resolvedPath).map((r) => r.specifier))].sort();
-      const packages = s.npmPackages.map((p) => p.id).sort();
-      let key = null;
-      if (packages.length) {
-        key = roots.join('+');
-        const record = {
-          npmPackages: packages,
-          npmFileCount: s.npmFileCount,
-          npmContentSha256: s.npmContentSha256,
-          packageJsonSha256: s.npmPackageJsonSha256,
-        };
-        if (npmContent[key] && JSON.stringify(npmContent[key]) !== JSON.stringify(record)) {
-          console.error(`Refusing to certify: two bundles with roots ${key} carry different npm content.`);
-          finish(1);
-        }
-        npmContent[key] = record;
-      }
-      functions[fn] = { npmRoots: roots, npmPackages: packages, npmContent: key };
+    let records;
+    try {
+      records = lib.buildCertificationRecords(freshSummaries);
+    } catch (error) {
+      report.verdict = 'FAIL';
+      console.error(`Refusing to certify: ${error.message}.`);
+      finish(1);
     }
+    const { npmContent, functions } = records;
     const next = {
       ...certification,
       certifiedFromCandidate: identity.sha,

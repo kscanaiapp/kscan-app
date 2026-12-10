@@ -38,7 +38,15 @@ const SUPPORTED_MAGIC = new Set(['ESZIP2.3']);
 const CHECKSUM_NONE = 0;
 const CHECKSUM_SHA256 = 1;
 const VFS_PREFIX = 'vfs://';
-const LOCAL_PREFIX = 'functions/';
+// Local modules are stored relative to a base directory the bundler picks from
+// the module set: a function that imports `../_shared/` is stored as
+// `functions/<fn>/...`, one that does not as `<fn>/...`. A local specifier is
+// therefore any plain relative path; its repository path is resolved from the
+// entrypoint (see resolveLocalRoot), never assumed.
+const RELATIVE_PATH = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+const isRelativeModulePath = (specifier) => typeof specifier === 'string'
+  && RELATIVE_PATH.test(specifier)
+  && !specifier.split('/').some((segment) => segment === '.' || segment === '..');
 const METADATA_KEY = '---EDGE-RUNTIME-METADATA---';
 const VERSION_KEY = '---SUPABASE-ESZIP-VERSION-ESZIP---';
 const SUPPORTED_RUNTIME_ESZIP_VERSIONS = new Set(['2.0']);
@@ -268,7 +276,7 @@ function summarizeBundle(parsed) {
       runtimeEszipVersion = mod.source.toString('utf8');
     } else if (mod.specifier.startsWith(VFS_PREFIX)) {
       vfs.push(mod);
-    } else if (mod.specifier.startsWith(LOCAL_PREFIX)) {
+    } else if (isRelativeModulePath(mod.specifier)) {
       const input = moduleInputDigest(mod);
       local[mod.specifier] = input.digest;
       if (!input.digest) unreadableInputs.push(`${mod.specifier} (${input.basis})`);
@@ -366,6 +374,30 @@ function indexLock(lock) {
 const sortedSet = (values) => [...new Set(values)].sort();
 
 /**
+ * The repository prefix the bundle's local specifiers are relative to, derived
+ * from the entrypoint: the entrypoint must be a whole-segment suffix of
+ * `supabase/functions/<fn>/index.ts` that still names the function directory.
+ * Returns null when the entrypoint does not identify this function.
+ */
+function resolveLocalRoot(entrypoint, functionName) {
+  if (!isRelativeModulePath(entrypoint) || !functionName) return null;
+  const repoEntry = `supabase/functions/${functionName}/index.ts`;
+  const tail = `${functionName}/index.ts`;
+  if (entrypoint !== tail && !entrypoint.endsWith(`/${tail}`)) return null;
+  if (repoEntry !== entrypoint && !repoEntry.endsWith(`/${entrypoint}`)) return null;
+  return repoEntry.slice(0, repoEntry.length - entrypoint.length);
+}
+
+/** specifier -> repository path for every local module, or null when the root is unknown. */
+function localRepoPaths(summary, functionName) {
+  const prefix = resolveLocalRoot(summary && summary.entrypoint, functionName);
+  if (prefix === null) return null;
+  const out = {};
+  for (const specifier of Object.keys(summary.localModules)) out[specifier] = `${prefix}${specifier}`;
+  return out;
+}
+
+/**
  * The gate. Returns { ok, problems[], facts } and never throws for evidence
  * problems: those are reported and fail the verdict.
  */
@@ -389,7 +421,8 @@ function evaluateBundle({
 
   // 1. Function identity.
   const expectedEntry = `functions/${functionName}/index.ts`;
-  if (summary.entrypoint !== expectedEntry) fail('FUNCTION_IDENTITY', `bundle entrypoint ${JSON.stringify(summary.entrypoint)} is not ${expectedEntry}`);
+  const repoPaths = localRepoPaths(summary, functionName);
+  if (!repoPaths) fail('FUNCTION_IDENTITY', `bundle entrypoint ${JSON.stringify(summary.entrypoint)} does not identify supabase/${expectedEntry}`);
   if (!summary.metadataPresent) fail('EVIDENCE_MISSING', 'edge-runtime metadata is absent from the bundle');
   else if (!summary.metadataNamesEntrypoint) fail('FUNCTION_IDENTITY', 'edge-runtime metadata names a different entrypoint');
   if (!SUPPORTED_RUNTIME_ESZIP_VERSIONS.has(summary.runtimeEszipVersion)) {
@@ -407,9 +440,13 @@ function evaluateBundle({
   const manifestFiles = new Map(((manifestFunction && manifestFunction.files) || []).map((f) => [f.path, f.sha256]));
   const localPaths = Object.keys(summary.localModules).sort();
   if (localPaths.length === 0) fail('EVIDENCE_MISSING', 'the bundle contains no local function source');
-  for (const specifier of localPaths) {
-    const repoPath = `supabase/${specifier}`;
+  for (const specifier of repoPaths ? localPaths : []) {
+    const repoPath = repoPaths[specifier];
     const bundled = summary.localModules[specifier];
+    if (!repoPath.startsWith('supabase/')) {
+      fail('SOURCE_IDENTITY', `${specifier} resolves to ${repoPath}, outside supabase/`);
+      continue;
+    }
     const candidate = candidateFileSha256 ? candidateFileSha256[repoPath] : undefined;
     if (!candidate) fail('SOURCE_IDENTITY', `${repoPath} is in the bundle but not in the candidate tree`);
     else if (candidate !== bundled) fail('SOURCE_IDENTITY', `${repoPath} bundled bytes differ from the candidate tree`);
@@ -522,6 +559,7 @@ function evaluateBundle({
     facts: {
       functionName,
       bundleSha256: summary.bundleSha256,
+      localRoot: repoPaths ? resolveLocalRoot(summary.entrypoint, functionName) : null,
       manifestBundleHash: manifestFunction ? manifestFunction.bundleHash : null,
       localModules: localPaths.length,
       remoteModules: Object.keys(summary.remoteModules).length,
@@ -531,12 +569,48 @@ function evaluateBundle({
   };
 }
 
+/**
+ * The certification records for a set of fresh bundles, keyed by function.
+ * Functions whose bundles share the same npm roots must carry byte-identical
+ * npm content; a difference is refused, never merged.
+ */
+function buildCertificationRecords(summariesByFunction) {
+  const npmContent = {};
+  const functions = {};
+  for (const fn of Object.keys(summariesByFunction).sort()) {
+    const s = summariesByFunction[fn];
+    const roots = sortedSet(s.npmRoots.filter((r) => !r.resolvedPath).map((r) => r.specifier));
+    const packages = s.npmPackages.map((p) => p.id).sort();
+    let key = null;
+    if (packages.length) {
+      key = roots.join('+');
+      const record = {
+        npmPackages: packages,
+        npmFileCount: s.npmFileCount,
+        npmContentSha256: s.npmContentSha256,
+        packageJsonSha256: s.npmPackageJsonSha256,
+      };
+      if (npmContent[key] && JSON.stringify(npmContent[key]) !== JSON.stringify(record)) {
+        const error = new Error(`two bundles with npm roots ${key} carry different npm content`);
+        error.code = 'CONFLICTING_NPM_CONTENT';
+        throw error;
+      }
+      npmContent[key] = record;
+    }
+    functions[fn] = { npmRoots: roots, npmPackages: packages, npmContent: key };
+  }
+  return { npmContent, functions };
+}
+
 module.exports = {
   BundleFormatError,
+  buildCertificationRecords,
   METADATA_KEY,
   VERSION_KEY,
   evaluateBundle,
   indexLock,
+  localRepoPaths,
+  resolveLocalRoot,
   parseEszip,
   parsePackageId,
   sha256,
