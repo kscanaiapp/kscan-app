@@ -972,8 +972,12 @@ const VTO_ALLOWED_IMPORTS = {
   // Scanner's own cards via the result shelf's mapper and destination rule; the
   // try-on goes through the standard TryItOnEntry. No network or store writes
   // beyond the in-memory Studio session.
+  // VTO 2.1 closeout repair B: `../services/vto/vtoClosetGrowth` is the
+  // in-memory, success-only availability epoch (no I/O); a committed Closet add
+  // made from a growth action re-runs the SAME read-only load once.
   'hooks/useVtoLookSources.ts': [
     '../services/actorScope', '../services/closetItemProjection', '../services/closetLibrary',
+    '../services/vto/vtoClosetGrowth',
     '../services/vto/vtoOutfitSelection', '../services/vto/vtoOwnedGarment', '../types/vto', 'react',
   ],
   'components/vto/VtoOutfitTransferEntry.tsx': [
@@ -990,10 +994,51 @@ const VTO_ALLOWED_IMPORTS = {
     './TryItOnEntry', 'react', 'react-native',
   ],
   // Studio entries for mounted 2.1 journeys: navigation to existing routes only.
+  // VTO 2.1 Closet growth: `./VtoStudioClosetGrowth` renders an optional
+  // invitation to add owned clothing through the EXISTING Library intake.
+  // It reads the Closet (owned options) and navigates; it writes nothing.
   'components/vto/VtoStudio21Entries.tsx': [
     '../../constants/theme', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
     '../../services/vto/vtoResultStyling', '../../services/vto/vtoStudioSessionStore', '../luxury',
+    './VtoStudioClosetGrowth', 'expo-router', 'react', 'react-native',
+  ],
+  // ── VTO 2.1: Wardrobe Gap, Replacement and Closet growth through Elise ──
+  // "Style with my wardrobe": records an actor- and conversation-bound product
+  // handoff in memory and navigates to Elise. Sends nothing, writes nothing.
+  'components/vto/StyleWithMyWardrobeEntry.tsx': [
+    '../../constants/theme', '../../contexts/AuthSessionContext', '../../hooks/useVtoOutfitGates',
+    '../../services/actorScope', '../../services/style-chat/eliseProductStylingHandoff',
+    '../../services/vto/vtoOutfitSelection', '../../services/vto/vtoResultStyling', '../../types/vto',
     'expo-router', 'react', 'react-native',
+  ],
+  // Navigation to the existing Library intake only. `../../services/actorScope`
+  // (repair B) records WHICH actor left, so only that actor's committed add
+  // refreshes the originating screen.
+  'components/vto/VtoClosetGrowthPrompt.tsx': [
+    '../../constants/featureFlags', '../../constants/theme', '../../services/actorScope',
+    '../../services/vto/vtoClosetGrowth',
+    'expo-router', 'react', 'react-native',
+  ],
+  // Reads owned options (count only) through the existing read-only hook.
+  'components/vto/VtoStudioClosetGrowth.tsx': [
+    '../../hooks/useVtoLookSources', '../../hooks/useVtoOutfitGates', '../../services/vto/vtoOutfitSelection',
+    '../../services/vto/vtoResultStyling', './VtoClosetGrowthPrompt', 'react',
+  ],
+  'services/vto/vtoClosetGrowth.ts': [],
+  // READ-ONLY join of server Closet ids to this actor's Closet: the same three
+  // readers useVtoLookSources/vtoOwnedGarment already use (closetLibrary load,
+  // closetSyncStore list, owned-garment resolver). No writer is called.
+  'services/vto/vtoClosetServerResolver.ts': [
+    '../../types/vto', '../actorScope', '../closet/closetSyncStore', '../closetItemProjection',
+    '../closetLibrary', './vtoOwnedGarment',
+  ],
+  'services/vto/vtoEliseReplacement.ts': ['./vtoReplacement', './vtoStudioSession'],
+  'services/vto/vtoEliseWardrobeGap.ts': [
+    '../../types/vto', './vtoCommerceGarment', './vtoLookComposition', './vtoWardrobeGap',
+  ],
+  'services/vto/vtoEliseConversation.ts': [
+    '../style-chat/eliseProductStylingHandoff', '../style-chat/styleChatHandoffContext',
+    './vtoEliseReplacement', './vtoEliseWardrobeGap', './vtoStudioSession',
   ],
 };
 

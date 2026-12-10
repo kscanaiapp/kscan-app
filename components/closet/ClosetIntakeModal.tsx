@@ -35,6 +35,7 @@ import { TextField } from '../StyleObjectCards';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { hasUsablePhotoLibraryAccess } from '../../services/photoLibraryAccess';
+import { recordVtoClosetGrowthIntake } from '../../services/vto/vtoClosetGrowth';
 
 type IntakeStep = 'choose' | 'details' | 'saving';
 
@@ -57,8 +58,15 @@ export function ClosetIntakeModal({
   stagingActive = false,
   batchIntakeActive = false,
   onImportPurchase,
+  initialAction = null,
 }: {
   visible: boolean;
+  /**
+   * VTO 2.1 Closet growth: open straight into the camera or the photo library
+   * once per opening. Absent (null), the modal starts on its choice step as
+   * always. The rest of the flow -- details, review, save -- is unchanged.
+   */
+  initialAction?: 'camera' | 'library' | null;
   onClose: () => void;
   /** Opens the reviewed receipt/order import flow when that feature is enabled. */
   onImportPurchase?: () => void;
@@ -224,6 +232,19 @@ export function ClosetIntakeModal({
     }
   }, [startOperation, handlePicked, isCurrent, batchIntakeActive]);
 
+  // Once per opening, never again until the modal is closed and reopened.
+  const autoPickedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      autoPickedRef.current = false;
+      return;
+    }
+    if (!initialAction || autoPickedRef.current) return;
+    autoPickedRef.current = true;
+    void (initialAction === 'camera' ? pickFromCamera() : pickFromLibrary());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
+  }, [visible, initialAction]);
+
   const handleSave = useCallback(async () => {
     if (!imageUri) return;
     const operationId = startOperation();
@@ -240,6 +261,13 @@ export function ClosetIntakeModal({
         : await onSave(imageUri, draft, sourceType);
       if (!isCurrent(operationId)) return;
       if (result.ok) {
+        // VTO 2.1 Closet growth: only an intake opened from a growth action
+        // reports, and only a committed add (not the review queue) makes the
+        // originating screen re-read its Closet. Failures report nothing.
+        if (initialAction) {
+          const committed = !stagingActive && !(batchIntakeActive && onSaveBatch);
+          recordVtoClosetGrowthIntake(committed ? 'committed' : 'review');
+        }
         const outcome = result.batchOutcome;
         if (outcome?.rejectedForCapacityCount) {
           Alert.alert(
@@ -283,6 +311,8 @@ export function ClosetIntakeModal({
     onClose,
     startOperation,
     isCurrent,
+    initialAction,
+    stagingActive,
   ]);
 
   return (

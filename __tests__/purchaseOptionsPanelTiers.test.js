@@ -50,6 +50,7 @@ function render(props) {
     '../../services/watchlist/watchlistAvailability': { resolveWatchlistAvailable: () => false },
     '../../constants/featureFlags': { VTO_UI_ENABLED: true },
     '../vto/TryItOnEntry': { TryItOnEntry: 'TryItOnEntry' },
+    '../vto/StyleWithMyWardrobeEntry': { StyleWithMyWardrobeEntry: 'StyleWithMyWardrobeEntry' },
     '../../hooks/useOwnershipExpiryRefresh': runModule('hooks/useOwnershipExpiryRefresh.ts', { ...r.runtimeModules, '../services/blackOwnedDiscovery':loadPortable('services/blackOwnedDiscovery.ts') }),
     '../../hooks/useVtoAwareness': { useVtoAwarenessBlocker: () => {} },
     '../../supabase/functions/scan-identify/matchTier': tier,

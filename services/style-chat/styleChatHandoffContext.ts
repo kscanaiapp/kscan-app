@@ -11,7 +11,10 @@ import type {
   EliseVisualContextInput,
 } from '../../types/eliseVisualContext';
 
-export type StyleChatHandoffSource = 'camera' | 'upload' | 'text-scan';
+// 'commerce' (VTO 2.1): a product anchor built by eliseProductStylingHandoff.ts,
+// bound to one actor and one conversation. It never travels through this
+// module's global slot.
+export type StyleChatHandoffSource = 'camera' | 'upload' | 'text-scan' | 'commerce';
 
 export type StyleChatHandoffContext = {
   source: StyleChatHandoffSource;

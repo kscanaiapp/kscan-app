@@ -99,6 +99,39 @@ export const VTO_21_JOURNEYS_MOUNTED: Readonly<Record<Vto21EntryAction, boolean>
   compare_looks: true,
 });
 
+/**
+ * VTO 2.1 journeys that live INSIDE Elise (not Studio entries). Same rule as
+ * above: an operator switch alone never surfaces an action that leads nowhere.
+ *
+ * - style_with_wardrobe: MOUNTED. "Style with my wardrobe" on product surfaces
+ *   opens a new Elise conversation bound to the product and pre-fills an
+ *   editable request; the reply's Complete the Look metadata renders as the
+ *   Wardrobe Gap block (control: wardrobeGap).
+ * - replacement: MOUNTED. A validated replacement intent in Elise's reply
+ *   renders as a before/after proposal for the active Studio look
+ *   (control: garmentReplacement).
+ */
+export type Vto21EliseJourney = 'style_with_wardrobe' | 'replacement';
+
+export const VTO_21_ELISE_JOURNEYS_MOUNTED: Readonly<Record<Vto21EliseJourney, boolean>> = Object.freeze({
+  style_with_wardrobe: true,
+  replacement: true,
+});
+
+const ELISE_CONTROL: Record<Vto21EliseJourney, keyof VtoExperienceControls> = {
+  style_with_wardrobe: 'wardrobeGap',
+  replacement: 'garmentReplacement',
+};
+
+/** Whether an Elise-side 2.1 journey may surface: mounted AND its control on. */
+export function isVto21EliseJourneyEnabled(
+  journey: Vto21EliseJourney,
+  experiences: VtoExperienceControls | null | undefined,
+  mounted: Readonly<Record<Vto21EliseJourney, boolean>> = VTO_21_ELISE_JOURNEYS_MOUNTED,
+): boolean {
+  return mounted[journey] === true && experiences?.[ELISE_CONTROL[journey]] === true;
+}
+
 const CONTROL: Record<Vto21EntryAction, keyof VtoExperienceControls | null> = {
   recreate_look: 'outfitTransfer',
   style_item: 'resultAwareStyling',

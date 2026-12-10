@@ -5,11 +5,16 @@
 // after every await). Options are listed from projections; a garment is only
 // resolved into a launchable VtoGarmentInput when the customer picks it.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { captureActorScope, isActorScopeCurrent } from '../services/actorScope';
 import { getClosetItemProjections, type ClosetItemProjection } from '../services/closetItemProjection';
 import { loadClosetTyped } from '../services/closetLibrary';
+import {
+  getVtoClosetAvailability,
+  subscribeVtoClosetAvailability,
+  vtoClosetAvailabilityEpochFor,
+} from '../services/vto/vtoClosetGrowth';
 import { deriveVtoOutfitSlot, type VtoOutfitGates } from '../services/vto/vtoOutfitSelection';
 import { ownedClosetVtoCategory, resolveOwnedClosetVtoInput } from '../services/vto/vtoOwnedGarment';
 import type { VtoGarmentInput } from '../types/vto';
@@ -42,6 +47,16 @@ export function useVtoOwnedLookOptions(enabled: boolean, gates: VtoOutfitGates) 
     loading: false, options: [], failed: false,
   });
   const scope = useMemo(() => captureActorScope(), [enabled]);
+  // VTO 2.1 Closet growth: a committed add made from a growth action advances
+  // this actor's availability epoch; the list re-reads the SAME loader once
+  // (no polling, no second cache). The previous options stay on screen while
+  // it loads, so a picked option or an open proposal is not reset.
+  const closetAvailability = useSyncExternalStore(
+    subscribeVtoClosetAvailability,
+    getVtoClosetAvailability,
+    getVtoClosetAvailability,
+  );
+  const refreshEpoch = vtoClosetAvailabilityEpochFor(closetAvailability, `${scope.actorId ?? 'anonymous'}#${scope.epoch}`);
 
   useEffect(() => {
     if (!enabled) {
@@ -77,7 +92,7 @@ export function useVtoOwnedLookOptions(enabled: boolean, gates: VtoOutfitGates) 
       }
     })();
     return () => { cancelled = true; };
-  }, [enabled, scope, gates]);
+  }, [enabled, scope, gates, refreshEpoch]);
 
   /** Resolve the picked item into the launchable garment, or a reason. */
   const resolve = useCallback(async (option: VtoOwnedLookOption) => {
