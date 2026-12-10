@@ -15,7 +15,7 @@
  * a token, an Apple body, or a configuration value.
  */
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.105.4';
 import {
   isPlausibleAuthorizationCode,
   resolveAppleConfig,
