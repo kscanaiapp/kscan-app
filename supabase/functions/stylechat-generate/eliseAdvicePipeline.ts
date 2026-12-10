@@ -33,6 +33,7 @@ import {
   buildCompleteTheLook,
   completeTheLookToAdviceLooks,
   isCompleteTheLookRequest,
+  isCommerceProductAnchored,
   isStyleWithMyWardrobeRequest,
 } from './eliseCompleteTheLook.ts';
 
@@ -135,7 +136,11 @@ export async function runEliseAdvicePipeline(input: {
       flags.multiLookV1 &&
       (input.envelope?.evidence?.length ?? 0) > 0 &&
       (isCompleteTheLookRequest(input.message) ||
-        (flags.styleWithWardrobeV1 === true && isStyleWithMyWardrobeRequest(input.message))),
+        // VTO 2.1: a natural "style this with what I own" request, ONLY when
+        // the focused evidence is the prospective commerce product.
+        (flags.styleWithWardrobeV1 === true &&
+          isCommerceProductAnchored(input.envelope) &&
+          isStyleWithMyWardrobeRequest(input.message))),
   );
   const intent: EliseAdviceIntent = completeTheLookRequested
     ? 'build_outfit'

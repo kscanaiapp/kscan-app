@@ -19,6 +19,7 @@ import type { EliseResourceDataSource } from './eliseResourceResolvers.ts';
 import { runEliseAdvicePipeline } from './eliseAdvicePipeline.ts';
 import type { EliseWardrobeDataSource } from './eliseWardrobeRetrieval.ts';
 import {
+  isCommerceProductAnchored,
   isCompleteTheLookRequest,
   isStyleWithMyWardrobeRequest,
   STYLE_WITH_MY_WARDROBE_PROMPT,
@@ -238,4 +239,146 @@ Deno.test('CONFIG: both VTO 2.1 Elise flags default OFF and read only their own 
   assert.equal(on.flags.styleWithWardrobeV1, true);
   assert.equal(on.flags.vtoReplacementIntentV1, true);
   assert.equal(on.flags.completeTheLookV1, false);
+});
+
+// ── Repair A: natural-language routing matrix ───────────────────────────────
+
+/** Management's required natural variations (Build 42 VTO 2.1 closeout §3). */
+const NATURAL_POSITIVES = [
+  'Show me how I could style this with clothing I already own.',
+  'How can I style this with my Closet?',
+  'What goes with this from my wardrobe?',
+  'Build an outfit around this using my clothes.',
+  'What do I already own that goes with this?',
+  'Can you put together three looks with this?',
+  'Style this for work using pieces I already have.',
+  'What can I wear with this from my Closet?',
+  'Build me a casual outfit around this using my wardrobe.',
+  // further rewordings, not a whitelist
+  'how would i pair it with stuff i have',
+  'Give me 3 looks featuring this',
+  'Love this! How do I wear it with my own clothes?',
+];
+
+/** Must keep their pre-existing route: owned alternative, generic advice,
+ *  unrelated Closet questions, discovery, replacement, other occasions. */
+const NATURAL_NEGATIVES = [
+  'Do I already own something similar?',
+  'Do I already own a jacket similar to this?',
+  'What in my closet is the same as this?',
+  'Find me a cheaper alternative to this from my wardrobe',
+  'Is this jacket warm enough for winter?',
+  'What colors are trending this season?',
+  'How many items are in my closet?',
+  'Remove this from my wardrobe',
+  'Where can I buy this in black?',
+  'Should I buy this or wear something from my closet?',
+  'Swap the trousers for something from my closet',
+  'Replace the top with a different one from my wardrobe',
+  'Build an outfit for my wedding',
+  'Build an outfit using my clothes',
+  'Show me similar items to buy',
+  'style this for a wedding',
+  'Style this without using my closet',
+  'I wore this yesterday. Can you show me my closet?',
+  '',
+];
+
+/** Ambiguous: no owned-clothing reference and no look composition -> NOT
+ *  rerouted; the existing classifier keeps them (style_current_item etc.). */
+const NATURAL_AMBIGUOUS = [
+  'What goes with this?',
+  'Style this',
+  'How should I wear it?',
+  'Is this my style?',
+];
+
+Deno.test('MATCHER (repair A): natural positives are recognised -- not an exact-phrase list', () => {
+  for (const text of NATURAL_POSITIVES) assert.equal(isStyleWithMyWardrobeRequest(text), true, text);
+});
+
+Deno.test('MATCHER (repair A): conflicting intents and unrelated questions are NOT hijacked', () => {
+  for (const text of NATURAL_NEGATIVES) assert.equal(isStyleWithMyWardrobeRequest(text), false, text);
+});
+
+Deno.test('MATCHER (repair A): ambiguous requests stay with the existing classifier', () => {
+  for (const text of NATURAL_AMBIGUOUS) assert.equal(isStyleWithMyWardrobeRequest(text), false, text);
+});
+
+Deno.test('MATCHER (repair A): the product, the styling and the wardrobe must be in ONE sentence', () => {
+  assert.equal(isStyleWithMyWardrobeRequest('I like this. Show me my closet.'), false);
+  assert.equal(isStyleWithMyWardrobeRequest('My wardrobe is big. How should I style it?'), false);
+  assert.equal(isStyleWithMyWardrobeRequest('x'.repeat(700) + ' style this with my closet'), false, 'bounded input');
+});
+
+Deno.test('ANCHOR (repair A): only a focused, discovered commerce product anchors the wardrobe route', async () => {
+  const envelope = await commerceEnvelope();
+  assert.equal(isCommerceProductAnchored(envelope), true);
+  assert.equal(isCommerceProductAnchored(null), false);
+  assert.equal(isCommerceProductAnchored({ ...envelope, focusedEvidenceId: null }), false);
+  assert.equal(isCommerceProductAnchored({ ...envelope, focusedEvidenceId: 'other' }), false);
+  const owned = { ...envelope, evidence: envelope.evidence.map((e) => ({ ...e, actorRelationship: 'owned' as const })) };
+  assert.equal(isCommerceProductAnchored(owned), false, 'an owned piece is not a prospective product');
+  const upload = {
+    ...envelope,
+    evidence: envelope.evidence.map((e) => ({ ...e, sourceType: 'upload' as unknown as typeof e.sourceType })),
+  };
+  assert.equal(isCommerceProductAnchored(upload), false, 'a photo is not a commerce product');
+});
+
+/** One fixed Closet fixture so flag-ON/OFF comparisons see identical rows. */
+const MATRIX_ROWS = closetRows();
+
+async function pipelineIntent(message: string, opts: { flag: boolean; envelope: unknown }) {
+  const result = await runEliseAdvicePipeline({
+    message,
+    actorId: ACTOR,
+    envelope: opts.envelope as Awaited<ReturnType<typeof commerceEnvelope>> | null,
+    data: dataSource(MATRIX_ROWS),
+    flags: { ...ADVICE_ON, styleWithWardrobeV1: opts.flag },
+  });
+  return { intent: result!.intent, ctl: result!.completeTheLook };
+}
+
+Deno.test('PIPELINE (repair A): every natural positive reaches the EXISTING Complete the Look route when anchored', async () => {
+  const envelope = await commerceEnvelope();
+  for (const text of NATURAL_POSITIVES) {
+    const routed = await pipelineIntent(text, { flag: true, envelope });
+    assert.equal(routed.intent, 'build_outfit', text);
+    assert.ok(routed.ctl && routed.ctl.looks.length > 0 && routed.ctl.looks.length <= 3, text);
+    assert.equal(routed.ctl!.anchor.owned, false, text);
+  }
+});
+
+Deno.test('PIPELINE (repair A): negatives and ambiguous requests are classified exactly as with the flag OFF', async () => {
+  const envelope = await commerceEnvelope();
+  for (const text of [...NATURAL_NEGATIVES, ...NATURAL_AMBIGUOUS].filter(Boolean)) {
+    const on = await pipelineIntent(text, { flag: true, envelope });
+    const off = await pipelineIntent(text, { flag: false, envelope });
+    assert.equal(on.intent, off.intent, text);
+    assert.equal(Boolean(on.ctl), Boolean(off.ctl), text);
+  }
+});
+
+Deno.test('PIPELINE (repair A): flag OFF or missing/non-commerce anchor -> released behaviour for every positive', async () => {
+  const envelope = await commerceEnvelope();
+  const owned = { ...envelope, evidence: envelope.evidence.map((e) => ({ ...e, actorRelationship: 'owned' as const })) };
+  for (const text of NATURAL_POSITIVES) {
+    const off = await pipelineIntent(text, { flag: false, envelope });
+    const noAnchor = await pipelineIntent(text, { flag: true, envelope: null });
+    const notCommerce = await pipelineIntent(text, { flag: true, envelope: owned });
+    // With the flag on but no valid anchor, the wardrobe route adds nothing:
+    // the turn routes exactly as it would with the flag off.
+    const offNoAnchor = await pipelineIntent(text, { flag: false, envelope: null });
+    assert.equal(noAnchor.intent, offNoAnchor.intent, text);
+    assert.equal(Boolean(noAnchor.ctl), Boolean(offNoAnchor.ctl), text);
+    const offOwned = await pipelineIntent(text, { flag: false, envelope: owned });
+    assert.equal(notCommerce.intent, offOwned.intent, text);
+    // Flag OFF is byte-for-byte the released pipeline (flag absent entirely).
+    const released = await runEliseAdvicePipeline({
+      message: text, actorId: ACTOR, envelope, data: dataSource(MATRIX_ROWS), flags: ADVICE_ON,
+    });
+    assert.equal(off.intent, released!.intent, text);
+    assert.equal(JSON.stringify(off.ctl), JSON.stringify(released!.completeTheLook), text);
+  }
 });
