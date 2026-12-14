@@ -177,6 +177,16 @@ export interface UseStyleChatOptions {
   // has not answered or chose "prefer not to say" is still sent explicitly so
   // the backend can distinguish "answered neutral" from "never asked."
   genderStylingContext?: GenderStylingContext | null;
+  /**
+   * VTO 2.1 seam, supplied by the screen (this hook holds no VTO dependency).
+   * Called once per send with that send's active context. May return an
+   * opaque request field and a `finalize` that turns the reply into
+   * app-owned blocks. Absent or null: the send and reply are unchanged.
+   */
+  getVto21SendContext?: (activeContext: StyleChatHandoffContext | null) => {
+    vtoReplacementContext: object | null;
+    finalize: (reply: { adviceMetadata?: unknown; vtoReplacementIntent?: unknown }) => Record<string, unknown>[];
+  } | null;
 }
 
 export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): UseStyleChatReturn {
@@ -201,6 +211,8 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
   activeContextRef.current = opts?.activeContext;
   const genderStylingContextRef = useRef(opts?.genderStylingContext);
   genderStylingContextRef.current = opts?.genderStylingContext;
+  const getVto21SendContextRef = useRef(opts?.getVto21SendContext);
+  getVto21SendContextRef.current = opts?.getVto21SendContext;
   const [error, setError] = useState<string | null>(null);
   const [messagesUsed, setMessagesUsed] = useState(0);
   const [messagesLimit, setMessagesLimit] = useState(STYLE_CHAT_DAILY_MESSAGE_LIMIT);
@@ -656,6 +668,15 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
           activeAttachmentSendFailureRef.current = sendAttachments?.onSendFailed ?? null;
           sendAttachments?.onSending?.();
         }
+        // VTO 2.1: captured with THIS send, so the reply is judged against the
+        // product and look this message was actually about.
+        const vto21 = (() => {
+          try {
+            return getVto21SendContextRef.current?.(activeContextSnapshot) ?? null;
+          } catch {
+            return null;
+          }
+        })();
         const result = await provider.generateReply({
           sessionId,
           message: trimmed,
@@ -676,6 +697,7 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
           ...(sendAttachments?.fashionContext
             ? { fashionContextV2: sendAttachments.fashionContext }
             : {}),
+          ...(vto21?.vtoReplacementContext ? { vtoReplacementContext: vto21.vtoReplacementContext } : {}),
         });
         if (!isCurrentSend()) return;
 
@@ -855,6 +877,15 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
         // Option C (default OFF): a proposed Watchlist save awaiting the
         // customer's confirmation. Validated here once; nothing is saved
         // until the customer approves on the inline card.
+        if (vto21) {
+          for (const block of vto21.finalize({
+            adviceMetadata: result.adviceMetadata,
+            vtoReplacementIntent: (result as { vtoReplacementIntent?: unknown }).vtoReplacementIntent,
+          })) {
+            explanationBlocks.push(block as unknown as StyleChatUiBlock);
+          }
+        }
+
         const optionCProposal = parseOptionCDelivery(result.optionCProposal);
         if (optionCProposal) {
           explanationBlocks.push(toOptionCBlock(optionCProposal) as unknown as StyleChatUiBlock);

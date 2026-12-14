@@ -274,6 +274,13 @@ export function attachSessionPerson(
 
 export interface StartVtoOptions {
   garment: VtoGarmentInput;
+  /**
+   * VTO Evolution 2.0. The lower garment of a paired outfit (`garment` is then
+   * the upper one). Absent for every single-garment generation, which is
+   * therefore unchanged. Resolved by services/vto/vtoOutfitSelection.ts, which
+   * never produces a lower garment without a customer-chosen top.
+   */
+  outfitBottom?: VtoGarmentInput;
   origin: VtoOrigin;
   devScenario?: string;
   /**
@@ -386,6 +393,24 @@ export async function startVtoGeneration(options: StartVtoOptions): Promise<void
     garmentDataUri = loaded.dataUri;
   }
 
+  let outfitBottomDataUri: string | undefined;
+  if (options.outfitBottom?.source?.type === 'user_supplied_garment') {
+    if (options.garment.source?.type === 'user_supplied_garment') {
+      // One device-local garment per outfit, as the server requires.
+      applyFailure(token, actorRequest, requestId, options.origin, 'invalid_garment_input');
+      return;
+    }
+    const loaded: VtoInlineGarmentPayload = options.loadInlineGarment
+      ? await options.loadInlineGarment(options.outfitBottom).catch(() => ({ ok: false as const }))
+      : { ok: false };
+    if (!isCurrent()) return;
+    if (loaded.ok !== true) {
+      applyFailure(token, actorRequest, requestId, options.origin, 'invalid_garment_input');
+      return;
+    }
+    outfitBottomDataUri = loaded.dataUri;
+  }
+
   const payload = await buildPayload(person);
   if (!isCurrent()) {
     if (payload.ok) void releaseVtoPersonInput(payload.transientUri);
@@ -407,6 +432,8 @@ export async function startVtoGeneration(options: StartVtoOptions): Promise<void
     garment: options.garment,
     personDataUri: payload.dataUri,
     ...(garmentDataUri !== undefined ? { garmentDataUri } : {}),
+    ...(options.outfitBottom ? { outfitBottom: options.outfitBottom } : {}),
+    ...(outfitBottomDataUri !== undefined ? { outfitBottomDataUri } : {}),
     signal: controller.signal,
     // VTO-QUOTA-001 / VTO-DUP-001. The INTENT SEQUENCE is the attempt
     // generation. See intentSequence above: neither the store token (changes

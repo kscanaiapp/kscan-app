@@ -53,7 +53,15 @@ import {
 } from '../../services/style-chat/styleChatHandoffContext';
 import type { StyleChatMessage } from '../../services/style-chat/types';
 import { useAuthSession } from '../../contexts/AuthSessionContext';
-import { captureActorScope, isActorScopeCurrent } from '../../services/actorScope';
+import { captureActorScope, currentActorScopeKey, isActorScopeCurrent } from '../../services/actorScope';
+import { takeEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
+import {
+  buildEliseProductAnchorContext,
+  claimEliseProductStylingHandoff,
+  ELISE_STYLE_WITH_MY_WARDROBE_PROMPT,
+  type EliseProductAnchor,
+} from '../../services/style-chat/eliseProductStylingHandoff';
+import { useEliseVto21SendContext } from '../../hooks/useEliseVto21';
 import { useEliseVisualContext } from '../../hooks/useEliseVisualContext';
 import { EliseVisualContextBar } from '../../components/style-chat/EliseVisualContextBar';
 import { EliseVisualSourceMenu } from '../../components/style-chat/EliseVisualSourceMenu';
@@ -216,6 +224,46 @@ export default function StyleChatSessionScreen() {
     [stableSessionId, actorKey, user?.id, interruptSpeech],
   );
 
+  // A composer seed (VTO 2.1 "Style with Elise") goes into an EMPTY composer
+  // only, once, for the actor that set it. It is never sent: the customer
+  // edits, sends or discards it. A typed or recovered draft always wins.
+  useEffect(() => {
+    if (getDraftComposerText(stableSessionId, actorKey)) return;
+    const seed = takeEliseComposerSeed(currentActorScopeKey());
+    if (seed) setComposerText(seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per conversation
+  }, [stableSessionId]);
+
+  // VTO 2.1 "Style with my wardrobe": the product bound to THIS conversation
+  // for THIS actor, taken once. Another conversation or actor gets nothing.
+  // The editable request goes into an EMPTY composer only (a draft wins) and
+  // is never sent: no request, quota or model call happens until the
+  // customer taps send. Held in screen state; gone when the screen unmounts.
+  const [productAnchor, setProductAnchor] = useState<EliseProductAnchor | null>(null);
+  useEffect(() => {
+    const anchor = claimEliseProductStylingHandoff({ actorKey: currentActorScopeKey(), sessionId: stableSessionId });
+    setProductAnchor(anchor);
+    if (anchor && !getDraftComposerText(stableSessionId, actorKey)) {
+      setComposerText(ELISE_STYLE_WITH_MY_WARDROBE_PROMPT);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per conversation
+  }, [stableSessionId]);
+  // An account change drops the anchor: it belonged to the previous actor.
+  const anchorActorRef = useRef(currentActorScopeKey());
+  useEffect(() => {
+    if (anchorActorRef.current !== currentActorScopeKey()) setProductAnchor(null);
+  }, [user?.id]);
+
+  // VTO 2.1 seam: the conversation hook stays VTO-free; this callback gives it
+  // each send's Wardrobe Gap / Replacement context (journeys default OFF).
+  const getVto21SendContext = useEliseVto21SendContext(productAnchor);
+
+  // "Ask Elise again": back into an EMPTY composer only. Never sends.
+  const prefillComposer = useCallback((text: string) => {
+    if (getDraftComposerText(stableSessionId, actorKey)) return;
+    setComposerText(text);
+  }, [stableSessionId, actorKey, setComposerText]);
+
   // Consume handoff context on mount and clear it when leaving the session.
   useEffect(() => {
     const ctx = getStyleChatHandoffContext();
@@ -276,8 +324,9 @@ export default function StyleChatSessionScreen() {
         },
       };
     }
+    if (productAnchor) return buildEliseProductAnchorContext(productAnchor);
     return handoffContext ?? null;
-  }, [visualContextEntries, collection?.focusedEntryId, handoffContext]);
+  }, [visualContextEntries, collection?.focusedEntryId, handoffContext, productAnchor]);
 
   const {
     session,
@@ -295,6 +344,7 @@ export default function StyleChatSessionScreen() {
     getSignatureStyleContext,
     activeContext: activeContextForGeneration,
     genderStylingContext: genderStylingContext.value,
+    getVto21SendContext,
   });
 
   const [isDeleting, setIsDeleting] = useState(false);
@@ -439,6 +489,7 @@ export default function StyleChatSessionScreen() {
         listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
       }}
       onSignatureStyleFeedbackSaved={refreshSignatureStyleSummary}
+      onPrefillComposer={prefillComposer}
     />
   );
 

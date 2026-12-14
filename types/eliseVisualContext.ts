@@ -42,6 +42,13 @@ export type EliseVisualContextInput = {
 export type EliseVisualEvidenceInput = EliseVisualContextInput & {
   id: string;
   order: number;
+  /**
+   * VTO 2.1 product anchor only. Marks the entry as a commerce product so the
+   * server labels it 'discovered' (never owned). Absent on every other entry.
+   */
+  sourceType?: 'commerce_product';
+  /** VTO 2.1 product anchor only. Opaque product id and retailer NAME; never a URL. */
+  commerce?: { productId?: string; retailerName?: string };
 };
 
 /** All ready evidence intended for one StyleChat message. */

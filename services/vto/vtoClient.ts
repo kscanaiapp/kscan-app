@@ -42,6 +42,15 @@ export interface VtoGenerateArgs {
    * payload it is never persisted, never logged, and exists only for this call.
    */
   garmentDataUri?: string;
+  /**
+   * VTO Evolution 2.0. The LOWER garment of a paired outfit. When present the
+   * request uses the versioned outfit contract (`garment` is then the upper
+   * garment) and goes as ONE request; when absent the request is the original
+   * single-garment contract, byte for byte. Never set for a one-piece.
+   */
+  outfitBottom?: VtoGarmentInput;
+  /** Transient inline bytes for a user-supplied lower garment. */
+  outfitBottomDataUri?: string;
   signal?: AbortSignal;
   /**
    * VTO-QUOTA-001. The attempt generation for this intent, echoed into the
@@ -120,7 +129,30 @@ function withRetryAfter<T extends { code: VtoFailureCode }>(
   return typeof retryAfterSeconds === 'number' ? { ...detail, retryAfterSeconds } : detail;
 }
 
-function normalizeSuccess(requestId: string, data: unknown, garment: VtoGarmentInput): VtoGenerateOutcome {
+/** Outfit contract version; mirrors VTO_OUTFIT_CONTRACT_VERSION on the server. */
+export const VTO_OUTFIT_CONTRACT_VERSION = 1;
+
+/** Does the server's echo for one outfit slot name exactly this garment? */
+function outfitEchoMatches(echo: unknown, slot: 'top' | 'bottom', garment: VtoGarmentInput): boolean {
+  if (!echo || typeof echo !== 'object' || Array.isArray(echo)) return false;
+  const entry = echo as { slot?: unknown; productRef?: unknown; source?: { type?: unknown; closetItemId?: unknown } };
+  if (entry.slot !== slot) return false;
+  if (garment.source?.type === 'closet_item') {
+    return entry.source?.type === 'closet_item' && entry.source.closetItemId === garment.source.closetItemId;
+  }
+  if (garment.source?.type === 'user_supplied_garment') {
+    return entry.source?.type === 'user_supplied_garment';
+  }
+  if (garment.source) return false;
+  return entry.source?.type === 'commerce_product' && entry.productRef === garment.productRef;
+}
+
+function normalizeSuccess(
+  requestId: string,
+  data: unknown,
+  garment: VtoGarmentInput,
+  outfitBottom?: VtoGarmentInput,
+): VtoGenerateOutcome {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { ok: false, code: 'invalid_output' };
   }
@@ -142,7 +174,21 @@ function normalizeSuccess(requestId: string, data: unknown, garment: VtoGarmentI
   }
   // A result is bound to the SOURCE that asked for it: the server echoes what it
   // resolved, and anything that is not exactly that source is not this result.
-  if (garment.source?.type === 'closet_item') {
+  if (outfitBottom) {
+    // OUTFIT: both garments must come back, each in its own slot, each exactly
+    // the piece that was sent. A look is never attached to the wrong product.
+    const outfit = body.outfit as { version?: unknown; shape?: unknown; garments?: unknown } | undefined;
+    const garments = Array.isArray(outfit?.garments) ? outfit!.garments as unknown[] : [];
+    if (
+      outfit?.version !== VTO_OUTFIT_CONTRACT_VERSION
+      || outfit?.shape !== 'top_bottom'
+      || garments.length !== 2
+      || !outfitEchoMatches(garments[0], 'top', garment)
+      || !outfitEchoMatches(garments[1], 'bottom', outfitBottom)
+    ) {
+      return { ok: false, code: 'invalid_output' };
+    }
+  } else if (garment.source?.type === 'closet_item') {
     const source = body.garmentSource as { type?: unknown; closetItemId?: unknown } | undefined;
     if (source?.type !== 'closet_item' || source.closetItemId !== garment.source.closetItemId) {
       return { ok: false, code: 'invalid_output' };
@@ -197,10 +243,15 @@ function normalizeSuccess(requestId: string, data: unknown, garment: VtoGarmentI
  * Returns null when a user-supplied garment has no bytes or exceeds its bound.
  */
 function buildGarmentBody(args: VtoGenerateArgs): Record<string, unknown> | null {
-  const { garment } = args;
+  return buildOneGarmentBody(args.garment, args.garmentDataUri);
+}
+
+function buildOneGarmentBody(
+  garment: VtoGarmentInput,
+  dataUri: string | undefined,
+): Record<string, unknown> | null {
   if (garment.source?.type === 'closet_item') return { source: garment.source };
   if (garment.source?.type === 'user_supplied_garment') {
-    const dataUri = args.garmentDataUri;
     if (typeof dataUri !== 'string' || !dataUri || dataUri.length > VTO_GARMENT_TRANSPORT_MAX_CHARS) {
       return null;
     }
@@ -254,12 +305,29 @@ export async function requestVtoGeneration(
     // server would have to refuse.
     if (!garmentBody) return { ok: false, code: 'invalid_garment_input' };
 
+    let bottomBody: Record<string, unknown> | null = null;
+    if (args.outfitBottom) {
+      bottomBody = buildOneGarmentBody(args.outfitBottom, args.outfitBottomDataUri);
+      if (!bottomBody) return { ok: false, code: 'invalid_garment_input' };
+    }
+
     const body: Record<string, unknown> = {
       requestId: args.requestId,
       origin: args.origin,
       person: { dataUri: args.personDataUri },
-      garment: garmentBody,
     };
+    if (bottomBody) {
+      // ONE request, both garments, in the versioned outfit contract.
+      body.outfit = {
+        version: VTO_OUTFIT_CONTRACT_VERSION,
+        garments: [
+          { slot: 'top', garment: garmentBody },
+          { slot: 'bottom', garment: bottomBody },
+        ],
+      };
+    } else {
+      body.garment = garmentBody;
+    }
     if (args.requestGeneration) body.requestGeneration = args.requestGeneration;
     if (args.devScenario) body.devScenario = args.devScenario;
 
@@ -280,7 +348,7 @@ export async function requestVtoGeneration(
       return detail ? { ok: false, ...detail } : { ok: false, code: 'network_failure' };
     }
 
-    return normalizeSuccess(args.requestId, data, args.garment);
+    return normalizeSuccess(args.requestId, data, args.garment, args.outfitBottom);
   } catch (err) {
     const aborted = (err as { name?: string })?.name === 'AbortError';
     if (aborted && args.signal?.aborted) return { ok: false, code: 'cancelled' };

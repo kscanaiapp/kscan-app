@@ -42,6 +42,7 @@ function panel(linking) {
     '../../services/watchlist/watchlistAvailability': { resolveWatchlistAvailable: () => false },
     '../../constants/featureFlags': { VTO_UI_ENABLED: false },
     '../vto/TryItOnEntry': { TryItOnEntry: 'TryItOnEntry' },
+    '../vto/StyleWithMyWardrobeEntry': { StyleWithMyWardrobeEntry: 'StyleWithMyWardrobeEntry' },
     '../../hooks/useOwnershipExpiryRefresh': runModule('hooks/useOwnershipExpiryRefresh.ts', { ...r.runtimeModules, '../services/blackOwnedDiscovery': discovery }),
     '../../hooks/useVtoAwareness': { useVtoAwarenessBlocker: () => {} },
     '../../supabase/functions/scan-identify/matchTier': tier,

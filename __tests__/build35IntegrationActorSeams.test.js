@@ -235,6 +235,8 @@ function vtoPickerHarness() {
         pickVtoPersonInput: () => picker.promise, releaseVtoPersonInput: async person => released.push(person),
       },
       '../services/vto/vtoConsent': { hasVtoConsent: () => true },
+      // VTO 2.1 Phase B photo-quality switch (default OFF).
+      '../services/vto/vtoFeatureControl': { getVtoRemoteConfig: async () => ({ photoQualityChecks: false }) },
     };
   }, { garment: { productRef: 'closet_item:A', imageUrl: '', category: 'top' }, origin: 'closet_item' });
   return { ...h, get api() { return h.api; }, picker, attached, released };

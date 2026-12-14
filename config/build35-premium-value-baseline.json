@@ -90,7 +90,7 @@
     "supabase/functions/vto-generate/providers/mockProvider.ts": "34ab35bba3c34387b55c919b2a695f2ec79ed2129e663b5fa4cdd0afb464cebc",
     "supabase/functions/vto-generate/providers/mockResultAsset.ts": "e5bbb470d28744f343ebb34a70bf86ace04f5e0ed115fd776a3643a20e616a27",
     "supabase/functions/vto-generate/vtoContract.ts": "207fb573dfaa5dcfb1dd10fadd1ea5b7a8f10e9649e627c56d26f65009641202",
-    "supabase/functions/vto-generate/vtoEligibility.ts": "5cae828f0d91e22f6f1565b885c2935ad14ee35b2c0e334929755502526bfef1",
+    "supabase/functions/vto-generate/vtoEligibility.ts": "75b9edbf0ca72bf6b042f46918427a49fda52d84a8c5971c55d159071ea0f8e9",
     "supabase/functions/vto-generate/vtoEntitlement.ts": "18abd5663bd5a938bf53a3cd2076fff8acd84486c872499a7a5f7c240028ff73",
     "supabase/functions/vto-generate/vtoFeatureControl.ts": "1d079ea050ebe13943729d0c1dfe9cae3d66d4142ed50526675fd682e0f9f177",
     "supabase/functions/vto-generate/vtoHandler.ts": "0baf4700f7a74b8c78e283a557881378c5dd71b292a83b84910eb05da408a025",
@@ -146,5 +146,20 @@
       "types/kplusCommerceContract.ts": "537b5975ed6885db45b4db556e97dd78a8128e36bfeb4546f4f569cc851f5f62"
     },
     "reason": "B41 consolidated K+ repair: stale UNAVAILABLE re-read per presentation, server pull-reconcile with classified outcomes, privacy-safe commerce diagnostics (#749), superseded-read entitlement fallback. Only these four protected digests advance; every other hold is unchanged. Requires owner review; merge with a merge commit."
+  },
+  "build42SkirtConvergencePromotion": {
+    "sha": "c36e3518ed85c88e942602db8254df3925216181",
+    "backendChange": {
+      "pr": 788,
+      "head": "de56ed89077ae06aa23c92c5b69c468469b29841",
+      "defect": "VTO2-D03"
+    },
+    "files": [
+      "supabase/functions/vto-generate/vtoEligibility.ts"
+    ],
+    "priorDigests": {
+      "supabase/functions/vto-generate/vtoEligibility.ts": "5cae828f0d91e22f6f1565b885c2935ad14ee35b2c0e334929755502526bfef1"
+    },
+    "reason": "Build 42 Phase 1 skirt convergence (Workstream G). The server half of VTO2-D03 is the authorized backend change #788; these are its exact bytes as carried by the combined Build 42 backend candidate (sha), identical to the #788 head. The client mirror in services/vto/vtoEligibility.ts adopts the identical rule in the same change. Only this digest advances; every other hold is unchanged. Source convergence only: no deployment, no activation, bottom-only generation stays off."
   }
 }

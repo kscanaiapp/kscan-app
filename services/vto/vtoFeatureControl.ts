@@ -51,7 +51,65 @@ export interface VtoRemoteConfig {
    * existed behaves exactly as it did, and it is false whenever `enabled` is.
    */
   awarenessEnabled: boolean;
+  /**
+   * VTO Evolution 2.0 -- OUTFIT operator switch, read from a nested `outfit`
+   * object in the same row (exactly as `live` is). Absent, malformed or
+   * non-true all read as FALSE, so every row in every environment today leaves
+   * outfits off. It can never turn generation itself on: it is false whenever
+   * `enabled` is. Optional on the type so every existing literal stays valid.
+   */
+  outfitEnabled?: boolean;
+  /** Canonical categories the server will accept in an outfit's lower slot. */
+  outfitBottomCategories?: readonly string[];
+  /**
+   * VTO Evolution 2.1 experiences, read from `outfit.experiences` in the same
+   * row. Each is an independent operator switch that can only be true while
+   * outfits are on (and outfits only while VTO is on): an experience never
+   * widens what can be generated, it only decides whether a surface is shown.
+   * The server ignores these keys; every generation still passes its own
+   * gates. Absent, malformed or non-true all read as FALSE.
+   */
+  experiences?: VtoExperienceControls;
+  /**
+   * VTO 2.1 Phase B -- client-only pre-generation photo FRAME checks
+   * (services/vto/vtoPhotoQuality.ts), read from a top-level
+   * `photoQuality.enabled` in the same row. Default OFF; true only while VTO
+   * itself is on. The server ignores this key.
+   */
+  photoQualityChecks?: boolean;
 }
+
+export interface VtoExperienceControls {
+  /** Recreate a look from an inspiration photo (Outfit Transfer). */
+  outfitTransfer: boolean;
+  /** Replace one piece of a look, with an explicit before/after decision. */
+  garmentReplacement: boolean;
+  /** Up to three wardrobe looks around a potential purchase. */
+  wardrobeGap: boolean;
+  /** Elise styling that reads a finished look's METADATA (never its image). */
+  resultAwareStyling: boolean;
+}
+
+export const DISABLED_VTO_EXPERIENCES: VtoExperienceControls = Object.freeze({
+  outfitTransfer: false,
+  garmentReplacement: false,
+  wardrobeGap: false,
+  resultAwareStyling: false,
+});
+
+function normalizeVtoExperiences(outfitEnabled: boolean, value: unknown): VtoExperienceControls {
+  if (!outfitEnabled || !value || typeof value !== 'object' || Array.isArray(value)) return DISABLED_VTO_EXPERIENCES;
+  const raw = value as Record<string, unknown>;
+  return Object.freeze({
+    outfitTransfer: raw.outfitTransfer === true,
+    garmentReplacement: raw.garmentReplacement === true,
+    wardrobeGap: raw.wardrobeGap === true,
+    resultAwareStyling: raw.resultAwareStyling === true,
+  });
+}
+
+/** Mirrors DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES on the server. */
+export const DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES: readonly string[] = ['pants', 'skirt'];
 
 export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   enabled: false,
@@ -59,6 +117,10 @@ export const DISABLED_VTO_REMOTE_CONFIG: VtoRemoteConfig = Object.freeze({
   liveEnabled: false,
   liveSupportedCategories: DEFAULT_LIVE_VTO_SUPPORTED_CATEGORIES,
   awarenessEnabled: false,
+  outfitEnabled: false,
+  outfitBottomCategories: DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+  experiences: DISABLED_VTO_EXPERIENCES,
+  photoQualityChecks: false,
 });
 
 export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
@@ -88,8 +150,27 @@ export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
       ? (raw.awareness as Record<string, unknown>)
       : null;
 
+  const outfit =
+    raw.outfit && typeof raw.outfit === 'object' && !Array.isArray(raw.outfit)
+      ? (raw.outfit as Record<string, unknown>)
+      : null;
+
+  const outfitEnabled = raw.enabled === true && outfit?.enabled === true;
+
+  const photoQuality =
+    raw.photoQuality && typeof raw.photoQuality === 'object' && !Array.isArray(raw.photoQuality)
+      ? (raw.photoQuality as Record<string, unknown>)
+      : null;
+
   return {
     enabled: raw.enabled === true,
+    outfitEnabled,
+    experiences: normalizeVtoExperiences(outfitEnabled, outfit?.experiences),
+    photoQualityChecks: raw.enabled === true && photoQuality?.enabled === true,
+    outfitBottomCategories: normalizeCategoryList(
+      outfit?.bottomCategories,
+      DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+    ),
     awarenessEnabled: raw.enabled === true && awareness?.enabled !== false,
     supportedCategories: categories,
     liveEnabled: live?.enabled === true,
