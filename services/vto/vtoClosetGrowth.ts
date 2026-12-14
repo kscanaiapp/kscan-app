@@ -79,18 +79,30 @@ export interface VtoClosetAvailability {
   actorKey: string | null;
 }
 
-let growthDeparture: { actorKey: string; atMs: number } | null = null;
+let growthDeparture: { id: symbol; actorKey: string; atMs: number } | null = null;
 let availability: VtoClosetAvailability = Object.freeze({ epoch: 0, actorKey: null });
 const availabilityListeners = new Set<() => void>();
 
 export function markVtoClosetGrowthDeparture(actorKey: string | null | undefined, nowMs: number = Date.now()): void {
-  growthDeparture = typeof actorKey === 'string' && actorKey ? { actorKey, atMs: nowMs } : null;
+  growthDeparture = typeof actorKey === 'string' && actorKey ? { id: Symbol(), actorKey, atMs: nowMs } : null;
+}
+
+// Capture once per modal opening. A late close or save must never consume
+// a newer departure, even when the same customer opens the modal again.
+export function currentGrowthDepartureId(): symbol | null {
+  return growthDeparture?.id ?? null;
+}
+
+export function clearVtoClosetGrowthDeparture(id: symbol | null = currentGrowthDepartureId()): void {
+  if (id === currentGrowthDepartureId()) growthDeparture = null;
 }
 
 export function recordVtoClosetGrowthIntake(
   outcome: VtoClosetGrowthIntakeOutcome,
   nowMs: number = Date.now(),
+  id: symbol | null = currentGrowthDepartureId(),
 ): VtoClosetGrowthIntakeResult {
+  if (id !== currentGrowthDepartureId()) return 'ignored';
   const departure = growthDeparture;
   growthDeparture = null;
   if (!departure || nowMs - departure.atMs > VTO_CLOSET_GROWTH_RETURN_TTL_MS || nowMs < departure.atMs) return 'ignored';

@@ -802,7 +802,7 @@ test('T26 the availability signal is actor-bound, one-shot and growth-only', () 
   // The intake reports only when opened from growth, and only after a successful save.
   const modal = stripComments(read('components/closet/ClosetIntakeModal.tsx'));
   const save = modal.slice(modal.indexOf('if (result.ok) {'), modal.indexOf('const outcome = result.batchOutcome;'));
-  assert.match(save, /if \(initialAction\) \{[\s\S]*recordVtoClosetGrowthIntake\(committed \? 'committed' : 'review'\);/);
+  assert.match(save, /if \(initialAction\) \{[\s\S]*recordVtoClosetGrowthIntake\(committed \? 'committed' : 'review', Date\.now\(\), growthId\);/);
 });
 
 test('B42-H actor boundary: account A\'s Closet growth departure can never refresh account B', () => {

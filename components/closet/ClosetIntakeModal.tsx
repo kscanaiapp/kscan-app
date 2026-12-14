@@ -35,7 +35,7 @@ import { TextField } from '../StyleObjectCards';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { hasUsablePhotoLibraryAccess } from '../../services/photoLibraryAccess';
-import { recordVtoClosetGrowthIntake } from '../../services/vto/vtoClosetGrowth';
+import { clearVtoClosetGrowthDeparture, currentGrowthDepartureId, recordVtoClosetGrowthIntake } from '../../services/vto/vtoClosetGrowth';
 
 type IntakeStep = 'choose' | 'details' | 'saving';
 
@@ -233,6 +233,14 @@ export function ClosetIntakeModal({
   }, [startOperation, handlePicked, isCurrent, batchIntakeActive]);
 
   // Once per opening, never again until the modal is closed and reopened.
+  const departureId = useRef<symbol | null>(null);
+  useEffect(() => {
+    if (!visible || !initialAction) return;
+    const id = currentGrowthDepartureId();
+    departureId.current = id;
+    return () => clearVtoClosetGrowthDeparture(id);
+  }, [visible, initialAction]);
+
   const autoPickedRef = useRef(false);
   useEffect(() => {
     if (!visible) {
@@ -247,6 +255,7 @@ export function ClosetIntakeModal({
 
   const handleSave = useCallback(async () => {
     if (!imageUri) return;
+    const growthId = departureId.current;
     const operationId = startOperation();
     if (operationId === null) return;
     setStep('saving');
@@ -266,7 +275,7 @@ export function ClosetIntakeModal({
         // originating screen re-read its Closet. Failures report nothing.
         if (initialAction) {
           const committed = !stagingActive && !(batchIntakeActive && onSaveBatch);
-          recordVtoClosetGrowthIntake(committed ? 'committed' : 'review');
+          recordVtoClosetGrowthIntake(committed ? 'committed' : 'review', Date.now(), growthId);
         }
         const outcome = result.batchOutcome;
         if (outcome?.rejectedForCapacityCount) {
