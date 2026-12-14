@@ -25,7 +25,9 @@ function checkAndroidApkProfile(eas, environment = process.env) {
 }
 
 if (require.main === module) {
-  const result = checkAndroidApkProfile(require('../eas.json'));
+  const eas = require('../eas.json');
+  require('./check-staging-target.cjs').checkStagingTarget(eas, process.env);
+  const result = checkAndroidApkProfile(eas);
   if (result.applicable) console.log('Elise APK build contract: Android / internal / APK-only verified.');
 }
 
