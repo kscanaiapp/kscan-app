@@ -73,6 +73,29 @@ import { publicMediaFetch } from '../../_shared/net/publicMediaFetch.ts';
 
 export const AILABTOOLS_PROVIDER_ID = 'ailabtools_tryon_clothes_pro';
 
+/**
+ * VTO Evolution 2.0 -- what this listing can do with more than one garment.
+ *
+ * pairedTopBottom: TRUE. Both the RapidAPI listing contract recorded above
+ *   (top_garment required, bottom_garment optional) and the vendor's direct API
+ *   docs ("Provide both to replace both upper- and lower-body clothing")
+ *   describe ONE request carrying both. Billing for a paired request is NOT
+ *   yet observed: the docs price per successful request, but one provider
+ *   request is not assumed to be one billed unit -- `usage.image_count` is
+ *   logged per generation precisely so the paid certification matrix can
+ *   measure it (docs/vto-evolution-2/provider-capability.md).
+ *
+ * bottomOnly: FALSE. The vendor's direct API schema now admits a bottom-only
+ *   request, but this adapter talks to the RapidAPI listing, whose recorded
+ *   contract requires top_garment, and that listing's current contract could
+ *   not be confirmed. Direct-API behaviour is not assumed to apply. Flip only
+ *   with listing evidence -- never by submitting a fabricated top.
+ */
+export const AILABTOOLS_OUTFIT_CAPABILITY = Object.freeze({
+  pairedTopBottom: true,
+  bottomOnly: false,
+});
+
 interface SubmitFetcher {
   (url: string, init: RequestInit): Promise<Response>;
 }
@@ -350,6 +373,53 @@ function mapSubmitFailure(
   return { ok: false, failure: 'provider_rejected_input', detail: `submit_http_${httpStatus}` };
 }
 
+/**
+ * One garment -> one Blob, by exactly one of two routes: an inline JPEG the
+ * orchestrator already validated (decoded, never fetched, never given a URL),
+ * or a remote image through the guarded fetch with its container check. Used
+ * for the primary garment and, for a paired outfit, the lower garment, so both
+ * get identical SSRF, size and integrity protection.
+ */
+async function acquireGarmentBlob(
+  garmentImageUrl: string,
+  garmentDataUri: string | undefined,
+  signal: AbortSignal,
+  mediaFetch: SubmitFetcher,
+  detailPrefix: string,
+): Promise<{ ok: true; blob: Blob } | (VtoProviderOutcome & { ok: false })> {
+  if (typeof garmentDataUri === 'string') {
+    const inline = dataUriToBlob(garmentDataUri);
+    if (!inline) {
+      return {
+        ok: false, failure: 'invalid_garment_input', detail: `${detailPrefix}data_uri_undecodable`, billable: false,
+      };
+    }
+    return { ok: true, blob: inline.blob };
+  }
+  const garment = await fetchWithTimeoutAndCap(
+    garmentImageUrl,
+    GARMENT_FETCH_TIMEOUT_MS,
+    GARMENT_FETCH_MAX_BYTES,
+    signal,
+    mediaFetch,
+  );
+  if (!garment.ok) {
+    // The garment never resolved, so the submit was never sent.
+    return {
+      ok: false, failure: 'invalid_garment_input', detail: `${detailPrefix}fetch_${garment.reason}`, billable: false,
+    };
+  }
+  if (!hasRemoteGarmentImageContainer(garment.bytes, garment.mediaType)) {
+    // A lying image header/empty/truncated body must not buy a task or
+    // consume an attempt. Inline media retains its separate validation.
+    return {
+      ok: false, failure: 'invalid_garment_input',
+      detail: `${detailPrefix}media_invalid_container`, billable: false,
+    };
+  }
+  return { ok: true, blob: new Blob([garment.bytes], { type: garment.mediaType }) };
+}
+
 export function createAiLabToolsProvider(options: AiLabToolsAdapterOptions): VtoProvider {
   const doFetch: SubmitFetcher = options.fetchImpl ?? fetch;
   // Production remote images use address-checked socket lookup. Injectable
@@ -360,6 +430,7 @@ export function createAiLabToolsProvider(options: AiLabToolsAdapterOptions): Vto
 
   return {
     id: AILABTOOLS_PROVIDER_ID,
+    outfitCapability: AILABTOOLS_OUTFIT_CAPABILITY,
     // VTO-003/004: strictly a poll of a recorded task. No POST is reachable.
     async recover(taskId: string, { signal }: { signal: AbortSignal }): Promise<VtoProviderOutcome> {
       if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(taskId)) return {
@@ -409,49 +480,44 @@ export function createAiLabToolsProvider(options: AiLabToolsAdapterOptions): Vto
         };
       }
 
+      // A lower garment is only ever paired with an upper one: a dress already
+      // occupies both, and a bottom-only request is not a capability this
+      // listing has. Refused before any network call, so nothing is bought.
+      if (input.bottomGarment && input.slot !== 'top') {
+        return {
+          ok: false, failure: 'unsupported_category',
+          detail: 'bottom_garment_requires_top_slot', billable: false,
+        };
+      }
+
       // The garment reaches the same multipart field by one of two routes. An
       // INLINE garment (the orchestrator already validated it) is decoded
       // straight into the Blob -- it is never given a URL, so nothing is
       // fetched and nothing becomes fetchable. Every other garment is a remote
-      // image and goes through the one guarded fetch below, unchanged.
-      let garmentBlob: Blob;
-      if (typeof input.garmentDataUri === 'string') {
-        const inline = dataUriToBlob(input.garmentDataUri);
-        if (!inline) {
-          return {
-            ok: false, failure: 'invalid_garment_input', detail: 'garment_data_uri_undecodable', billable: false,
-          };
-        }
-        garmentBlob = inline.blob;
-      } else {
-        const garment = await fetchWithTimeoutAndCap(
-          input.garmentImageUrl,
-          GARMENT_FETCH_TIMEOUT_MS,
-          GARMENT_FETCH_MAX_BYTES,
-          signal,
-          mediaFetch,
+      // image and goes through the one guarded fetch, unchanged.
+      // (Detail codes keep their historical `garment_` prefix.)
+      const primary = await acquireGarmentBlob(
+        input.garmentImageUrl, input.garmentDataUri, signal, mediaFetch, 'garment_',
+      );
+      if (!primary.ok) return primary;
+      const garmentBlob = primary.blob;
+
+      let bottomBlob: Blob | null = null;
+      if (input.bottomGarment) {
+        const bottom = await acquireGarmentBlob(
+          input.bottomGarment.garmentImageUrl, input.bottomGarment.garmentDataUri,
+          signal, mediaFetch, 'bottom_garment_',
         );
-        if (!garment.ok) {
-          // The garment never resolved, so the submit was never sent.
-          return {
-            ok: false, failure: 'invalid_garment_input', detail: `garment_fetch_${garment.reason}`, billable: false,
-          };
-        }
-        if (!hasRemoteGarmentImageContainer(garment.bytes, garment.mediaType)) {
-          // A lying image header/empty/truncated body must not buy a task or
-          // consume an attempt. Inline media retains its separate validation.
-          return {
-            ok: false, failure: 'invalid_garment_input',
-            detail: 'garment_media_invalid_container', billable: false,
-          };
-        }
-        garmentBlob = new Blob([garment.bytes], { type: garment.mediaType });
+        if (!bottom.ok) return bottom;
+        bottomBlob = bottom.blob;
       }
 
       const form = new FormData();
       form.set('task_type', 'async');
       form.set('person_image', person.blob, 'person.jpg');
       form.set('top_garment', garmentBlob, 'garment.jpg');
+      // Paired outfit: ONE request, both garments. Never a second submit.
+      if (bottomBlob) form.set('bottom_garment', bottomBlob, 'bottom_garment.jpg');
 
       let submitResponse: Response;
       try {

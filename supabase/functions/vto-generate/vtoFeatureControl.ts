@@ -34,6 +34,61 @@ export const DEFAULT_VTO_SUPPORTED_CATEGORIES: readonly string[] = [
   'dress',
 ];
 
+/**
+ * VTO Evolution 2.0 -- OUTFIT CONTROL. A sub-object of the same governed row
+ * (`app_config.vto_generation.value.outfit`), so turning outfits on is an
+ * operator data change with no migration and no new table.
+ *
+ * INDEPENDENT AND DEFAULT-OFF. Absent, malformed, or anything but a literal
+ * `enabled: true` means outfit requests are refused with `feature_disabled`
+ * while single-garment AI Photo keeps working exactly as before. The outfit
+ * control can never turn VTO itself on: the parent `enabled` is checked first.
+ *
+ * `allowBottomOnly` is a SECOND, separate switch because bottom-only depends on
+ * a provider contract that is not yet confirmed for the RapidAPI listing in
+ * use. Even when true, a provider that does not declare `bottomOnly` refuses.
+ */
+/** Default canonical categories servable in the `bottom` slot of an outfit.
+ *  Separate from `supportedCategories` on purpose: adding 'pants' there would
+ *  make a single-garment bottom request eligible, which the provider cannot
+ *  serve without a fabricated top. Defined here (not in vtoContract.ts) so this
+ *  module keeps its single import -- __tests__/vtoContractParity.test.js loads
+ *  it in isolation. */
+export const DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES: readonly string[] = ['pants', 'skirt'];
+
+export interface VtoOutfitFeatureConfig {
+  enabled: boolean;
+  bottomCategories: readonly string[];
+  allowBottomOnly: boolean;
+}
+
+export const DISABLED_VTO_OUTFIT_CONFIG: VtoOutfitFeatureConfig = Object.freeze({
+  enabled: false,
+  bottomCategories: DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
+  allowBottomOnly: false,
+});
+
+export function normalizeVtoOutfitConfig(value: unknown): VtoOutfitFeatureConfig {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return DISABLED_VTO_OUTFIT_CONFIG;
+  const raw = value as Record<string, unknown>;
+  if (raw.enabled !== true) return DISABLED_VTO_OUTFIT_CONFIG;
+  let bottomCategories: readonly string[] = DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES;
+  if (raw.bottomCategories !== undefined) {
+    if (!Array.isArray(raw.bottomCategories)) return DISABLED_VTO_OUTFIT_CONFIG;
+    const cleaned = raw.bottomCategories
+      .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+      .map((entry) => entry.trim().toLowerCase());
+    // A malformed allowlist disables outfits rather than widening them.
+    if (cleaned.length !== raw.bottomCategories.length) return DISABLED_VTO_OUTFIT_CONFIG;
+    bottomCategories = cleaned;
+  }
+  return {
+    enabled: true,
+    bottomCategories,
+    allowBottomOnly: raw.allowBottomOnly === true,
+  };
+}
+
 export interface VtoFeatureConfig {
   enabled: boolean;
   provider: string;
@@ -43,6 +98,9 @@ export interface VtoFeatureConfig {
   mockLatencyMs: number | null;
   /** Mock-only default scenario. */
   mockScenario: string | null;
+  /** Optional so every existing config literal and fixture stays valid;
+   *  absent is read as DISABLED_VTO_OUTFIT_CONFIG. */
+  outfit?: VtoOutfitFeatureConfig;
 }
 
 export const DISABLED_VTO_CONFIG: VtoFeatureConfig = Object.freeze({
@@ -54,6 +112,7 @@ export const DISABLED_VTO_CONFIG: VtoFeatureConfig = Object.freeze({
   supportedCategories: DEFAULT_VTO_SUPPORTED_CATEGORIES,
   mockLatencyMs: null,
   mockScenario: null,
+  outfit: DISABLED_VTO_OUTFIT_CONFIG,
 });
 
 function normalizeCategories(value: unknown): readonly string[] {
@@ -92,6 +151,7 @@ export function normalizeVtoFeatureConfig(payload: unknown): VtoFeatureConfig {
     mockScenario: typeof raw.mockScenario === 'string' && raw.mockScenario.trim()
       ? raw.mockScenario.trim()
       : null,
+    outfit: normalizeVtoOutfitConfig(raw.outfit),
   };
 }
 

@@ -557,6 +557,20 @@ jobs:
           set -euo pipefail
           node --test __tests__/staging/productionFunctionBundleRollback.test.js __tests__/staging/productionRecoverySafety.test.js
 
+      # DEP-R1. Builds the function with the digest-pinned edge-runtime image
+      # that Supabase CLI 2.109.1 deploys with and fails closed unless every
+      # bundled npm package, edge and file is the certified graph
+      # (config/edge-bundle-dependency-certification.json, config/deno-backend.lock)
+      # and every bundled local module is this commit's manifest-recorded
+      # source. No credentials; nothing is deployed; the report stays in
+      # $RUNNER_TEMP, outside the checkout.
+      - name: Deploy-bundle dependency gate
+        env:
+          FN: ${{ needs.preflight.outputs.function_name }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
+
   deploy-one-function:
     name: Execute approved scoped deployment
     runs-on: ubuntu-latest
@@ -600,6 +614,18 @@ jobs:
 
       - name: Install locked verification dependencies without lifecycle scripts
         run: npm ci --ignore-scripts
+
+      # DEP-R1, again on the runner that deploys, before any production write.
+      # `supabase functions deploy` re-bundles on its own afterwards and
+      # resolves npm ranges from the registry at that moment, so this proves
+      # what the pinned bundler produces from this commit minutes before the
+      # deploy, not that the uploaded artifact is byte-identical to it.
+      - name: Re-verify deploy-bundle dependencies on the deploying runner
+        env:
+          FN: ${{ needs.preflight.outputs.function_name }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --report "$RUNNER_TEMP/edge-bundle-gate-deploy.json"
 
       - name: Configure coordinated RevenueCat credentials
         if: inputs.rc_credential_replacement_confirmation != ''

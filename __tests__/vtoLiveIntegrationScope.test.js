@@ -81,6 +81,38 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/functions/vto-generate/providers/mockProvider.test.ts',
   'supabase/functions/vto-generate/providers/aiLabToolsProvider.test.ts',
   'supabase/functions/stylechat-generate/index.ts',
+  // VTO 2.1 WARDROBE GAP + INTELLIGENT REPLACEMENT through Elise (owner
+  // directive 2026-12-09, "Build 42, VTO 2.1"; PR #796; manifest rows in
+  // docs/vto-live-integration-manifest.md). Exact stylechat paths only, both
+  // behind default-OFF env flags. This block opens no vto-generate file (the
+  // #788 block below lists its own exact paths) and no other backend file:
+  //   eliseCompleteTheLook.ts   the fixed "style with my wardrobe" matcher.
+  //   eliseAdvicePipeline.ts    routes it to the EXISTING Complete the Look
+  //                             path; all existing gates still apply.
+  //   eliseConfig.ts            the two default-OFF flags.
+  //   eliseVtoReplacementIntent(.test).ts
+  //                             closed-vocabulary replacement intent: prompt
+  //                             block, tag extraction, strict validation.
+  //   eliseStyleWithWardrobe.test.ts
+  //                             envelope/anchor/gate regressions.
+  'supabase/functions/stylechat-generate/eliseCompleteTheLook.ts',
+  'supabase/functions/stylechat-generate/eliseAdvicePipeline.ts',
+  'supabase/functions/stylechat-generate/eliseConfig.ts',
+  'supabase/functions/stylechat-generate/eliseVtoReplacementIntent.ts',
+  'supabase/functions/stylechat-generate/eliseVtoReplacementIntent.test.ts',
+  'supabase/functions/stylechat-generate/eliseStyleWithWardrobe.test.ts',
+  // VTO EVOLUTION 2.0 OUTFIT CONTRACT (owner directive 2026-12-09, Phase B;
+  // PR #788; manifest rows in docs/vto-live-integration-manifest.md). Exact
+  // paths only, nothing else under supabase/** opens:
+  //   vtoOutfit.ts           validates/resolves a top+bottom outfit, each
+  //                          garment through the EXISTING resolvers, into ONE
+  //                          provider request. Default-OFF.
+  //   vtoOutfit.test.ts      deterministic regressions; injected provider.
+  //   vtoFeatureControl.ts   the nested default-OFF `outfit` control in the
+  //                          existing vto_generation row. No migration.
+  'supabase/functions/vto-generate/vtoOutfit.ts',
+  'supabase/functions/vto-generate/vtoOutfit.test.ts',
+  'supabase/functions/vto-generate/vtoFeatureControl.ts',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────

@@ -143,7 +143,57 @@ export interface VtoProviderInput {
   slot: VtoGarmentSlot;
   /** Canonical K Scan taxonomy token, e.g. 'top'. */
   canonicalCategory: string;
+  /**
+   * VTO Evolution 2.0 -- OUTFIT. The lower garment of a paired top + bottom
+   * outfit, submitted in the SAME provider request as the primary garment
+   * above (which is then always `slot: 'top'`). Present only when the
+   * orchestrator resolved a versioned outfit request AND the selected
+   * provider declares `outfitCapability.pairedTopBottom`. Absent for every
+   * single-garment request, so an adapter that predates outfits never sees it.
+   *
+   * Like the primary garment it arrives either as a remote https image (to be
+   * fetched through the adapter's one guarded fetch) or as an already
+   * validated inline JPEG, never both.
+   */
+  bottomGarment?: VtoProviderBottomGarment;
 }
+
+export interface VtoProviderBottomGarment {
+  /** Remote https garment image. Empty when `garmentDataUri` is supplied. */
+  garmentImageUrl: string;
+  garmentDataUri?: string;
+  /** Canonical K Scan taxonomy token, e.g. 'pants'. */
+  canonicalCategory: string;
+}
+
+/**
+ * What an adapter can honestly do with more than one garment. ABSENT MEANS
+ * NOTHING: an adapter that does not declare a capability is single-garment
+ * only, and an outfit request that needs one is refused before any
+ * reservation or paid call.
+ *
+ * `pairedTopBottom` -- one request carries an upper AND a lower garment.
+ * `bottomOnly`      -- one request carries ONLY a lower garment. Must never be
+ *                      faked by submitting an unrelated top the customer did
+ *                      not choose.
+ */
+export interface VtoProviderOutfitCapability {
+  pairedTopBottom: boolean;
+  bottomOnly: boolean;
+}
+
+// ─── Outfit contract (VTO Evolution 2.0, additive) ──────────────────────────
+
+/** The one outfit contract version this server understands. Any other value
+ *  is refused rather than guessed at. */
+export const VTO_OUTFIT_CONTRACT_VERSION = 1 as const;
+
+/** An outfit is one upper + one lower garment, or one full-body garment.
+ *  Two is therefore the most garments a request can honestly carry. */
+export const VTO_OUTFIT_MAX_GARMENTS = 2;
+
+/** The servable outfit shapes. */
+export type VtoOutfitShape = 'top' | 'full_body' | 'top_bottom' | 'bottom';
 
 export interface VtoProviderMedia {
   dataUri: string;
@@ -191,6 +241,8 @@ export type VtoProviderOutcome =
 
 export interface VtoProvider {
   readonly id: string;
+  /** Multi-garment capability. Absent = single-garment only. */
+  readonly outfitCapability?: VtoProviderOutfitCapability;
   generate(input: VtoProviderInput, options: { signal: AbortSignal; onTaskAccepted?: (taskId: string) => Promise<boolean> }): Promise<VtoProviderOutcome>;
   /** Poll an accepted task only; must not submit new billable work. */
   recover?(taskId: string, options: { signal: AbortSignal }): Promise<VtoProviderOutcome>;

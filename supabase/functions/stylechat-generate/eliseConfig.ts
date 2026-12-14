@@ -39,6 +39,17 @@ export interface EliseBackendFlags {
    * model call, no provider call and no storage.
    */
   completeTheLookV1: boolean;
+  /**
+   * VTO 2.1 "Style with my wardrobe" -- the fixed product-styling request is
+   * served by Complete the Look. Default OFF. Deterministic; adds no model call.
+   */
+  styleWithWardrobeV1: boolean;
+  /**
+   * VTO 2.1 Elise replacement intent -- Elise may suggest ONE closed replacement
+   * intent for the customer's active Try-On Studio look, validated here and
+   * re-validated by the client. Default OFF. Adds no model call.
+   */
+  vtoReplacementIntentV1: boolean;
   /** DR-2: allow owned dressing_room_item attachments (stable ID only). */
   dressingRoomAttachmentsV1: boolean;
   /** DR-2: allow shared_item / shared_room_item evidence attachments. */
@@ -194,6 +205,8 @@ export function readEliseBackendConfig(env: EnvReader): EliseBackendConfig {
       purchaseAdviceV1: parseBooleanEnv(env, 'ELISE_PURCHASE_ADVICE_V1_ENABLED', false),
       multiLookV1: parseBooleanEnv(env, 'ELISE_MULTI_LOOK_V1_ENABLED', false),
       completeTheLookV1: parseBooleanEnv(env, 'ELISE_COMPLETE_THE_LOOK_V1_ENABLED', false),
+      styleWithWardrobeV1: parseBooleanEnv(env, 'ELISE_STYLE_WITH_WARDROBE_V1_ENABLED', false),
+      vtoReplacementIntentV1: parseBooleanEnv(env, 'ELISE_VTO_REPLACEMENT_INTENT_V1_ENABLED', false),
       dressingRoomAttachmentsV1: parseBooleanEnv(
         env,
         'ELISE_DRESSING_ROOM_ATTACHMENTS_V1_ENABLED',
