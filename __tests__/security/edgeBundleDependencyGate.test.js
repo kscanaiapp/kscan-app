@@ -497,6 +497,17 @@ test('CLI judges a supplied bundle against a committed candidate: pass, tamper, 
     assert.equal(pass.status, 0, pass.stdout + pass.stderr);
     assert.match(pass.stdout, /PASS {2}demo-fn/);
 
+    // B42-GATE-01: a passing report carries the platform digest of exactly the
+    // judged bytes; a failing report yields no digest to deploy against.
+    const passReport = path.join(root, 'pass-report.json');
+    assert.equal(cli(['--root', root, '--function', FN, '--eszip', good, '--report', passReport]).status, 0);
+    const passed = JSON.parse(fs.readFileSync(passReport, 'utf8'));
+    assert.equal(lib.expectedEzbrFromReport(passed, FN), lib.ezbrSha256(fs.readFileSync(good)));
+    assert.notEqual(lib.expectedEzbrFromReport(passed, FN), passed.results[0].facts.bundleSha256, 'the artifact digest is not the raw eszip digest');
+    const failReport = path.join(root, 'fail-report.json');
+    assert.equal(cli(['--root', root, '--function', FN, '--eszip', bad, '--report', failReport]).status, 1);
+    assert.throws(() => lib.expectedEzbrFromReport(JSON.parse(fs.readFileSync(failReport, 'utf8')), FN), /verdict/);
+
     const tampered = cli(['--root', root, '--function', FN, '--eszip', bad]);
     assert.equal(tampered.status, 1, tampered.stdout + tampered.stderr);
     assert.match(tampered.stdout, /CONTENT_INTEGRITY/);
@@ -514,6 +525,54 @@ test('CLI judges a supplied bundle against a committed candidate: pass, tamper, 
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// ---------------------------------------------------------------- artifact digest (B42-GATE-01)
+
+test('the platform artifact digest is sha256 of EZBR + brotli(q6, lgwin 22) of the eszip', () => {
+  const zlib = require('node:zlib');
+  // Deterministic, not trivially compressible: quality and window both change the output.
+  const raw = Buffer.from(Array.from({ length: 3000 }, (_, i) =>
+    `${i} ${sha(String(i)).slice(0, (i % 61) + 3)} kscan\n`).join('').repeat(3));
+  const body = lib.ezbrBody(raw);
+  assert.equal(body.subarray(0, 4).toString('latin1'), 'EZBR');
+  assert.deepEqual(zlib.brotliDecompressSync(body.subarray(4)), raw, 'the body decompresses to the exact eszip');
+  // Known answer: any change to the magic, quality or window changes it, and
+  // the CLI 2.109.1 upload of a real bundle matched this derivation.
+  assert.equal(lib.ezbrSha256(raw), '9d862c8bcae0c3c23a9ff4d5287657c0aeba55328b95029cedc1bbb948f576df');
+  assert.equal(lib.ezbrSha256(raw), sha(Buffer.concat([Buffer.from('EZBR'), zlib.brotliCompressSync(raw, { params: {
+    [zlib.constants.BROTLI_PARAM_QUALITY]: 6, [zlib.constants.BROTLI_PARAM_LGWIN]: 22 } })])));
+  for (const [quality, lgwin] of [[5, 22], [7, 22], [11, 22], [6, 20], [6, 24]]) {
+    assert.notEqual(lib.ezbrSha256(raw), sha(Buffer.concat([Buffer.from('EZBR'), zlib.brotliCompressSync(raw, { params: {
+      [zlib.constants.BROTLI_PARAM_QUALITY]: quality, [zlib.constants.BROTLI_PARAM_LGWIN]: lgwin } })])), `q${quality} w${lgwin}`);
+  }
+  const flipped = Buffer.from(raw); flipped[100] ^= 1;
+  assert.notEqual(lib.ezbrSha256(flipped), lib.ezbrSha256(raw), 'one changed byte changes the digest');
+  for (const bad of [Buffer.alloc(0), 'not bytes', null]) assert.throws(() => lib.ezbrSha256(bad), /eszip bytes are required/);
+});
+
+test('the deploy digest is read only from a wholly passing report naming exactly that function', () => {
+  const digest = 'a'.repeat(64);
+  const ok = { tool: 'verify-edge-bundle-dependencies', verdict: 'PASS',
+    results: [{ functionName: FN, ok: true, problems: [], facts: { expectedEzbrSha256: digest } }] };
+  assert.equal(lib.expectedEzbrFromReport(ok, FN), digest);
+  const clone = () => JSON.parse(JSON.stringify(ok));
+  const cases = {
+    'no report': null,
+    'another tool': { ...clone(), tool: 'something-else' },
+    'failed verdict': { ...clone(), verdict: 'FAIL' },
+    'certification run': { ...clone(), verdict: 'CERTIFICATION_WRITTEN' },
+    'no results': { ...clone(), results: [] },
+    'a failing result': (() => { const r = clone(); r.results.push({ functionName: '(bundler)', ok: false }); return r; })(),
+    'another function only': (() => { const r = clone(); r.results[0].functionName = 'other-fn'; return r; })(),
+    'two results for the function': (() => { const r = clone(); r.results.push(clone().results[0]); return r; })(),
+    'no digest': (() => { const r = clone(); delete r.results[0].facts.expectedEzbrSha256; return r; })(),
+    'no facts': (() => { const r = clone(); delete r.results[0].facts; return r; })(),
+    'uppercase digest': (() => { const r = clone(); r.results[0].facts.expectedEzbrSha256 = 'A'.repeat(64); return r; })(),
+    'short digest': (() => { const r = clone(); r.results[0].facts.expectedEzbrSha256 = 'a'.repeat(63); return r; })(),
+    'digest with a newline': (() => { const r = clone(); r.results[0].facts.expectedEzbrSha256 = `${digest}\n`; return r; })(),
+  };
+  for (const [name, report] of Object.entries(cases)) assert.throws(() => lib.expectedEzbrFromReport(report, FN), Error, name);
 });
 
 // ---------------------------------------------------------------- workflow wiring
@@ -540,6 +599,17 @@ test('the governed production workflow runs the gate twice, before any write, wi
   for (const write of ['Apply one approved migration', 'Deploy function']) {
     assert.ok(names.indexOf('Re-verify deploy-bundle dependencies on the deploying runner') < names.indexOf(write), `gate precedes ${write}`);
   }
+  // B42-GATE-01: the deploying runner's gate exports the certified artifact
+  // digest and the deployer receives exactly that output.
+  const gate = deploy.steps.find((s) => s.name === 'Re-verify deploy-bundle dependencies on the deploying runner');
+  assert.equal(gate.id, 'deploy_bundle_gate');
+  assert.match(gate.run, /lib\.expectedEzbrFromReport\(report, process\.argv\[2\]\)/);
+  assert.match(gate.run, /"\$RUNNER_TEMP\/edge-bundle-gate-deploy\.json" "\$FN"\)"\n/);
+  assert.match(gate.run, /echo "expected_ezbr_sha256=\$\{EXPECTED_EZBR\}" >> "\$GITHUB_OUTPUT"/);
+  assert.match(gate.run, /^set -euo pipefail/);
+  const deployStep = deploy.steps.find((s) => s.name === 'Deploy function');
+  assert.equal(deployStep.env.EXPECTED_EZBR_SHA256, '${{ steps.deploy_bundle_gate.outputs.expected_ezbr_sha256 }}');
+  assert.match(deployStep.run, /node scripts\/deploy-production-function\.mjs/);
   assert.ok(deploy.needs.includes('source-validation'), 'deploy waits for source validation');
   assert.match(deploy.if, /needs\.source-validation\.result == 'success'/);
 });

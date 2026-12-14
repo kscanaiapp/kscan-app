@@ -4,8 +4,21 @@ import crypto from 'node:crypto';
 import ts from 'typescript';
 import { verifyCapture } from './function-bundle-capture.mjs';
 
-/** Bind the live downloaded bundle to the checked-out, approved source. */
-export function verifyCandidateIdentity({ captured, deployed, prior, sourceRoot, functionName, projectRef, verifyJwt, priorCapture }) {
+/**
+ * Bind the live downloaded bundle to the checked-out, approved source, and the
+ * deployed artifact to the bundle the deploy-bundle gate certified on this
+ * runner. The download is source only, so it cannot show npm content; the
+ * platform's `ezbr_sha256` is the digest of the whole uploaded artifact.
+ */
+export function verifyCandidateIdentity({ captured, deployed, prior, sourceRoot, functionName, projectRef, verifyJwt, priorCapture,
+  expectedEzbrSha256 }) {
+  // B42-GATE-01: no certified artifact digest, no identity.
+  if (typeof expectedEzbrSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(expectedEzbrSha256)) {
+    throw new Error('Certified artifact digest from the deploy-bundle gate is required');
+  }
+  if (deployed?.ezbr_sha256 !== expectedEzbrSha256) {
+    throw new Error('Deployed artifact digest differs from the bundle the deploy-bundle gate certified');
+  }
   const capture = JSON.parse(fs.readFileSync(captured.capture_path, 'utf8'));
   const root = path.join(path.dirname(captured.capture_path), 'files');
   const verified = verifyCapture({ capture, captureRoot: root,
@@ -50,6 +63,7 @@ export function verifyCandidateIdentity({ captured, deployed, prior, sourceRoot,
       priorCapture.tree_digest !== capture.tree_digest || priorCapture.ezbr_sha256 !== capture.ezbr_sha256)) {
     throw new Error('Unchanged deployment is not an exact same-source candidate');
   }
-  return { verified: true, tree_digest: capture.tree_digest, file_count: capture.file_count,
+  return { verified: true, artifact_digest_verified: true, expected_ezbr_sha256: expectedEzbrSha256,
+    tree_digest: capture.tree_digest, file_count: capture.file_count,
     entrypoint: capture.entrypoint, version, same_source_noop: Boolean(prior && version === previous) };
 }

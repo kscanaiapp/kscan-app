@@ -24,7 +24,12 @@ try {
   fs.cpSync(oldFiles, sourceRoot, { recursive: true });
   if (mode !== 'same-source') fs.writeFileSync(path.join(sourceRoot, 'scan-identify/index.ts'), 'Deno.serve(() => new Response("CANDIDATE"));');
   const prior = { slug: 'scan-identify', version: 172, verify_jwt: false, ezbr_sha256: 'b'.repeat(64), status: 'ACTIVE' };
-  const promoted = mode === 'changed-success' ? { ...prior, version: 173, ezbr_sha256: 'c'.repeat(64) } : prior;
+  const changed = mode === 'changed-success' || mode === 'artifact-mismatch';
+  const promoted = changed ? { ...prior, version: 173, ezbr_sha256: 'c'.repeat(64) } : prior;
+  // B42-GATE-01: the gate-certified artifact digest. artifact-mismatch deploys
+  // the approved source, but the platform reports a different artifact.
+  const expectedEzbr = mode === 'missing-digest' ? undefined
+    : mode === 'artifact-mismatch' ? 'e'.repeat(64) : promoted.ezbr_sha256;
   const makeCapture = (dir, files, live) => {
     const tree = lib.digestTree(files);
     const capture = lib.buildCaptureManifest({ functionName: 'scan-identify', projectRef: target, liveVersion: live.version,
@@ -37,13 +42,13 @@ try {
   const original = makeCapture(path.join(root, 'prior'), oldFiles, prior);
   const afterFiles = path.join(root, 'after/files');
   fs.mkdirSync(path.dirname(afterFiles), { recursive: true });
-  fs.cpSync(mode === 'changed-success' ? sourceRoot : oldFiles, afterFiles, { recursive: true });
+  fs.cpSync(changed ? sourceRoot : oldFiles, afterFiles, { recursive: true });
   const after = makeCapture(path.join(root, 'after'), afterFiles, promoted);
   const records = []; const calls = []; let inventories = 0; let captures = 0;
   const processStub = { env: { SUPABASE_ACCESS_TOKEN: 'fake', SUPABASE_PRODUCTION_PROJECT_REF: target,
     SUPABASE_PRODUCTION_URL: `https://${target}.supabase.co`, SUPABASE_PRODUCTION_ANON_KEY: 'fake-publishable',
     DEPLOY_FUNCTIONS: 'scan-identify', FUNCTION_NAME: 'scan-identify', EXPECTED_VERIFY_JWT: 'false',
-    GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' }, argv: [], execPath: process.execPath,
+    GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1', ...(expectedEzbr ? { EXPECTED_EZBR_SHA256: expectedEzbr } : {}) }, argv: [], execPath: process.execPath,
     cwd: () => root, exit: (code) => { throw new Error(`exit ${code}`); } };
   const context = vm.createContext({ process: processStub, Buffer, AbortController, setTimeout, clearTimeout,
     console: { log() {}, error() {}, warn() {} }, fetch: async () => new Response('ok'), Response });
@@ -81,12 +86,18 @@ try {
   let error = null;
   try { await main.namespace.probeMain(); } catch (failure) { error = failure.message; }
   const rollbacks = calls.filter((args) => args.some((arg) => String(arg).includes('rollback-production-function'))).length;
-  if (mode === 'stale-candidate') {
+  const deploys = calls.filter((args) => args[0] === 'functions' && args[1] === 'deploy').length;
+  if (mode === 'missing-digest') {
+    assert.match(error || '', /EXPECTED_EZBR_SHA256/);
+    assert.equal(deploys, 0); assert.equal(rollbacks, 0); assert.equal(calls.length, 0, 'refused before any Production call');
+    assert.equal(records.length, 0);
+  } else if (mode === 'stale-candidate' || mode === 'artifact-mismatch') {
     assert.match(error || '', /original bundle restored/);
     assert.equal(rollbacks, 1);
     const failure = records.find(({ obj }) => obj.rollback_required)?.obj;
     assert.equal(failure.ok, false); assert.equal(failure.rollback_succeeded, true);
     assert.equal(records.some(({ obj }) => obj.identity_verified === true), false);
+    assert.equal(deploys, 1);
   } else {
     assert.equal(error, null); assert.equal(rollbacks, 0);
     const success = records.find(({ obj }) => obj.identity_verified)?.obj;

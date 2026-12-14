@@ -33,6 +33,7 @@
  */
 
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 const SUPPORTED_MAGIC = new Set(['ESZIP2.3']);
 const CHECKSUM_NONE = 0;
@@ -53,6 +54,53 @@ const SUPPORTED_RUNTIME_ESZIP_VERSIONS = new Set(['2.0']);
 const ENTRY_KIND = { 0: 'module', 1: 'redirect', 2: 'npm' };
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+
+/*
+ * B42-GATE-01. `supabase functions deploy` (CLI 2.109.1) does not upload the
+ * eszip itself: it uploads `EZBR` followed by brotli(quality 6, window 22) of
+ * the eszip (content type application/vnd.denoland.eszip, observed against a
+ * local stand-in API), and the platform reports sha256 of that uploaded body
+ * as the function's `ezbr_sha256`. Deriving the same digest from the bundle
+ * this gate certified binds the platform-reported artifact to the certified
+ * bytes, npm content included, which the source-only download cannot do.
+ *
+ * Bundles of npm-bearing functions are reproducible on one Docker host but
+ * not across hosts, so the digest is only meaningful when derived on the
+ * runner that deploys. A brotli encoder change would make it differ too; the
+ * consumer fails closed in either case.
+ */
+const EZBR_MAGIC = Buffer.from('EZBR', 'latin1');
+const EZBR_BROTLI_PARAMS = Object.freeze({
+  [zlib.constants.BROTLI_PARAM_QUALITY]: 6,
+  [zlib.constants.BROTLI_PARAM_LGWIN]: 22,
+});
+
+function ezbrBody(eszipBytes) {
+  if (!Buffer.isBuffer(eszipBytes) || eszipBytes.length === 0) throw new TypeError('eszip bytes are required');
+  return Buffer.concat([EZBR_MAGIC, zlib.brotliCompressSync(eszipBytes, { params: EZBR_BROTLI_PARAMS })]);
+}
+
+/** The `ezbr_sha256` the platform reports for an upload of exactly these eszip bytes. */
+function ezbrSha256(eszipBytes) {
+  return sha256(ezbrBody(eszipBytes));
+}
+
+/**
+ * The certified artifact digest for one function, read from a gate report.
+ * Throws unless the whole report passed and names exactly one passing bundle
+ * for that function with a well-formed digest.
+ */
+function expectedEzbrFromReport(report, functionName) {
+  if (!report || report.tool !== 'verify-edge-bundle-dependencies') throw new Error('not a bundle gate report');
+  if (report.verdict !== 'PASS') throw new Error(`bundle gate verdict is ${JSON.stringify(report.verdict)}, not PASS`);
+  const results = Array.isArray(report.results) ? report.results : [];
+  if (!results.length || results.some((r) => !r || r.ok !== true)) throw new Error('bundle gate report has a failing result');
+  const matches = results.filter((r) => r.functionName === functionName);
+  if (matches.length !== 1) throw new Error(`bundle gate report has ${matches.length} results for ${functionName}`);
+  const digest = matches[0].facts && matches[0].facts.expectedEzbrSha256;
+  if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) throw new Error(`bundle gate report has no artifact digest for ${functionName}`);
+  return digest;
+}
 
 /**
  * The bundler stores EMITTED JavaScript for TypeScript modules and keeps the
@@ -610,6 +658,10 @@ function buildCertificationRecords(summariesByFunction) {
 module.exports = {
   BundleFormatError,
   buildCertificationRecords,
+  EZBR_BROTLI_PARAMS,
+  expectedEzbrFromReport,
+  ezbrBody,
+  ezbrSha256,
   METADATA_KEY,
   VERSION_KEY,
   evaluateBundle,

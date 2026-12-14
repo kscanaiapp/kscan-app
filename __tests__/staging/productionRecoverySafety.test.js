@@ -426,8 +426,16 @@ test('candidate identity rejects stale source, wrong metadata and entrypoint; ex
   const captured = { capture_path: path.join(f.original, 'capture.json') };
   const deployed = { version: 172, ezbr_sha256: 'b'.repeat(64), status: 'ACTIVE', verify_jwt: false };
   const input = { captured, deployed, prior: deployed, priorCapture: f.capture,
-    sourceRoot: approved, functionName: 'scan-identify', projectRef: production, verifyJwt: false };
+    sourceRoot: approved, functionName: 'scan-identify', projectRef: production, verifyJwt: false,
+    expectedEzbrSha256: 'b'.repeat(64) };
   assert.equal(verifyCandidateIdentity(input).same_source_noop, true);
+  // B42-GATE-01: the approved source is not enough; the deployed artifact must
+  // be the bundle the gate certified, and the digest is mandatory.
+  assert.throws(() => verifyCandidateIdentity({ ...input, expectedEzbrSha256: 'e'.repeat(64) }),
+    /Deployed artifact digest differs from the bundle the deploy-bundle gate certified/);
+  for (const missing of [undefined, null, '', 'B'.repeat(64), 'b'.repeat(63), `${'b'.repeat(64)}\n`]) {
+    assert.throws(() => verifyCandidateIdentity({ ...input, expectedEzbrSha256: missing }), /Certified artifact digest/);
+  }
   fs.writeFileSync(path.join(approved, 'scan-identify/handler.ts'), 'NEW APPROVED CANDIDATE');
   assert.throws(() => verifyCandidateIdentity(input), /differs from approved candidate/);
   fs.writeFileSync(path.join(approved, 'scan-identify/handler.ts'), f.sources['scan-identify/handler.ts']);
@@ -438,8 +446,12 @@ test('candidate identity rejects stale source, wrong metadata and entrypoint; ex
   assert.throws(() => verifyCandidateIdentity(input), /identity/);
   const next = { ...f.capture, live_version: 173, ezbr_sha256: 'c'.repeat(64) };
   fs.writeFileSync(captured.capture_path, JSON.stringify(next));
-  const nextInput = { ...input, deployed: { ...deployed, version: 173, ezbr_sha256: next.ezbr_sha256 } };
+  const nextInput = { ...input, deployed: { ...deployed, version: 173, ezbr_sha256: next.ezbr_sha256 },
+    expectedEzbrSha256: next.ezbr_sha256 };
   assert.equal(verifyCandidateIdentity(nextInput).same_source_noop, false);
+  assert.equal(verifyCandidateIdentity(nextInput).artifact_digest_verified, true);
+  // A changed deploy whose artifact is the PRIOR certified bundle is not this candidate.
+  assert.throws(() => verifyCandidateIdentity({ ...nextInput, expectedEzbrSha256: 'b'.repeat(64) }), /Deployed artifact digest differs/);
   fs.rmSync(path.join(f.original, 'files/_shared/config.json'));
   const { digestTree, verifyCapture } = await load('scripts/lib/function-bundle-capture.mjs');
   const tree = digestTree(path.join(f.original, 'files'));
@@ -472,7 +484,8 @@ test('type-only imports are erased by the bundler and are not required in the de
     expected: { functionName: 'scan-identify', productionRef: production } }).ok, true);
   const deployed = { version: 173, ezbr_sha256: capture.ezbr_sha256, status: 'ACTIVE', verify_jwt: false };
   assert.equal(verifyCandidateIdentity({ captured: { capture_path: capturePath }, deployed, prior: null, priorCapture: null,
-    sourceRoot: approved, functionName: 'scan-identify', projectRef: production, verifyJwt: false }).verified, true);
+    sourceRoot: approved, functionName: 'scan-identify', projectRef: production, verifyJwt: false,
+    expectedEzbrSha256: capture.ezbr_sha256 }).verified, true);
   // A runtime import of the same missing module is still refused.
   fs.writeFileSync(path.join(filesDir, 'scan-identify/handler.ts'), handler.replace('import type', 'import'));
   const runtimeTree = digestTree(filesDir);
@@ -495,7 +508,10 @@ test('ZAP baseline retains complete passive scan and reports while avoiding fail
 });
 
 test('actual deployment rejects stale candidate and rolls back; exact same source and changed approved candidate succeed', () => {
-  for (const mode of ['stale-candidate', 'same-source', 'changed-success']) {
+  // B42-GATE-01: a deployed artifact that is not the gate-certified bundle is
+  // rolled back even when its source matches, and no deployment starts
+  // without the certified digest.
+  for (const mode of ['stale-candidate', 'same-source', 'changed-success', 'artifact-mismatch', 'missing-digest']) {
     const result = spawnSync(process.execPath, ['--experimental-vm-modules',
       path.join(ROOT, '__tests__/helpers/productionDeployMainProbe.mjs'), ROOT, mode], { encoding: 'utf8' });
     assert.equal(result.status, 0, `${mode}: ${result.stdout}\n${result.stderr}`);
