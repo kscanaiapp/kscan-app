@@ -90,6 +90,15 @@ function ezbrSha256(eszipBytes) {
  * Throws unless the whole report passed and names exactly one passing bundle
  * for that function with a well-formed digest.
  */
+function assertDeployReport(report, sha, invocation) {
+  if (!/^[a-f0-9]{40}$/.test(sha || '') || report?.candidate?.ok !== true || report.candidate.sha !== sha) {
+    throw new Error('Bundle gate candidate differs from the deploying checkout');
+  }
+  if (!/^[a-f0-9]{64}$/.test(invocation || '') || report.invocation !== invocation) {
+    throw new Error('Bundle gate report is not from this deployment invocation');
+  }
+}
+
 function expectedEzbrFromReport(report, functionName) {
   if (!report || report.tool !== 'verify-edge-bundle-dependencies') throw new Error('not a bundle gate report');
   if (report.verdict !== 'PASS') throw new Error(`bundle gate verdict is ${JSON.stringify(report.verdict)}, not PASS`);
@@ -659,6 +668,7 @@ module.exports = {
   BundleFormatError,
   buildCertificationRecords,
   EZBR_BROTLI_PARAMS,
+  assertDeployReport,
   expectedEzbrFromReport,
   ezbrBody,
   ezbrSha256,

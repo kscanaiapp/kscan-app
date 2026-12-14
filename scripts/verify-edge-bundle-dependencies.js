@@ -187,6 +187,7 @@ function main() {
     bundler: certification.bundler,
     governedSupabaseJsVersion: GOVERNED_VERSION,
     candidate: null,
+    invocation: process.env.BUNDLE_GATE_INVOCATION || null,
     results: [],
     verdict: 'FAIL',
   };

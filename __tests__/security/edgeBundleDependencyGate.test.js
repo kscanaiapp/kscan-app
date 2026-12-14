@@ -602,6 +602,8 @@ test('the governed production workflow runs the gate twice, before any write, wi
   // B42-GATE-01: the deploying runner's gate exports the certified artifact
   // digest and the deployer receives exactly that output.
   const gate = deploy.steps.find((s) => s.name === 'Re-verify deploy-bundle dependencies on the deploying runner');
+  assert.match(gate.run, /BUNDLE_GATE_INVOCATION=".*openssl rand -hex 32/);
+  assert.ok(gate.run.includes('lib.assertDeployReport(report, process.env.GITHUB_SHA, process.env.BUNDLE_GATE_INVOCATION); process.stdout.write('));
   assert.equal(gate.id, 'deploy_bundle_gate');
   assert.match(gate.run, /lib\.expectedEzbrFromReport\(report, process\.argv\[2\]\)/);
   assert.match(gate.run, /"\$RUNNER_TEMP\/edge-bundle-gate-deploy\.json" "\$FN"\)"\n/);
@@ -639,4 +641,15 @@ test('the committed certification covers every governed function with the govern
       assert.equal(record.npmContent, null);
     }
   }
+});
+
+test('deploy report must belong to the current commit and invocation', () => {
+  const sha = '1'.repeat(40);
+  const invocation = '2'.repeat(64);
+  const report = { candidate: { ok: true, sha }, invocation };
+  lib.assertDeployReport(report, sha, invocation);
+  assert.throws(() => lib.assertDeployReport(report, '3'.repeat(40), invocation), /candidate/);
+  assert.throws(() => lib.assertDeployReport(report, sha, '4'.repeat(64)), /invocation/);
+  assert.throws(() => lib.assertDeployReport({}, sha, invocation), /candidate/);
+  assert.throws(() => lib.assertDeployReport({ candidate: report.candidate }, sha), /invocation/);
 });
