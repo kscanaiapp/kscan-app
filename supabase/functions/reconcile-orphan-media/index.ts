@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { createClient } = await import('npm:@supabase/supabase-js@2');
+    const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
     const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
       auth: { autoRefreshToken: false, persistSession: false },
     });

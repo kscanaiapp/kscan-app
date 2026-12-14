@@ -10,7 +10,7 @@
 // Fails closed: any authentication or account-state lookup failure denies the
 // request rather than defaulting to allow.
 
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.105.4';
 import { generateRequestId } from './errors.ts';
 
 export type AccountStatus = 'active' | 'pending_deletion' | 'locked';

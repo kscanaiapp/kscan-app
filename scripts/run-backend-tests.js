@@ -104,7 +104,37 @@ const GOVERNED = [
   '_shared',
 ];
 
-const requested = process.argv.slice(2);
+/**
+ * Governed backend dependency lock (Build 42 dependency reproducibility repair).
+ *
+ * The suite runs against a COMMITTED, FROZEN lockfile so that every checkout
+ * and every CI run resolves the same backend dependency graph. Without it the
+ * graph floated: a floating `npm:@supabase/supabase-js@2` resolved to the
+ * registry's latest when its function was tested alone, but was de-duplicated
+ * onto the exact `@2.105.4` pins when the whole suite ran, so the same test
+ * could pass or fail depending only on which other files shared the graph.
+ *
+ *   - `--frozen`: a run may never write the lock. A resolution the lock does
+ *     not already record fails the run ("The lockfile is out of date") instead
+ *     of silently updating it, so dependency drift needs a reviewed change.
+ *   - The lock is NOT the repository-root `deno.lock`. That path stays an
+ *     ignored per-run artifact (see .gitignore): ad-hoc `deno check` runs and
+ *     the pinned workflow commands still write it, and a tracked file they
+ *     modified would trip verify-backend-authority.js's AUTHORITY_TREE_DIRTY
+ *     deploy preflight.
+ *   - `DENO_NO_PACKAGE_JSON=1`: the root package.json is the MOBILE app's
+ *     dependency authority (npm + package-lock.json). Letting Deno read it
+ *     would copy every mobile dependency range into this lock, so any mobile
+ *     dependency change would fail the backend suite. Backend code imports
+ *     only explicit `npm:` / `jsr:` / URL specifiers, never package.json
+ *     bare names (scripts/check-supabase-js-pins.js guards the Supabase pin).
+ *
+ * `--update-lock` is the only way to rewrite it: an explicit, reviewed act.
+ */
+const BACKEND_LOCK = 'config/deno-backend.lock';
+const args = process.argv.slice(2);
+const updateLock = args.includes('--update-lock');
+const requested = args.filter((arg) => arg !== '--update-lock');
 const targets = requested.length > 0 ? requested : GOVERNED;
 
 const found = [];
@@ -166,10 +196,17 @@ if (found.length === 0) {
   process.exit(1);
 }
 
-const result = spawnSync('deno', ['test', '--allow-read', '--allow-env', '--allow-run=deno', ...found], {
+if (!updateLock && !fs.existsSync(path.join(ROOT, BACKEND_LOCK))) {
+  console.error(`Governed backend lock ${BACKEND_LOCK} is missing — refusing to resolve an unlocked graph.`);
+  process.exit(1);
+}
+console.log(`Dependency lock: ${BACKEND_LOCK} (${updateLock ? 'UPDATING — review the diff' : 'frozen'})`);
+
+const lockArgs = [`--lock=${BACKEND_LOCK}`, updateLock ? '--frozen=false' : '--frozen'];
+const result = spawnSync('deno', ['test', '--allow-read', '--allow-env', '--allow-run=deno', ...lockArgs, ...found], {
   cwd: ROOT,
   stdio: 'inherit',
-  env: process.env,
+  env: { ...process.env, DENO_NO_PACKAGE_JSON: '1' },
   shell: process.platform === 'win32',
 });
 

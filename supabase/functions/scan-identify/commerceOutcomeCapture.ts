@@ -7,7 +7,7 @@
  *   tokens, emails, full user/session/digest IDs, product/image/purchase URLs
  */
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.105.4';
 import {
   COMMERCE_OUTCOME_CAPTURE_TIMEOUT_MS,
   COMMERCE_OUTCOME_CAPTURE_VERSION,

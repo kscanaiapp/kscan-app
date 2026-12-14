@@ -13,7 +13,7 @@ import {
   readAppConfigFlagState,
   resolveDeletionWorkerMode,
 } from '../_shared/deletion/workerMode.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.105.4';
 import {
   USER_DATA_RESOURCES,
   STORAGE_RESOURCES,

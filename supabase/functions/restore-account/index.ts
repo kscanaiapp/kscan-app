@@ -8,7 +8,7 @@ import {
   sendRestorationEmail,
   shortUserId,
 } from '../_shared/deletion/common.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.105.4';
 
 function env(name: string) {
   const value = Deno.env.get(name);

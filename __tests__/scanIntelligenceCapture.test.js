@@ -38,7 +38,7 @@ function loadModule() {
     module: mod,
     Deno: { env: { get: (k) => ENV[k] } },
     require: (id) => {
-      if (id === 'npm:@supabase/supabase-js@2') return { createClient };
+      if (id === 'npm:@supabase/supabase-js@2.105.4') return { createClient };
       if (id.startsWith('node:')) return require(id);
       throw new Error(`Unexpected require: ${id}`);
     },

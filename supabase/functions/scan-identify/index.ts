@@ -180,7 +180,7 @@ import {
 } from './scannerQualityGate.ts';
 import { resolveVri03Flags } from '../_shared/vri03/scanImprovementsFlag.ts';
 import { withVri03Instruction, withVri03SelectedItemSchema } from './vri03ScanImprovements.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.105.4';
 
 /** Appended to vision/text prompts when quality tune is enabled. Response shape unchanged. */
 const QUALITY_TUNE_PROMPT_ADDENDUM = `

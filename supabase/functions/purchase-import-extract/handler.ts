@@ -108,7 +108,7 @@ export interface PurchaseImportDeps {
 }
 
 async function userClient(accessToken: string) {
-  const { createClient } = await import('npm:@supabase/supabase-js@2');
+  const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
   return createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -153,7 +153,7 @@ export const defaultPurchaseImportDeps: PurchaseImportDeps = {
   },
   settle: async (actorId, reservationId, billable) => {
     try {
-      const { createClient } = await import('npm:@supabase/supabase-js@2');
+      const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
       const client = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
         auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
       });

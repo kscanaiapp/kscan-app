@@ -132,4 +132,10 @@ assets/stylist-avatars/portraits/raw/
 # AUTHORITY_TREE_DIRTY condition scripts/verify-backend-authority.js refuses
 # to deploy from ("what would be deployed is not attributable to any commit").
 # Running the governed backend suite must not block the deploy preflight.
+#
+# This root file is still NOT the dependency pin. The governed backend graph is
+# locked by the COMMITTED config/deno-backend.lock, which scripts/
+# run-backend-tests.js uses with --frozen (it never writes it) and without the
+# mobile package.json; scripts/check-supabase-js-pins.js guards it. Keep this
+# per-run root artifact ignored.
 deno.lock

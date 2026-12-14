@@ -200,7 +200,7 @@ function isRequestSourceViolation(detail: string): boolean {
  */
 async function banAuthUserImpl(userId: string, duration: string): Promise<boolean> {
   try {
-    const { createClient } = await import('npm:@supabase/supabase-js@2');
+    const { createClient } = await import('npm:@supabase/supabase-js@2.105.4');
     const admin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',

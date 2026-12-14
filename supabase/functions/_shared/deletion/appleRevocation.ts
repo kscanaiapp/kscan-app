@@ -71,9 +71,10 @@ export interface FunctionsInvokeClient {
  * the Authorization header as "reserved for the signed-in user's JWT", and
  * from 2.111.0 onward a new-format API key (`sb_publishable_…` / `sb_secret_…`)
  * is deliberately NOT sent as a Bearer token when the client has no session --
- * only the `apikey` header is. Because the Edge worker imports
- * `npm:@supabase/supabase-js@2` (a floating major with no lockfile), it
- * crossed that boundary without any source change, the nested call started
+ * only the `apikey` header is. Because the Edge worker then imported a
+ * floating supabase-js major with no lockfile (now pinned exactly; see
+ * scripts/check-supabase-js-pins.js), it crossed that boundary without any
+ * source change, the nested call started
  * arriving unauthenticated, apple-revoke-credential answered 403, and every
  * purge -- including for accounts that have no Apple credential at all --
  * dead-ended in `apple_revocation_blocked:failed`.
