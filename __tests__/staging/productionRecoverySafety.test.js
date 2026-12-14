@@ -555,3 +555,21 @@ test('option-c-confirmation reachable probe: only its own 405 invalid_request pa
   });
   assert.equal(other.ok, false, 'other functions still require a 2xx OPTIONS');
 });
+
+test('restored source cannot certify a missing or different executable', async (t) => {
+  const { capture } = await fixture(t, false);
+  const { matchesRestoredArtifact } = await load('scripts/rollback-production-function.mjs');
+  const restored = { ...capture, ok: true, live_version: capture.live_version + 2 };
+  assert.equal(matchesRestoredArtifact(capture, restored), true);
+  for (const change of [
+    { ezbr_sha256: 'c'.repeat(64) }, { ezbr_sha256: undefined }, { status: 'FAILED' },
+    { function_name: 'other' }, { target: 'other' }, { live_version: 1 },
+    { verify_jwt: true }, { tree_digest: 'different' }, { ok: false },
+  ]) {
+    assert.equal(matchesRestoredArtifact(capture, { ...restored, ...change }), false);
+  }
+  const malformed = { ...restored, ezbr_sha256: 'invalid' };
+  assert.equal(matchesRestoredArtifact(malformed, malformed), false);
+  const script = fs.readFileSync('scripts/rollback-production-function.mjs', 'utf8');
+  assert.ok(script.includes('if (!matchesRestoredArtifact(capture, restoredCapture))'));
+});
