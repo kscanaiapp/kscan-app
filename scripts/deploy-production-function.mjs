@@ -22,6 +22,9 @@
  *   DEPLOY_FUNCTIONS            (exactly one function name)
  *   FUNCTION_NAME               (must match DEPLOY_FUNCTIONS)
  *   EXPECTED_VERIFY_JWT         (true|false)
+ *   EXPECTED_EZBR_SHA256        (B42-GATE-01: the artifact digest the deploy-bundle
+ *                               gate derived from the bundle it certified on this
+ *                               runner; the deployed ezbr_sha256 must equal it)
  */
 
 import fs from 'node:fs';
@@ -159,6 +162,12 @@ async function main() {
   if (!fnName) fail('FUNCTION_NAME / DEPLOY_FUNCTIONS is required (exactly one function)');
   if (allowList.length !== 1) fail('DEPLOY_FUNCTIONS must contain exactly one function name');
   if (allowList[0] !== fnName) fail(`FUNCTION_NAME ${fnName} does not match DEPLOY_FUNCTIONS ${allowList[0]}`);
+  // B42-GATE-01: refuse before any Production read or write without the
+  // certified artifact digest; it is checked against the deployed function.
+  const expectedEzbrSha256 = String(process.env.EXPECTED_EZBR_SHA256 || '').trim();
+  if (!/^[a-f0-9]{64}$/.test(expectedEzbrSha256)) {
+    fail('EXPECTED_EZBR_SHA256 (the deploy-bundle gate artifact digest from this runner) is required');
+  }
 
   if (process.env.SKIP_PRODUCTION_PREFLIGHT !== 'true') {
     execFileSync(process.execPath, [
@@ -295,7 +304,7 @@ async function main() {
         url: process.env.SUPABASE_PRODUCTION_URL, anonKey: process.env.SUPABASE_PRODUCTION_ANON_KEY, verifyJwt });
       const candidateIdentity = verifyCandidateIdentity({ captured: runPrivateCapture(fnName), deployed, prior,
         functionName: fnName, projectRef: PRODUCTION_PROJECT_REF, verifyJwt,
-        sourceRoot: path.join(process.cwd(), 'supabase', 'functions'),
+        sourceRoot: path.join(process.cwd(), 'supabase', 'functions'), expectedEzbrSha256,
         priorCapture: capturePath ? JSON.parse(fs.readFileSync(capturePath, 'utf8')) : null });
       const identityVerified = candidateIdentity.verified;
 
@@ -311,6 +320,7 @@ async function main() {
         new_source_commit: commit,
         new_source_hash: sourceHash,
         new_bundle_hash: deployedBundleHash,
+        expected_bundle_hash: expectedEzbrSha256,
         bundle_hash_verifiable: bundleHashVerifiable,
         bundle_hash_changed: bundleHashChanged,
         deployment_timestamp: new Date().toISOString(),

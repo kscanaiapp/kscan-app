@@ -28,8 +28,12 @@
  * LIMITATION (recorded, not hidden): `supabase functions deploy` re-bundles on
  * its own after this gate. This gate proves what the governed bundler produces
  * from this exact source at gate time, on the same runner, immediately before
- * deploy. It does not prove the uploaded artifact is byte-identical to the
- * verified one.
+ * deploy. On its own it does not prove the uploaded artifact is byte-identical
+ * to the verified one. For that, each passing result reports
+ * facts.expectedEzbrSha256: the `ezbr_sha256` the platform reports for an
+ * upload of exactly the certified bundle (B42-GATE-01). The Production deployer
+ * requires the deployed function's digest to equal it, after the upload, and
+ * restores the captured prior bundle when it does not.
  *
  * Exit codes: 0 pass, 1 verification failure, 2 usage error, 3 tooling failure.
  */
@@ -183,6 +187,7 @@ function main() {
     bundler: certification.bundler,
     governedSupabaseJsVersion: GOVERNED_VERSION,
     candidate: null,
+    invocation: process.env.BUNDLE_GATE_INVOCATION || null,
     results: [],
     verdict: 'FAIL',
   };
@@ -190,7 +195,7 @@ function main() {
     report.finished = new Date().toISOString();
     if (args.report) fs.writeFileSync(args.report, `${JSON.stringify(report, null, 2)}\n`);
     for (const r of report.results) {
-      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.functionName}${r.facts ? `  bundle ${r.facts.bundleSha256}  npm ${JSON.stringify(r.facts.npmPackages)}` : ''}`);
+      console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.functionName}${r.facts ? `  bundle ${r.facts.bundleSha256}  ezbr ${r.facts.expectedEzbrSha256}  npm ${JSON.stringify(r.facts.npmPackages)}` : ''}`);
       for (const p of r.problems || []) console.log(`      ${p.code}: ${p.detail}`);
     }
     console.log(`Bundle dependency gate: ${report.verdict} (${report.results.filter((r) => r.ok).length}/${report.results.length} functions passed)`);
@@ -232,8 +237,10 @@ function main() {
       file = built.file;
     }
     let summary;
+    let bytes;
     try {
-      summary = lib.summarizeBundle(lib.parseEszip(fs.readFileSync(file)));
+      bytes = fs.readFileSync(file);
+      summary = lib.summarizeBundle(lib.parseEszip(bytes));
     } catch (error) {
       result.problems.push({ code: error.code || 'EVIDENCE_MISSING', detail: `bundle could not be read: ${error.message}` });
       continue;
@@ -248,7 +255,7 @@ function main() {
       manifestFunction: manifestFunctions.get(fn),
       candidateFileSha256: fileDigests(root, lib.localRepoPaths(summary, fn)),
     });
-    result.facts = verdict.facts;
+    result.facts = { ...verdict.facts, expectedEzbrSha256: lib.ezbrSha256(bytes) };
     // In re-certification mode only the certification record itself may be
     // absent; every lock, version, source and evidence check still applies.
     result.problems = args.write ? verdict.problems.filter((p) => p.code !== 'FUNCTION_NOT_CERTIFIED') : verdict.problems;
