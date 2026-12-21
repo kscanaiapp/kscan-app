@@ -269,6 +269,34 @@ test('guard: authorization is per-path, not per-directory-of-the-repo', () => {
  * we're fine" -- resolveScopeMode returns FAIL for that on an enforcing lane,
  * and this asserts on it.
  */
+// Owner approved only these 18 unchanged #802/#803 Git blobs for consolidation.
+// Compare the candidate tree, never the mutable worktree or a directory prefix.
+const consolidatedEvidence = new Map([
+  ['supabase/functions/stylechat-generate/eliseCommerceTools.ts', 'a8dab19846f5a09ae80b10b3667d9e4ffba60370'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitCommerceRanking.ts', '116f160e303dbe04b9a2ff181dc83b450fccc920'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitComposition.ts', '00b2463825eee70f45802d5e163c220b184a8cd0'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitIntelligence.handler.test.ts', '36f51ad491fd1eb0839d0d1bb74a99779e3ce657'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitIntelligence.test.ts', '6ad236d6fb7fcba1fba126fd1382726146bb91ef'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitIntelligence.ts', '6a3e93abadf5e602d2765d3e5f7e7acbaaa5f56b'], // #802
+  ['supabase/functions/stylechat-generate/eliseOutfitIntelligenceTypes.ts', '2164dcc9e9fac5c6174244737543d0530d7e5184'], // #802
+  ['supabase/functions/stylechat-generate/eliseWardrobeInvestment.ts', 'a5afde9a39c2ccab1c7d157067cb30765b6c01ba'], // #802
+  ['supabase/functions/scan-identify/attributeRankingV2.ts', 'a5f04f7308c6fcc44a94b8c4b80720cec970d1b2'], // #803
+  ['supabase/functions/scan-identify/contextualIntelligenceV2.test.ts', '10dc7731a35989b5173a0d9a6722fe1635dea1a6'], // #803
+  ['supabase/functions/scan-identify/contextualIntelligenceV2.ts', 'b83adabf53ee330fd761f95522cca1c5bcc5c4bd'], // #803
+  ['supabase/functions/scan-identify/contextualIntelligenceV2.wiring.test.ts', '3b3c3c63f23086641bb769094ea5d48562cc3622'], // #803
+  ['supabase/functions/scan-identify/contextualIntelligenceV2Config.ts', 'b91dacd09f35562296d7f42eae11d2994df00766'], // #803
+  ['supabase/functions/scan-identify/discoveryIntentV2.ts', '64c836aefdf80ee9859c33c71c26faca049fc14e'], // #803
+  ['supabase/functions/scan-identify/fashionAttributesV2.ts', 'a23b6d552debace963ec44e39887afebc8475e5b'], // #803
+  ['supabase/functions/scan-identify/index.ts', '5867fa13f88a742a17c5ce6c8529d5240f3e1958'], // #803
+  ['supabase/functions/scan-identify/outfitContextV2.ts', '7af3909c2293491e1114c76eec756d0871632f81'], // #803
+  ['supabase/functions/scan-identify/scanContextTokenV2.ts', '73220aa476680d50da89fd44dba89b22a066223d'], // #803
+]);
+function matchesConsolidatedBlob(file) {
+  const blob = consolidatedEvidence.get(file);
+  return !!blob && require('node:child_process').execFileSync('git', ['rev-parse', 'HEAD:' + file],
+    { encoding: 'utf8' }).trim() === blob;
+}
+
 function changedPathsForThisLane(t) {
   const mode = guard.resolveScopeMode();
 
@@ -312,7 +340,7 @@ test('guard: generative backend stays read-only outside exact owner-approved pat
 
   const forbiddenBackendTouches = changed.filter(
     (file) =>
-      (file.startsWith('supabase/') && !BUILD35_AUTHORIZED_BACKEND_PATHS.has(file)) ||
+      (file.startsWith('supabase/') && !BUILD35_AUTHORIZED_BACKEND_PATHS.has(file) && !matchesConsolidatedBlob(file)) ||
       file === 'app.json',
   );
   assert.deepEqual(

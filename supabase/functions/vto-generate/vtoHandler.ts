@@ -251,7 +251,30 @@ function normalizeRequestId(value: unknown): string {
   return 'unlabelled';
 }
 
+// Short-lived proof of review, never a spending credential. Use a dedicated
+// deployment key so a new isolate can recheck the same plan. No server state.
+async function bindReview(
+  secret: string, actor: string, body: Record<string, unknown>, plan: VtoGenerationPlan,
+  provider: string, expires: number, proof?: string,
+) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const data = encoder.encode(JSON.stringify([
+    'vto-review-v1', actor, expires, provider, body.requestId, body.requestGeneration,
+    body.origin, body.person, body.garment, body.outfit, body.reviewContext,
+    plan.telemetryCategory, plan.telemetrySlot, plan.idempotencyProductRef, plan.idempotencyMedia,
+  ]));
+  if (proof !== undefined) {
+    if (!/^[a-f0-9]{64}$/.test(proof)) return false;
+    return crypto.subtle.verify('HMAC', key, Uint8Array.from(proof.match(/../g)!, v => parseInt(v, 16)), data);
+  }
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, data)),
+    n => n.toString(16).padStart(2, '0')).join('');
+}
+
 export interface VtoHandlerDeps {
+  reviewKey?: () => string | undefined;
   resolveOwnedVtoGarment: typeof resolveOwnedVtoGarment;
   resolveUserSuppliedVtoGarment: typeof resolveUserSuppliedVtoGarment;
   requireUser: typeof requireUser;
@@ -273,6 +296,7 @@ export const defaultVtoHandlerDeps: VtoHandlerDeps = {
   requireUser,
   assertAccountActive,
   readVtoFeatureConfig,
+  reviewKey: () => Deno.env.get('VTO_REVIEW_SIGNING_KEY'),
   resolveVtoEntitlement,
   resolveVtoProvider,
   reserveVtoGeneration,
@@ -376,8 +400,8 @@ export async function handleVtoRequest(
     if (config.integratedIntelligenceV1 !== true) {
       return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'intelligence_control' });
     }
-    const allowed = ['requestId', 'origin', 'person', 'garment', 'outfit', 'requestGeneration', 'consentConfirmed',
-      ...(preview ? ['intentText', 'replacementIntent'] : ['confirmedV1'])];
+    const allowed = ['requestId', 'origin', 'person', 'garment', 'outfit', 'requestGeneration', 'consentConfirmed', 'reviewContext',
+      ...(preview ? ['intentText', 'replacementIntent'] : ['confirmedV1', 'reviewExpires', 'reviewProof'])];
     if (Object.keys(body).some(key => !allowed.includes(key)) || (!preview && body.confirmedV1 !== true)) {
       return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'intelligence_shape' });
     }
@@ -595,7 +619,22 @@ export async function handleVtoRequest(
     const problem = proposal.invalid ?? (!proposal.intent ? 'invalid_garment_input' : null);
     if (problem) return json({ requestId, status: 'failed',
       error: { code: problem, retryable: false, recovery: recovery(problem) } }, 400);
-    if (preview) return json({ requestId, status: 'prepared', intelligence: proposal });
+    const key = deps.reviewKey?.();
+    if (!key || key.length < 32) {
+      return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'review_unavailable' });
+    }
+    const now = Date.now();
+    if (preview) {
+      const reviewExpires = now + 120_000;
+      const reviewProof = await bindReview(key, authUser.id, body, plan, selection.provider.id, reviewExpires);
+      return json({ requestId, status: 'prepared', intelligence: proposal, reviewExpires, reviewProof });
+    }
+    const { reviewExpires, reviewProof } = body;
+    if (typeof reviewExpires !== 'number' || !Number.isSafeInteger(reviewExpires) ||
+        reviewExpires <= now || reviewExpires > now + 120_000 || typeof reviewProof !== 'string' ||
+        !(await bindReview(key, authUser.id, body, plan, selection.provider.id, reviewExpires, reviewProof))) {
+      return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'review_changed' });
+    }
     // Only the existing success responses include extras, including receipt recovery.
     plan.responseExtras.intelligence = resultContext(proposal);
   }

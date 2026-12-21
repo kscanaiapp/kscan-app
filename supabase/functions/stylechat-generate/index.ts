@@ -156,6 +156,10 @@ import {
   type OutfitIntelligenceBuild,
   validateOutfitIntelligence,
 } from './eliseOutfitIntelligence.ts';
+import { selectedLook } from '../vto-generate/vtoHandoffs.ts';
+import { readVtoFeatureConfig } from '../vto-generate/vtoFeatureControl.ts';
+import { resolveVtoGarmentSlot, toCanonicalVtoCategory } from '../vto-generate/vtoEligibility.ts';
+import { VTO_SLOT_BY_ROLE, asOutfitRole } from './eliseOutfitComposition.ts';
 import { plannerOutfitContextFor } from './eliseOutfitCommerceRanking.ts';
 import { buildTrustedServerContext } from '../_shared/aiSecurity/promptEnvelope.ts';
 import type { EliseOutfitIntelligence } from './eliseOutfitIntelligenceTypes.ts';
@@ -3707,6 +3711,11 @@ Deno.serve(async (req) => {
    * not fall back, and the payload validates against the closed contract and
    * this turn's authorized evidence. Otherwise absent (fail closed).
    */
+  // Explicitly capable consumers only. Never resolve media or spend here.
+  const wantsReview = req.headers.get(CLIENT_CAPABILITIES_HEADER)?.split(',').some(v => v.trim() === 'vto-review-v1');
+  const reviewConfig = outfitFinal && wantsReview && !usedFallback &&
+      clientAdvertisesOutfitIntelligence(req.headers.get(CLIENT_CAPABILITIES_HEADER))
+    ? await readVtoFeatureConfig().catch(() => null) : null;
   function outfitIntelligenceResponseFields(): Record<string, unknown> {
     if (!outfitFinal || !outfitBuild || usedFallback) return {};
     if (!config.flags.advancedOutfitIntelligenceV1) return {};
@@ -3725,7 +3734,34 @@ Deno.serve(async (req) => {
       validation: verdict.ok ? 'ok' : verdict.reason,
     }));
     if (!verdict.ok) return {};
+    // Offer references only. The user still selects exactly one option, and
+    // vto-generate resolves its sources again on both preview and confirmation.
+    const advice = outfitFinal;
+    const owned = outfitBuild.internal.ownedIds;
+    const controls = reviewConfig?.outfit;
+    const products = oc01?.clientPayload?.status === 'ready' ? oc01.clientPayload.products : [];
+    const reviewOptions = reviewConfig?.enabled && reviewConfig.integratedIntelligenceV1 && controls?.enabled
+      ? advice.looks.flatMap(look => {
+        const cards: (number | null)[] = [null, ...look.commerceAlternatives.map(a => a.cardNumber)];
+        return cards.flatMap(card => {
+          const option = selectedLook(advice, look.lookId, card, controls, id => {
+            const piece = look.components.find(c => c.candidateId === id);
+            if (!piece?.vtoSlot || !owned.has(id) || !id.startsWith('closet:')) return null;
+            return { slot: piece.vtoSlot, garment: { candidateId: id } };
+          }, (number, role) => {
+            const product = products.find(p => p.number === number);
+            const key = asOutfitRole(role);
+            const slot = key && VTO_SLOT_BY_ROLE[key];
+            const category = product && toCanonicalVtoCategory(product.title);
+            if (!slot || !category || !product?.imageUrl || resolveVtoGarmentSlot(category) !== slot) return null;
+            return { slot, garment: { cardNumber: number, category } };
+          });
+          return option?.outfit ? [{ lookId: look.lookId, card, contextOnly: option.contextOnly,
+            pieces: option.outfit.garments.map(p => ({ slot: p.slot, ...p.garment })) }] : [];
+        });
+      }) : null;
     return {
+      ...(reviewOptions ? { outfitReviewOptions: reviewOptions } : {}),
       outfitIntelligenceContractVersion: outfitFinal.contractVersion,
       outfitIntelligence: outfitFinal,
     };

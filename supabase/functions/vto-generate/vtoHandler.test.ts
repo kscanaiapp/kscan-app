@@ -64,6 +64,7 @@ function post(body: unknown, headers: Record<string, string> = {}): Request {
 
 function deps(overrides: Partial<VtoHandlerDeps> = {}): Partial<VtoHandlerDeps> {
   return {
+    reviewKey: () => 'fixture-only-review-secret'.repeat(2),
     requireUser: () => Promise.resolve({ id: USER_ID, accessToken: 'token', isAnonymous: false }),
     assertAccountActive: () => Promise.resolve(),
     readVtoFeatureConfig: () => Promise.resolve(ENABLED_CONFIG),
@@ -720,13 +721,24 @@ Deno.test('V1 explicit generation retains one reservation, dispatch and settleme
   let reserves = 0, dispatches = 0, completes = 0;
   const mock = createMockVtoProvider({ latencyMs: 0 });
   const base = deps();
-  const response = await handleVtoRequest(post({ ...selectionV1, confirmedV1: true }), {
+  const observed = deps({
     ...base, readVtoFeatureConfig: async () => enhancedConfig,
     reserveVtoGeneration: (...args) => { reserves++; return base.reserveVtoGeneration!(...args); },
     completeVtoGeneration: (...args) => { completes++; return base.completeVtoGeneration!(...args); },
     resolveVtoProvider: () => ({ ok: true, provider: { ...mock,
       generate: (...args) => { dispatches++; return mock.generate(...args); } } }),
   });
+  const prepared = await (await handleVtoRequest(post({ prepareV1: selectionV1 }), observed)).json();
+  const confirmed = { ...selectionV1, confirmedV1: true, reviewExpires: prepared.reviewExpires, reviewProof: prepared.reviewProof };
+  for (const change of [{ reviewProof: undefined }, { reviewProof: '0'.repeat(64) }, { reviewExpires: 1 },
+    { garment: garment({ productRef: 'changed' }) }, { reviewContext: 'other look' }, { consentConfirmed: false },
+    { requestGeneration: 'new' }, { person: { dataUri: MOCK_VTO_RESULT_DATA_URI, changed: true } }]) {
+    assert(!(await handleVtoRequest(post({ ...confirmed, ...change }), observed)).ok);
+  }
+  assert(!(await handleVtoRequest(post(confirmed), { ...observed,
+    requireUser: async () => ({ id: OTHER_USER_ID, accessToken: 'fixture', isAnonymous: false }) })).ok);
+  assertEquals([reserves, dispatches, completes], [0, 0, 0]);
+  const response = await handleVtoRequest(post(confirmed), observed);
   const body = await response.json();
   assertEquals(body.status, 'success');
   assertEquals(body.intelligence.quality.visual, 'not_assessed');
