@@ -257,6 +257,7 @@ function main() {
     function_name: functionName,
     target: identity.projectRef,
     live_version: manifest.live_version,
+    status: manifest.status,
     verify_jwt: manifest.verify_jwt,
     ezbr_sha256: manifest.ezbr_sha256,
     file_count: manifest.file_count,

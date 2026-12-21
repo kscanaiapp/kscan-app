@@ -74,6 +74,7 @@ import {
   releaseVtoGeneration,
   reserveVtoGeneration,
 } from './vtoReservation.ts';
+import { describePlan, recovery, resultContext } from './vtoIntelligence.ts';
 import { validateVtoResultMedia } from './vtoResultValidation.ts';
 import { dimensionBucket, logVtoEvent, payloadBucket } from './vtoTelemetry.ts';
 import { isMockVtoScenario, resolveVtoProvider } from './providers/index.ts';
@@ -190,6 +191,7 @@ const INELIGIBILITY_TO_FAILURE: Readonly<Record<string, VtoFailureCode>> = {
 };
 
 interface FailureContext {
+  enhanced?: boolean;
   requestId: string;
   uid?: string;
   origin?: string;
@@ -218,6 +220,7 @@ function fail(code: VtoFailureCode, context: FailureContext): Response {
     retryAfterSeconds: context.retryAfterSeconds,
   });
   const error: Record<string, unknown> = { code, retryable: RETRYABLE.has(code) };
+  if (context.enhanced) error.recovery = recovery(code);
   if (typeof context.retryAfterSeconds === 'number') {
     error.retryAfterSeconds = context.retryAfterSeconds;
   }
@@ -248,7 +251,35 @@ function normalizeRequestId(value: unknown): string {
   return 'unlabelled';
 }
 
+const GENERATING_INTENTS: ReadonlySet<string> = new Set(['single', 'outfit', 'replace']);
+
+// Short-lived proof of review, never a spending credential. Use a dedicated
+// deployment key so a new isolate can recheck the same plan. No server state.
+async function bindReview(
+  secret: string, actor: string, body: Record<string, unknown>, plan: VtoGenerationPlan,
+  provider: string, expires: number, proof?: string,
+) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const data = encoder.encode(JSON.stringify([
+    'vto-review-v1', actor, expires, provider, body.requestId, body.requestGeneration,
+    body.origin, body.person, body.garment, body.outfit, body.reviewContext,
+    plan.telemetryCategory, plan.telemetrySlot, plan.idempotencyProductRef, plan.idempotencyMedia,
+    // The reviewed intent travels with the confirmation, so the result describes
+    // what was reviewed. Never a generation input.
+    body.intentText ?? null, body.replacementIntent ?? null,
+  ]));
+  if (proof !== undefined) {
+    if (!/^[a-f0-9]{64}$/.test(proof)) return false;
+    return crypto.subtle.verify('HMAC', key, Uint8Array.from(proof.match(/../g)!, v => parseInt(v, 16)), data);
+  }
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, data)),
+    n => n.toString(16).padStart(2, '0')).join('');
+}
+
 export interface VtoHandlerDeps {
+  reviewKey?: () => string | undefined;
   resolveOwnedVtoGarment: typeof resolveOwnedVtoGarment;
   resolveUserSuppliedVtoGarment: typeof resolveUserSuppliedVtoGarment;
   requireUser: typeof requireUser;
@@ -270,6 +301,7 @@ export const defaultVtoHandlerDeps: VtoHandlerDeps = {
   requireUser,
   assertAccountActive,
   readVtoFeatureConfig,
+  reviewKey: () => Deno.env.get('VTO_REVIEW_SIGNING_KEY'),
   resolveVtoEntitlement,
   resolveVtoProvider,
   reserveVtoGeneration,
@@ -325,6 +357,15 @@ export async function handleVtoRequest(
   // Only a request that NAMES the inline-garment source may use the larger
   // ceiling. Naming it buys the room and nothing else: the source is validated
   // in full at step 6, after identity, the kill switch and K+.
+  // Nest the entire preview so older handlers see neither garment nor person.
+  const preview = Object.hasOwn(body, 'prepareV1');
+  if (preview) {
+    const payload = body.prepareV1;
+    if (Object.keys(body).length !== 1 || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return fail('invalid_garment_input', { requestId: 'unlabelled', stage: 'preview_shape' });
+    }
+    body = payload as Record<string, unknown>;
+  }
   const outfitRequested = isVtoOutfitRequest(body);
   const namesInlineGarment = isUserSuppliedVtoGarmentSource(
     (body.garment as { source?: unknown } | null | undefined)?.source,
@@ -359,12 +400,27 @@ export async function handleVtoRequest(
   }
 
   // -- 5. K+ entitlement, via the existing authority -------------------------
+  const enhanced = preview || Object.hasOwn(body, 'confirmedV1');
+  if (enhanced) {
+    if (config.integratedIntelligenceV1 !== true) {
+      return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'intelligence_control' });
+    }
+    const allowed = ['requestId', 'origin', 'person', 'garment', 'outfit', 'requestGeneration', 'consentConfirmed', 'reviewContext',
+      'intentText', 'replacementIntent', ...(preview ? [] : ['confirmedV1', 'reviewExpires', 'reviewProof'])];
+    if (Object.keys(body).some(key => !allowed.includes(key)) || (!preview && body.confirmedV1 !== true)) {
+      return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'intelligence_shape' });
+    }
+    if (body.consentConfirmed !== true) {
+      return json({ requestId, status: 'failed', error: { code: 'authorization_failed', retryable: false,
+        recovery: 'confirm_photo_permission' } }, 403);
+    }
+  }
   const entitlement = await deps.resolveVtoEntitlement(authUser.id);
   if (entitlement.state === 'unknown') {
-    return fail('authorization_failed', { requestId, uid, origin, stage: 'entitlement_read' });
+    return fail('authorization_failed', { enhanced, requestId, uid, origin, stage: 'entitlement_read' });
   }
   if (entitlement.state !== 'active') {
-    return fail('entitlement_required', { requestId, uid, origin, stage: 'entitlement' });
+    return fail('entitlement_required', { enhanced, requestId, uid, origin, stage: 'entitlement' });
   }
 
   // -- 6. Eligibility, re-derived here ---------------------------------------
@@ -373,11 +429,11 @@ export async function handleVtoRequest(
     // VTO Evolution 2.0 -- versioned OUTFIT request. Its own, independent,
     // default-OFF control: single-garment AI Photo is unaffected by it.
     if (body.garment !== undefined) {
-      return fail('invalid_garment_input', { requestId, uid, origin, stage: 'outfit_ambiguous' });
+      return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'outfit_ambiguous' });
     }
     const outfitConfig = config.outfit ?? DISABLED_VTO_OUTFIT_CONFIG;
     if (!outfitConfig.enabled) {
-      return fail('feature_disabled', { requestId, uid, origin, stage: 'outfit_feature_control' });
+      return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'outfit_feature_control' });
     }
     const resolvedOutfit = await resolveVtoOutfit(body.outfit, {
       actorId: authUser.id,
@@ -389,7 +445,7 @@ export async function handleVtoRequest(
     });
     if (resolvedOutfit.ok === false) {
       return fail(resolvedOutfit.code, {
-        requestId, uid, origin, stage: resolvedOutfit.stage,
+        enhanced, requestId, uid, origin, stage: resolvedOutfit.stage,
         // A fixed reason code -- never a URL, payload, hash or category text.
         providerDetail: resolvedOutfit.detail,
       });
@@ -445,7 +501,7 @@ export async function handleVtoRequest(
       const resolved = await deps.resolveUserSuppliedVtoGarment(garment);
       if (resolved.ok === false) {
         return fail(resolved.code, {
-          requestId, uid, origin, stage: 'user_supplied_garment',
+          enhanced, requestId, uid, origin, stage: 'user_supplied_garment',
           // A fixed reason code -- never the payload, the hash or the category.
           providerDetail: resolved.detail,
         });
@@ -455,10 +511,10 @@ export async function handleVtoRequest(
     } else if (garment.source !== undefined || origin === 'closet_item') {
       const source = garment.source as { type?: unknown; closetItemId?: unknown } | null;
       if (!source || source.type !== 'closet_item' || origin !== 'closet_item') {
-        return fail('invalid_garment_input', { requestId, uid, origin, stage: 'garment_source' });
+        return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'garment_source' });
       }
       const resolved = await deps.resolveOwnedVtoGarment(authUser.id, source.closetItemId);
-      if (resolved.ok === false) return fail(resolved.code, { requestId, uid, origin, stage: 'owned_garment' });
+      if (resolved.ok === false) return fail(resolved.code, { enhanced, requestId, uid, origin, stage: 'owned_garment' });
       ownedGarment = resolved.garment;
       garment = { ...ownedGarment };
     }
@@ -474,7 +530,7 @@ export async function handleVtoRequest(
       : assertSafeRemoteMediaUrl(garment.imageUrl);
     if (!garmentUrlCheck.ok) {
       return fail('invalid_garment_input', {
-        requestId,
+        enhanced, requestId,
         uid,
         origin,
         stage: 'garment_url_safety',
@@ -493,7 +549,7 @@ export async function handleVtoRequest(
     });
     if (!eligibility.eligible) {
       return fail(INELIGIBILITY_TO_FAILURE[eligibility.reason] ?? 'unknown', {
-        requestId,
+        enhanced, requestId,
         uid,
         origin,
         stage: 'eligibility',
@@ -525,7 +581,7 @@ export async function handleVtoRequest(
     !PERSON_DATA_URI_PATTERN.test(personDataUri)
     || personDataUri.length > VTO_PERSON_PAYLOAD_MAX_CHARS
   ) {
-    return fail('invalid_person_input', { requestId, uid, origin, stage: 'person_input' });
+    return fail('invalid_person_input', { enhanced, requestId, uid, origin, stage: 'person_input' });
   }
 
   // -- 8. Provider: chosen by server config, never by the request ------------
@@ -545,7 +601,7 @@ export async function handleVtoRequest(
   });
   if (!selection.ok) {
     return fail('provider_unavailable', {
-      requestId,
+      enhanced, requestId,
       uid,
       origin,
       provider: config.provider,
@@ -559,8 +615,38 @@ export async function handleVtoRequest(
   // single-garment only, and no shape is ever faked (no fabricated top).
   if (plan.outfitShape && !providerSupportsOutfitShape(plan.outfitShape, selection.provider.outfitCapability)) {
     return fail('unsupported_category', {
-      requestId, uid, origin, provider: selection.provider.id, stage: 'outfit_provider_capability',
+      enhanced, requestId, uid, origin, provider: selection.provider.id, stage: 'outfit_provider_capability',
     });
+  }
+
+  if (enhanced) {
+    const proposal = describePlan(plan, personDataUri, body.intentText ?? '', body.replacementIntent);
+    const problem = proposal.invalid ?? (!proposal.intent ? 'invalid_garment_input' : null);
+    if (problem) return json({ requestId, status: 'failed',
+      error: { code: problem, retryable: false, recovery: recovery(problem) } }, 400);
+    // Only a request that asks for a picture of this selection can be reviewed
+    // for generation. A question, comparison or unclear change gets no proof.
+    if (!GENERATING_INTENTS.has(String(proposal.intent?.action))) {
+      return json({ requestId, status: 'needs_clarification', intelligence: proposal });
+    }
+    const key = deps.reviewKey?.();
+    if (!key || key.length < 32) {
+      return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'review_unavailable' });
+    }
+    const now = Date.now();
+    if (preview) {
+      const reviewExpires = now + 120_000;
+      const reviewProof = await bindReview(key, authUser.id, body, plan, selection.provider.id, reviewExpires);
+      return json({ requestId, status: 'prepared', intelligence: proposal, reviewExpires, reviewProof });
+    }
+    const { reviewExpires, reviewProof } = body;
+    if (typeof reviewExpires !== 'number' || !Number.isSafeInteger(reviewExpires) ||
+        reviewExpires <= now || reviewExpires > now + 120_000 || typeof reviewProof !== 'string' ||
+        !(await bindReview(key, authUser.id, body, plan, selection.provider.id, reviewExpires, reviewProof))) {
+      return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'review_changed' });
+    }
+    // Only the existing success responses include extras, including receipt recovery.
+    plan.responseExtras.intelligence = resultContext(proposal);
   }
 
   // -- 8b. INT-KPLUS-007: entitlement must be CURRENT at the paid boundary ----
@@ -574,12 +660,12 @@ export async function handleVtoRequest(
   const entitlementAtBoundary = await deps.resolveVtoEntitlement(authUser.id);
   if (entitlementAtBoundary.state === 'unknown') {
     return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'entitlement_recheck',
+      enhanced, requestId, uid, origin, stage: 'entitlement_recheck',
     });
   }
   if (entitlementAtBoundary.state !== 'active') {
     return fail('entitlement_required', {
-      requestId, uid, origin, stage: 'entitlement_recheck',
+      enhanced, requestId, uid, origin, stage: 'entitlement_recheck',
     });
   }
 
@@ -600,12 +686,12 @@ export async function handleVtoRequest(
   if (reservation.outcome === 'unavailable') {
     // Cannot account for the spend -> do not spend. Fail closed.
     return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'reservation_unavailable',
+      enhanced, requestId, uid, origin, stage: 'reservation_unavailable',
     });
   }
   if (reservation.outcome === 'quota_exceeded') {
     return fail('quota_exhausted', {
-      requestId, uid, origin, stage: 'reservation_quota',
+      enhanced, requestId, uid, origin, stage: 'reservation_quota',
     });
   }
   if (reservation.outcome === 'duplicate') {
@@ -619,7 +705,7 @@ export async function handleVtoRequest(
     });
     if (reservation.priorStatus === 'failed') {
       return fail('generation_failed', {
-        requestId, uid, origin, stage: 'prior_attempt_failed',
+        enhanced, requestId, uid, origin, stage: 'prior_attempt_failed',
       });
     }
     // A prior accepted task may still be retrievable without a second paid
@@ -649,7 +735,7 @@ export async function handleVtoRequest(
                   selection.provider.id, reservation.attemptId,
                 )) {
               return fail('authorization_failed', {
-                requestId, uid, origin, stage: 'recovered_settlement_unverified',
+                enhanced, requestId, uid, origin, stage: 'recovered_settlement_unverified',
               });
             }
           }
@@ -682,7 +768,7 @@ export async function handleVtoRequest(
     // report that the prior receipt cannot be replayed, requiring a deliberate
     // new requestGeneration rather than a misleading endless in-flight UI.
     return fail(reservation.priorStatus === 'succeeded' ? 'result_unavailable' : 'request_in_flight', {
-      requestId, uid, origin,
+      enhanced, requestId, uid, origin,
       stage: reservation.priorStatus === 'succeeded'
         ? 'prior_success_result_not_replayable' : 'reservation_duplicate',
     });
@@ -690,7 +776,7 @@ export async function handleVtoRequest(
 
   if (reservation.outcome !== 'reserved' || !reservation.attemptId) {
     return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'attempt_identity_unavailable',
+      enhanced, requestId, uid, origin, stage: 'attempt_identity_unavailable',
     });
   }
   const attemptId = reservation.attemptId;
@@ -738,10 +824,10 @@ export async function handleVtoRequest(
       authUser.id, idempotencyKey, 'failed', selection.provider.id, attemptId, undefined, true,
     );
     if (!recorded) return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'settlement_unverified_exception',
+      enhanced, requestId, uid, origin, stage: 'settlement_unverified_exception',
     });
     return fail(aborted ? 'provider_timeout' : 'generation_failed', {
-      requestId,
+      enhanced, requestId,
       uid,
       origin,
       provider: selection.provider.id,
@@ -771,10 +857,10 @@ export async function handleVtoRequest(
         selection.provider.id, attemptId, undefined, uncertain,
       );
     if (!recorded) return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'settlement_unverified_failure',
+      enhanced, requestId, uid, origin, stage: 'settlement_unverified_failure',
     });
     return fail(outcome.failure, {
-      requestId,
+      enhanced, requestId,
       uid,
       origin,
       provider: selection.provider.id,
@@ -794,10 +880,10 @@ export async function handleVtoRequest(
       authUser.id, idempotencyKey, 'failed', selection.provider.id, attemptId,
     );
     if (!recorded) return fail('authorization_failed', {
-      requestId, uid, origin, stage: 'settlement_unverified_media',
+      enhanced, requestId, uid, origin, stage: 'settlement_unverified_media',
     });
     return fail('invalid_output', {
-      requestId,
+      enhanced, requestId,
       uid,
       origin,
       provider: selection.provider.id,
@@ -811,7 +897,7 @@ export async function handleVtoRequest(
     authUser.id, idempotencyKey, 'succeeded', selection.provider.id, attemptId,
   );
   if (!completed) return fail('authorization_failed', {
-    requestId, uid, origin, stage: 'settlement_unverified_success',
+    enhanced, requestId, uid, origin, stage: 'settlement_unverified_success',
   });
 
   logVtoEvent('vto_generate_succeeded', {

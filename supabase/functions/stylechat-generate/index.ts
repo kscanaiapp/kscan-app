@@ -150,6 +150,20 @@ import {
 } from './fashionContextV2.ts';
 import { runEliseAdvicePipeline } from './eliseAdvicePipeline.ts';
 import {
+  attachOutfitCommerce,
+  buildOutfitCommerceAddendum,
+  clientAdvertisesOutfitIntelligence,
+  type OutfitIntelligenceBuild,
+  validateOutfitIntelligence,
+} from './eliseOutfitIntelligence.ts';
+import { selectedLook } from '../vto-generate/vtoHandoffs.ts';
+import { readVtoFeatureConfig } from '../vto-generate/vtoFeatureControl.ts';
+import { resolveVtoGarmentSlot, toCanonicalVtoCategory } from '../vto-generate/vtoEligibility.ts';
+import { VTO_SLOT_BY_ROLE, asOutfitRole } from './eliseOutfitComposition.ts';
+import { plannerOutfitContextFor } from './eliseOutfitCommerceRanking.ts';
+import { buildTrustedServerContext } from '../_shared/aiSecurity/promptEnvelope.ts';
+import type { EliseOutfitIntelligence } from './eliseOutfitIntelligenceTypes.ts';
+import {
   buildClosetCensus,
   censusLicensesAbsenceClaims,
   CENSUS_ROW_CAP,
@@ -2328,6 +2342,9 @@ Deno.serve(async (req) => {
   // ── E-4 closet-aware advice (flag-gated; fail-open on retrieval errors) ─────
   let advicePromptBlock: string | null = null;
   let adviceMetadata: Record<string, unknown> | null = null;
+  // Build 42 Advanced Outfit Intelligence V1 (default OFF). Null unless the
+  // flag is on AND the advice pipeline produced a result for an outfit intent.
+  let outfitBuild: OutfitIntelligenceBuild | null = null;
   /**
    * The scored shortlist, kept so the ownership prose guard can check generated
    * text against the SAME owned evidence the metadata was built from. Empty
@@ -2587,6 +2604,7 @@ Deno.serve(async (req) => {
           completeTheLookV1: config.flags.completeTheLookV1,
           styleWithWardrobeV1: config.flags.styleWithWardrobeV1,
           conciergeV1: config.flags.conciergeV1,
+          advancedOutfitV1: config.flags.advancedOutfitIntelligenceV1,
         },
         census: closetCensus,
         weatherSummary: weatherContext ? JSON.stringify(weatherContext).slice(0, 400) : null,
@@ -2608,6 +2626,7 @@ Deno.serve(async (req) => {
         adviceShortlistForProseSafety = adviceResult.shortlist;
         adviceFocusForProseSafety = adviceResult.focused;
         adviceCompleteTheLookForProseSafety = adviceResult.completeTheLook !== null;
+        outfitBuild = adviceResult.outfitIntelligence ?? null;
         emitEliseTelemetry(config, 'elise_advice_outcome', {
           requestId,
           adviceIntent: adviceResult.telemetry.adviceIntent,
@@ -2672,6 +2691,7 @@ Deno.serve(async (req) => {
       adviceShortlistForProseSafety = [];
       adviceFocusForProseSafety = null;
       adviceCompleteTheLookForProseSafety = false;
+      outfitBuild = null;
     }
   }
 
@@ -2866,14 +2886,37 @@ Deno.serve(async (req) => {
       ...(clientAdvertisesOptionC(req.headers.get(CLIENT_CAPABILITIES_HEADER))
         ? { optionC: optionCPortFor(req, sessionId) }
         : {}),
+      // Advanced Outfit Intelligence (default OFF): a bounded planner hint for
+      // the outfit's most valuable missing role. Same single planner call.
+      ...(outfitBuild?.result.shoppingRequirement
+        ? { outfitContext: plannerOutfitContextFor(outfitBuild.result.shoppingRequirement) }
+        : {}),
     });
   }
   if (oc01Flag.reason !== 'off') {
     console.log('[stylechat-generate] oc01 %s', JSON.stringify(oc01Telemetry(oc01Flag, oc01)));
   }
-  const systemTextForTurn = oc01?.systemAddendum
+  // Advanced Outfit Intelligence (default OFF): rank THIS turn's verified cards
+  // for the outfit, by card number only. Never alters the OC-01 payload.
+  let outfitFinal: EliseOutfitIntelligence | null = null;
+  if (outfitBuild) {
+    try {
+      outfitFinal = attachOutfitCommerce(outfitBuild, {
+        results: oc01?.clientPayload ?? null,
+        plannedItemType: oc01?.plannedItemType ?? null,
+        budgetUsd: oc01?.budgetUsd ?? null,
+      });
+    } catch {
+      outfitFinal = null;
+    }
+  }
+  const outfitCommerceAddendum = outfitFinal ? buildOutfitCommerceAddendum(outfitFinal) : null;
+  const systemTextForTurnBase = oc01?.systemAddendum
     ? [systemTextWithAttachments, oc01.systemAddendum].join('\n\n')
     : systemTextWithAttachments;
+  const systemTextForTurn = outfitCommerceAddendum
+    ? [systemTextForTurnBase, buildTrustedServerContext(outfitCommerceAddendum)].join('\n\n')
+    : systemTextForTurnBase;
   const turnsForTurn = oc01?.untrustedSection ? withUntrustedSections(turns, oc01.untrustedSection) : turns;
 
   // ── CI-04 Corporate Intelligence v2 (server-side; default OFF) ───────────────
@@ -3662,6 +3705,68 @@ Deno.serve(async (req) => {
     return typeof declared === 'string' ? declared : ELISE_ADVICE_CONTRACT_VERSION;
   }
 
+  /**
+   * Advanced Outfit Intelligence V1 response field. Emitted ONLY when the flag
+   * is on, the client advertises `elise-outfit-intelligence-v1`, the turn did
+   * not fall back, and the payload validates against the closed contract and
+   * this turn's authorized evidence. Otherwise absent (fail closed).
+   */
+  // Explicitly capable consumers only. Never resolve media or spend here.
+  const wantsReview = req.headers.get(CLIENT_CAPABILITIES_HEADER)?.split(',').some(v => v.trim() === 'vto-review-v1');
+  const reviewConfig = outfitFinal && wantsReview && !usedFallback &&
+      clientAdvertisesOutfitIntelligence(req.headers.get(CLIENT_CAPABILITIES_HEADER))
+    ? await readVtoFeatureConfig().catch(() => null) : null;
+  function outfitIntelligenceResponseFields(): Record<string, unknown> {
+    if (!outfitFinal || !outfitBuild || usedFallback) return {};
+    if (!config.flags.advancedOutfitIntelligenceV1) return {};
+    if (!clientAdvertisesOutfitIntelligence(req.headers.get(CLIENT_CAPABILITIES_HEADER))) return {};
+    const cardNumbers = new Set<number>(
+      (oc01?.clientPayload?.status === 'ready' ? oc01.clientPayload.products : []).map((p) => p.number),
+    );
+    const verdict = validateOutfitIntelligence(outfitFinal, {
+      ownedIds: outfitBuild.internal.ownedIds,
+      authorizedIds: outfitBuild.internal.authorizedIds,
+      cardNumbers,
+    });
+    console.log('[stylechat-generate] outfit_intelligence %s', JSON.stringify({
+      ...outfitBuild.telemetry,
+      commerceStatus: outfitFinal.looks.find((l) => l.strategy === 'wardrobe_elevation')?.commerceStatus ?? 'none',
+      validation: verdict.ok ? 'ok' : verdict.reason,
+    }));
+    if (!verdict.ok) return {};
+    // Offer references only. The user still selects exactly one option, and
+    // vto-generate resolves its sources again on both preview and confirmation.
+    const advice = outfitFinal;
+    const owned = outfitBuild.internal.ownedIds;
+    const controls = reviewConfig?.outfit;
+    const products = oc01?.clientPayload?.status === 'ready' ? oc01.clientPayload.products : [];
+    const reviewOptions = reviewConfig?.enabled && reviewConfig.integratedIntelligenceV1 && controls?.enabled
+      ? advice.looks.flatMap(look => {
+        const cards: (number | null)[] = [null, ...look.commerceAlternatives.map(a => a.cardNumber)];
+        return cards.flatMap(card => {
+          const option = selectedLook(advice, look.lookId, card, controls, id => {
+            const piece = look.components.find(c => c.candidateId === id);
+            if (!piece?.vtoSlot || !owned.has(id) || !id.startsWith('closet:')) return null;
+            return { slot: piece.vtoSlot, garment: { candidateId: id } };
+          }, (number, role) => {
+            const product = products.find(p => p.number === number);
+            const key = asOutfitRole(role);
+            const slot = key && VTO_SLOT_BY_ROLE[key];
+            const category = product && toCanonicalVtoCategory(product.title);
+            if (!slot || !category || !product?.imageUrl || resolveVtoGarmentSlot(category) !== slot) return null;
+            return { slot, garment: { cardNumber: number, category } };
+          });
+          return option?.outfit ? [{ lookId: look.lookId, card, contextOnly: option.contextOnly,
+            pieces: option.outfit.garments.map(p => ({ slot: p.slot, ...p.garment })) }] : [];
+        });
+      }) : null;
+    return {
+      ...(reviewOptions ? { outfitReviewOptions: reviewOptions } : {}),
+      outfitIntelligenceContractVersion: outfitFinal.contractVersion,
+      outfitIntelligence: outfitFinal,
+    };
+  }
+
   function weatherContextResponseFields(): Record<string, unknown> {
     if (!weatherContext) return {};
     return {
@@ -3694,6 +3799,7 @@ Deno.serve(async (req) => {
       ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
     ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
     ...(vtoReplacementIntent && !usedFallback ? { vtoReplacementIntent } : {}),
+    ...outfitIntelligenceResponseFields(),
     });
   }
 
@@ -3721,5 +3827,6 @@ Deno.serve(async (req) => {
     ...(oc01?.clientPayload ? { commerceResults: oc01.clientPayload } : {}),
     ...(oc01?.optionC ? { optionCProposal: oc01.optionC.delivery } : {}),
     ...(vtoReplacementIntent && !usedFallback ? { vtoReplacementIntent } : {}),
+    ...outfitIntelligenceResponseFields(),
   });
 });

@@ -12,6 +12,7 @@ const b42Approval = require('../config/scanner-b42-match-confidence-primary-inte
 const rankingApproval = require('../config/scanner-b42-identity-ranking-primary-integrity-approval.json');
 const secondPassApproval = require('../config/scanner-b42-second-pass-shadow-primary-integrity-approval.json');
 const depPinApproval = require('../config/scanner-b42-supabase-js-pin-primary-integrity-approval.json');
+const contextualV2Approval = require('../config/scanner-b42-contextual-intelligence-v2-primary-integrity-approval.json');
 const digest = (source) => crypto.createHash('sha256').update(source).digest('hex');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 
@@ -99,6 +100,31 @@ function restoreDepPin(file, source, approvedSha256) {
   return restored;
 }
 
+/**
+ * Scanner Contextual Intelligence V2: an exact-digest record chained AFTER the
+ * dependency-pin record. Its edits are pure insertions behind a default-OFF
+ * flag. Reversing them (each exactly once) must reproduce the dependency-pin-
+ * approved bytes, so the record cannot hide any other entrypoint change.
+ */
+function stripContextualV2(file, source) {
+  const record = contextualV2Approval.approvedFiles[file];
+  if (!record) return source;
+  let out = source;
+  for (const edit of record.edits) {
+    assert.equal(out.split(edit.to).length - 1, 1, 'contextual-intelligence-v2 edit must occur exactly once: ' + file);
+    out = out.replace(edit.to, edit.from);
+  }
+  return out;
+}
+
+function restoreContextualV2(file, source, approvedSha256) {
+  assert.equal(digest(source), approvedSha256, 'unapproved contextual-intelligence-v2 Scanner source drift: ' + file);
+  const restored = stripContextualV2(file, source);
+  assert.equal(digest(restored), depPinApproval.approvedFiles[file].approvedSha256,
+    'contextual-intelligence-v2 record hides additional edits: ' + file);
+  return restored;
+}
+
 function restoreScanner612(file, source, approvedSha256) {
   assert.equal(digest(source), approvedSha256, 'unapproved B42 Scanner source drift: ' + file);
   const restored = stripB42(file, source);
@@ -146,6 +172,8 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
   assert.deepEqual(Object.keys(secondPassApproval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
   assert.equal(depPinApproval.baseCommit, '640d0cd0acfaff3f251037f8f137b58c05c36c22');
   assert.deepEqual(Object.keys(depPinApproval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
+  assert.equal(contextualV2Approval.baseCommit, 'bf55909036dbff585bbdb4a798b25d5f82c7f7b2');
+  assert.deepEqual(Object.keys(contextualV2Approval.approvedFiles), ['supabase/functions/scan-identify/index.ts']);
   assert.equal(rankingApproval.baseCommit, '9fdf4e2c01cb883b02cb70d9b5502218dab57adc');
   assert.deepEqual(Object.keys(rankingApproval.approvedFiles), ['supabase/functions/scan-identify/qualityTuneCommerce.ts']);
   assert.deepEqual(Object.keys(bobseApproval.approvedFiles).sort(), [
@@ -176,7 +204,14 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
             let preDepPin = source;
             if (depPin) {
               assert.equal(depPin.priorSha256, secondPass.approvedSha256, 'dependency pin must chain from the second-pass snapshot: ' + file);
-              preDepPin = restoreDepPin(file, source, depPin.approvedSha256);
+              const contextualV2 = contextualV2Approval.approvedFiles[file];
+              let preContextualV2 = source;
+              if (contextualV2) {
+                assert.equal(contextualV2.priorSha256, depPin.approvedSha256, 'contextual-intelligence-v2 must chain from the dependency-pin snapshot: ' + file);
+                preContextualV2 = restoreContextualV2(file, source, contextualV2.approvedSha256);
+                assert.ok(contextualV2.reason.length > 40);
+              }
+              preDepPin = restoreDepPin(file, preContextualV2, depPin.approvedSha256);
               assert.ok(depPin.reason.length > 40);
             }
             preSecondPass = restoreSecondPass(file, preDepPin, secondPass.approvedSha256);
@@ -226,7 +261,7 @@ test('B42 identity-ranking restoration rejects unlisted and duplicated changes',
 
 test('B42 source restoration rejects unlisted and duplicated changes', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = stripSecondPass(file, read(file));
+  const source = stripSecondPass(file, stripDepPin(file, stripContextualV2(file, read(file))));
   const approval = b42Approval.approvedFiles[file];
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
   assert.throws(() => restoreScanner612(file, changed, approval.approvedSha256), /unapproved B42 Scanner source drift/);
@@ -261,8 +296,12 @@ test('consent promotion stays byte-pinned with explicitly approved VRI-03 additi
   assert.equal(b42Approval.consentPromotion.priorConsentStrippedSha256, scanner612Approval.consentPromotion.approvedConsentStrippedSha256);
   assert.equal(secondPassApproval.consentPromotion.priorConsentStrippedSha256, b42Approval.consentPromotion.approvedConsentStrippedSha256);
   assert.equal(depPinApproval.consentPromotion.priorConsentStrippedSha256, secondPassApproval.consentPromotion.approvedConsentStrippedSha256);
-  assert.equal(digest(original), depPinApproval.consentPromotion.approvedConsentStrippedSha256);
-  const preDepPin = stripDepPin('supabase/functions/scan-identify/index.ts', original);
+  assert.equal(contextualV2Approval.consentPromotion.priorConsentStrippedSha256, depPinApproval.consentPromotion.approvedConsentStrippedSha256);
+  assert.equal(digest(original), contextualV2Approval.consentPromotion.approvedConsentStrippedSha256);
+  const preContextualV2 = stripContextualV2('supabase/functions/scan-identify/index.ts', original);
+  assert.equal(digest(preContextualV2), depPinApproval.consentPromotion.approvedConsentStrippedSha256,
+    'the dependency-pin consent snapshot must remain reproducible after reversing contextual-intelligence-v2');
+  const preDepPin = stripDepPin('supabase/functions/scan-identify/index.ts', preContextualV2);
   assert.equal(digest(preDepPin), secondPassApproval.consentPromotion.approvedConsentStrippedSha256,
     'the second-pass consent snapshot must remain reproducible after reversing the dependency pin');
   const preSecondPass = stripSecondPass('supabase/functions/scan-identify/index.ts', preDepPin);
@@ -291,7 +330,8 @@ test('B42 second-pass shadow restoration rejects unlisted and duplicated changes
   const file = 'supabase/functions/scan-identify/index.ts';
   // The second-pass record is exercised on the bytes it approved: the live
   // source minus the (separately proven) dependency-pin record.
-  const source = restoreDepPin(file, read(file), depPinApproval.approvedFiles[file].approvedSha256);
+  const preV2 = restoreContextualV2(file, read(file), contextualV2Approval.approvedFiles[file].approvedSha256);
+  const source = restoreDepPin(file, preV2, depPinApproval.approvedFiles[file].approvedSha256);
   const approval = secondPassApproval.approvedFiles[file];
   assert.equal(digest(restoreSecondPass(file, source, approval.approvedSha256)), b42Approval.approvedFiles[file].approvedSha256);
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
@@ -306,7 +346,7 @@ test('B42 second-pass shadow restoration rejects unlisted and duplicated changes
 
 test('Build 42 dependency-pin restoration rejects unlisted and duplicated changes; it changes only the supabase-js specifier', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = read(file);
+  const source = restoreContextualV2(file, read(file), contextualV2Approval.approvedFiles[file].approvedSha256);
   const approval = depPinApproval.approvedFiles[file];
   assert.equal(digest(restoreDepPin(file, source, approval.approvedSha256)), secondPassApproval.approvedFiles[file].approvedSha256);
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
@@ -318,4 +358,20 @@ test('Build 42 dependency-pin restoration rejects unlisted and duplicated change
     from: "import { createClient } from 'npm:@supabase/supabase-js@2';",
     to: "import { createClient } from 'npm:@supabase/supabase-js@2.105.4';",
   }]);
+});
+
+test('Scanner Contextual Intelligence V2 restoration rejects unlisted and duplicated changes; edits are flag-gated insertions', () => {
+  const file = 'supabase/functions/scan-identify/index.ts';
+  const source = read(file);
+  const approval = contextualV2Approval.approvedFiles[file];
+  assert.equal(digest(restoreContextualV2(file, source, approval.approvedSha256)), depPinApproval.approvedFiles[file].approvedSha256);
+  const changed = source + '\n// unexpected Scanner entrypoint edit\n';
+  assert.throws(() => restoreContextualV2(file, changed, approval.approvedSha256), /unapproved contextual-intelligence-v2 Scanner source drift/);
+  assert.throws(() => restoreContextualV2(file, changed, digest(changed)), /contextual-intelligence-v2 record hides additional edits/);
+  const duplicate = source + approval.edits[0].to;
+  assert.throws(() => restoreContextualV2(file, duplicate, digest(duplicate)), /contextual-intelligence-v2 edit must occur exactly once/);
+  // Pure insertions: every edit keeps its anchor and only adds lines.
+  for (const edit of approval.edits) assert.ok(edit.to.startsWith(edit.from));
+  const added = approval.edits.map((e) => e.to.slice(e.from.length)).join('\n');
+  assert.doesNotMatch(added, /callGemini|fetch\(|createClient\(|getFastCommerceResults\(/);
 });

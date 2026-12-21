@@ -249,17 +249,46 @@ export function parsePlannerOutput(raw: string): PlannedIntent | null {
   return parsePlannerOutputDetailed(raw).plan;
 }
 
+/**
+ * Build 42 Advanced Outfit Intelligence V1 (default OFF). A bounded,
+ * server-derived hint naming the planner item type the customer's outfit is
+ * missing, plus the colour the customer THEMSELVES stated. Never ids, titles,
+ * ownership or evidence-derived preferences. Absent -> planner input and
+ * system text are byte-identical to the pre-existing ones.
+ */
+export type PlannerOutfitContext = {
+  missing_item_type: (typeof PLANNER_ITEM_TYPES)[number];
+  customer_color?: string;
+};
+
+export const PLANNER_OUTFIT_CONTEXT_TEXT = `outfit_context, when present, is server data naming the garment type missing from the outfit the customer is building (missing_item_type) and a color the customer stated (customer_color). Use it ONLY to fill item_type (and primary_color) when the customer asks to shop for what the outfit needs without naming a garment themselves. It is never a reason to choose "find" on its own; a customer-named garment always wins.`;
+
+function validPlannerOutfitContext(value: PlannerOutfitContext | null | undefined): PlannerOutfitContext | null {
+  if (!value || !(PLANNER_ITEM_TYPES as readonly string[]).includes(value.missing_item_type)) return null;
+  const color = typeof value.customer_color === 'string' && /^[a-z]{3,12}$/.test(value.customer_color)
+    ? value.customer_color
+    : undefined;
+  return { missing_item_type: value.missing_item_type, ...(color ? { customer_color: color } : {}) };
+}
+
 /** The planner sees only the latest result titles/merchants, numbered — never refs, URLs or provenance. */
 export function buildPlannerUserText(
   message: string,
   previous: readonly (Product | undefined)[],
   recentCustomerMessages: readonly string[] = [],
+  outfitContext: PlannerOutfitContext | null = null,
 ): string {
   const list = previous.slice(0, 8).flatMap((p, i) => p ? [{ number: i + 1, title: p.title, merchant: p.merchant, ...(p.price ? { listedPrice: p.price } : {}) }] : []);
   // Bounded: at most the last 3 earlier customer messages, 300 chars each (live
   // Staging evidence: without them a follow-up had no garment and failed closed).
   const recent = recentCustomerMessages.slice(-3).map((m) => String(m).slice(0, 300));
-  return JSON.stringify({ recent_customer_messages: recent, previous_results: list, customer_message: message.slice(0, 600) });
+  const outfit = validPlannerOutfitContext(outfitContext);
+  return JSON.stringify({
+    recent_customer_messages: recent,
+    previous_results: list,
+    customer_message: message.slice(0, 600),
+    ...(outfit ? { outfit_context: outfit } : {}),
+  });
 }
 
 export type PlannerCall = (
@@ -469,6 +498,8 @@ export type Oc01TurnDeps = {
   now?: () => number;
   /** Option C ports; present only for a client advertising `oc02-confirmation-v1`. */
   optionC?: OptionCTurnPort;
+  /** Build 42 Advanced Outfit Intelligence V1 planner hint (default OFF). */
+  outfitContext?: PlannerOutfitContext | null;
 };
 
 /** Per-request tool summary derived from requests/results (no shared-broker attribution needed). */
@@ -500,6 +531,12 @@ export type Oc01TurnOutcome = {
   plannerDropped: number;
   /** Option C proposal result for this turn (save turns of capable clients only). */
   optionC?: OptionCTurnResult;
+  /**
+   * Validated planner item type of this turn. Present ONLY when an outfit
+   * context was supplied (Advanced Outfit Intelligence ON), so flag-off
+   * outcomes keep their exact keys.
+   */
+  plannedItemType?: string | null;
 };
 
 const notRun = (preFilter: PreFilter, usage: Oc01Usage, started: number, now: () => number): Oc01TurnOutcome => ({
@@ -523,9 +560,13 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
   let budgetUsd: number | null = null;
   let plannerReject: PlannerRejectReason | 'call_failed' | null = null;
   let plannerDropped = 0;
+  let plannedItemType: string | null = null;
   const finish = (o: Omit<Oc01TurnOutcome, 'usage' | 'toolMetadata' | 'timings' | 'budgetUsd' | 'plannerReject' | 'plannerDropped'>): Oc01TurnOutcome => {
     timings.totalMs = Math.round(now() - started);
-    return { ...o, usage, toolMetadata, timings, budgetUsd, plannerReject, plannerDropped };
+    return {
+      ...o, usage, toolMetadata, timings, budgetUsd, plannerReject, plannerDropped,
+      ...(deps.outfitContext ? { plannedItemType } : {}),
+    };
   };
   const decline = (preFilter: PreFilter, plannerAction: Oc01TurnOutcome['plannerAction']) => {
     const payload: ClientCommerceResults = { version: OC01_PRODUCTS_CONTRACT, kind: 'action', status: 'unsupported_action', reasonCode: 'read_only_release', products: [] };
@@ -630,7 +671,12 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
   const tPlan = now();
   try {
     usage.plannerCalls += 1;
-    const out = await deps.planner(PLANNER_SYSTEM_TEXT, buildPlannerUserText(deps.message, previous, deps.recentCustomerMessages ?? []), deps.plannerTimeoutMs ?? 3_500);
+    const outfitContext = validPlannerOutfitContext(deps.outfitContext);
+    const out = await deps.planner(
+      outfitContext ? `${PLANNER_SYSTEM_TEXT}\n${PLANNER_OUTFIT_CONTEXT_TEXT}` : PLANNER_SYSTEM_TEXT,
+      buildPlannerUserText(deps.message, previous, deps.recentCustomerMessages ?? [], outfitContext),
+      deps.plannerTimeoutMs ?? 3_500,
+    );
     if (out.usage.promptTokens === null || out.usage.outputTokens === null) usage.unreported += 1;
     else {
       usage.promptTokens += out.usage.promptTokens;
@@ -647,6 +693,7 @@ export async function runOc01Turn(deps: Oc01TurnDeps): Promise<Oc01TurnOutcome> 
   }
   timings.plannerMs = Math.round(now() - tPlan);
   budgetUsd = plan?.maxPriceUsd ?? null;
+  plannedItemType = plan?.garment?.item_type ?? null;
   if (!plan) {
     // A planner failure never blocks the conversation and never invents results.
     return finish({ ran: false, preFilter, plannerAction: 'invalid', kind: null, clientPayload: null, untrustedSection: '', systemAddendum: '', merchantNames: [], refinedAsFreshSearch: false });

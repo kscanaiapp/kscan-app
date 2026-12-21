@@ -90,6 +90,7 @@ export function normalizeVtoOutfitConfig(value: unknown): VtoOutfitFeatureConfig
 }
 
 export interface VtoFeatureConfig {
+  integratedIntelligenceV1?: boolean;
   enabled: boolean;
   provider: string;
   supportedCategories: readonly string[];
@@ -145,6 +146,7 @@ export function normalizeVtoFeatureConfig(payload: unknown): VtoFeatureConfig {
     : null;
   return {
     enabled: raw.enabled === true,
+    ...(raw.integratedIntelligenceV1 === true ? { integratedIntelligenceV1: true } : {}),
     provider,
     supportedCategories: normalizeCategories(raw.supportedCategories),
     mockLatencyMs: latency,

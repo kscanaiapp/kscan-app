@@ -55,6 +55,15 @@ import { isMatchConfidenceEnabled } from './matchConfidenceConfig.ts';
 import { normalizeCommerceCategoryText } from './commerceRelevanceAgreement.ts';
 import { evaluateSecondPassEligibility, formatSecondPassShadowLog } from './secondPassEligibility.ts';
 import { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';
+import { isScannerContextualIntelligenceV2Enabled } from './contextualIntelligenceV2Config.ts';
+import {
+  applyScannerRefinementRankingV2,
+  attachScannerContextualIntelligenceV2,
+  describeScannerRefinementWithoutResultsV2,
+  resolveScannerRefinementV2,
+  type ScannerRefinementBlock,
+  type ScannerRefinementResolution,
+} from './contextualIntelligenceV2.ts';
 import {
   fetchCatalogCandidates,
   adaptCatalogCandidate,
@@ -1910,6 +1919,9 @@ Deno.serve(async (req) => {
     enrich?: unknown;
     // Build 32: optional per-item correlation id, echoed back unchanged.
     candidateId?: unknown;
+    // Scanner Contextual Intelligence V2 (default OFF): signed scan-context
+    // refinement on the MODE B route. Ignored unless the flag is on.
+    refinement?: unknown;
   } = {};
   try {
     body = await req.json();
@@ -2178,6 +2190,31 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Scanner Contextual Intelligence V2 (default OFF): "scan once, refine".
+    // Resolved only AFTER the spend boundary above (auth, burst guard, durable
+    // quota, image-payload rejection), so the existing MODE B security order is
+    // unchanged. A valid refinement replaces the client-supplied evidence with
+    // evidence rebuilt server-side from the signed scan context, then takes the
+    // exact same path: quality gate, ONE provider call, the same limits. A
+    // malformed, stale, cross-actor or unclear refinement is answered here,
+    // before any provider work.
+    let scannerRefinementV2: Extract<ScannerRefinementResolution, { kind: 'plan' }> | null = null;
+    if (body.refinement !== undefined && isScannerContextualIntelligenceV2Enabled()) {
+      const resolution = await resolveScannerRefinementV2(body.refinement, {
+        userId,
+        nowMs: Date.now(),
+        market: body.market,
+      });
+      if (resolution.kind === 'respond') return json(resolution.body, resolution.httpStatus);
+      scannerRefinementV2 = resolution;
+      body = {
+        ...body,
+        identification: resolution.evidence.identification,
+        attributes: undefined,
+        searchQueries: resolution.evidence.searchQueries,
+      };
+    }
+
     const evidence = readCommerceOnlyEvidence(body);
     if (!evidence) {
       return json(
@@ -2297,6 +2334,7 @@ Deno.serve(async (req) => {
         recommendedProducts: [],
         commerce: { available: false, retryable: true, errorType: 'provider_error' },
         ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),
+        ...(scannerRefinementV2 ? { scannerRefinement: describeScannerRefinementWithoutResultsV2(scannerRefinementV2) } : {}),
       }, 200);
     }
 
@@ -2328,6 +2366,15 @@ Deno.serve(async (req) => {
         });
         logMatchConfidenceSummary('commerce_only', products);
       }
+    }
+    // Scanner Contextual Intelligence V2: re-order (and only on an explicit,
+    // listing-contradicted constraint, remove) the offers above. Never adds an
+    // offer, never edits one, fail-safe.
+    let scannerRefinementBlockV2: ScannerRefinementBlock | null = null;
+    if (scannerRefinementV2) {
+      const refined = applyScannerRefinementRankingV2(products, scannerRefinementV2);
+      products = refined.products;
+      scannerRefinementBlockV2 = refined.block;
     }
     const canonical = buildCanonicalCommerce(products);
 
@@ -2414,6 +2461,7 @@ Deno.serve(async (req) => {
       recommendedProducts: products,
       canonicalProducts: canonical.products,
       ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),
+      ...(scannerRefinementBlockV2 ? { scannerRefinement: scannerRefinementBlockV2 } : {}),
       commerce: {
         available: products.length > 0,
         retryable: products.length === 0 && isCommerceEmptyRetryable(fast.errorType),
@@ -4345,6 +4393,23 @@ Deno.serve(async (req) => {
         commerce: commerceDecision,
         responseValidationOk: v2Validation.ok && unsafePath === null,
       }));
+    }
+    // Scanner Contextual Intelligence V2 (default OFF): additive, metadata-only
+    // block derived from what this request already produced. No model, provider
+    // or network call; fail-safe (any error leaves finalResponse untouched).
+    if (isScannerContextualIntelligenceV2Enabled()) {
+      finalResponse = await attachScannerContextualIntelligenceV2(finalResponse, {
+        mode,
+        identification: completedResponseWithAttributes.identification,
+        customerText: mode === 'text' ? textQuery : undefined,
+        detectedGarments: useMultiItemDetectionProvider ? detectedGarments : null,
+        selectedCandidateId: selectedCandidate?.candidateId ?? null,
+        recommendedProducts: finalRecommendedProducts,
+        scanId: mode === 'image' ? scanId : null,
+        actor: { userId: userId ?? null, isAuthenticated: auth.isAuthenticated, isAnonymous: auth.isAnonymous === true },
+        refinementRouteAvailable: commerceFunnelEnabled,
+        nowMs: Date.now(),
+      });
     }
     if (mode === 'image' && auth.isAuthenticated && captureScanArtifacts) {
       await captureImageModeScanIntelligence({

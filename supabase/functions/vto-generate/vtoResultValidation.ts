@@ -123,6 +123,10 @@ export function validateVtoResultMedia(media: VtoProviderMedia): VtoResultValida
   if (!(VTO_ALLOWED_MEDIA_TYPES as readonly string[]).includes(media.mediaType)) {
     return { ok: false, reason: 'invalid_output', detail: 'unsupported_media_type' };
   }
+  // Bound the allocation before decoding even when the adapter is malformed.
+  if (media.dataUri.length > 64 + 4 * Math.ceil(VTO_RESULT_MAX_BYTES / 3)) {
+    return { ok: false, reason: 'invalid_output', detail: 'result_too_large' };
+  }
   const match = DATA_URI_PATTERN.exec(media.dataUri);
   if (!match) {
     return { ok: false, reason: 'invalid_output', detail: 'malformed_data_uri' };
@@ -162,4 +166,21 @@ export function validateVtoResultMedia(media: VtoProviderMedia): VtoResultValida
     return { ok: false, reason: 'invalid_output', detail: 'image_dimensions_mismatch' };
   }
   return { ok: true, media: { ...media, width, height }, byteLength: bytes.byteLength };
+}
+
+// Input bounds are enforced by the handler and inline resolver. Output size
+// thresholds do not apply to inputs. Remote images stay behind the media guard.
+export function inspectVtoInput(uri?: string) {
+  if (uri === undefined) return { status: 'insufficient_evidence', source: 'remote' };
+  const match = DATA_URI_PATTERN.exec(uri);
+  const bytes = match && decodeBase64(match[2]);
+  const magic = match && MAGIC_BYTES[match[1]];
+  const size = bytes && magic && magic.every((v,i) => bytes[i] === v)
+    ? structuralDimensions(bytes, match![1]) : null;
+  if (!size || !size[0] || !size[1]) return { status: 'invalid', source: 'container' };
+  const [width, height] = size;
+  // Advisory only, not vendor minimums or calibrated suitability scores.
+  const warning = Math.min(width,height) < 256 ? 'use_higher_resolution'
+    : Math.max(width,height) > 3 * Math.min(width,height) ? 'check_framing' : null;
+  return { status: warning ? 'warning' : 'container_valid', source: 'container', width, height, warning };
 }

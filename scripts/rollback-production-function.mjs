@@ -181,6 +181,18 @@ async function authNegativeCheck(fnName) {
   }
 }
 
+// Source restoration invokes the CLI again. Equal source and JWT settings
+// alone cannot establish that the prior executable was recovered.
+export function matchesRestoredArtifact(capture, restored) {
+  return restored?.ok === true && restored.status === 'ACTIVE' &&
+    Number.isSafeInteger(restored.live_version) && restored.live_version >= capture.live_version &&
+    restored.function_name === capture.function_name && restored.target === capture.target &&
+    typeof capture.verify_jwt === 'boolean' && restored.verify_jwt === capture.verify_jwt &&
+    Boolean(capture.tree_digest) && restored.tree_digest === capture.tree_digest &&
+    typeof capture.ezbr_sha256 === 'string' && /^[a-f0-9]{64}$/.test(capture.ezbr_sha256) &&
+    restored.ezbr_sha256 === capture.ezbr_sha256;
+}
+
 async function main() {
   const { manifestPath, capturePath } = parseArgs(process.argv.slice(2));
   const missing = missingRequiredProductionVars();
@@ -262,8 +274,8 @@ async function main() {
     }
     // A successful CLI exit is insufficient: download and hash the restored bytes.
     const restoredCapture = runPrivateCapture(fnName);
-    if (restoredCapture.tree_digest !== capture.tree_digest || restoredCapture.verify_jwt !== capture.verify_jwt) {
-      fail('CRITICAL: restored live bundle or authentication posture does not match the original capture');
+    if (!matchesRestoredArtifact(capture, restoredCapture)) {
+      fail('CRITICAL: restored executable, source or authentication posture does not match the original capture');
     }
   } else {
     try {
