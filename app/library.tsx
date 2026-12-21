@@ -321,6 +321,27 @@ export default function LibraryScreen() {
     [closetCandidates, closet.refresh]
   );
   const [closetIntakeVisible, setClosetIntakeVisible] = useState(false);
+  // VTO 2.1 Closet growth (from Elise or the Studio). A strict read of the
+  // route: only the two known actions open the EXISTING intake, only where it
+  // exists in this build. With returnTo=origin, closing the intake goes back
+  // to where the customer came from (that screen is still mounted, so its
+  // conversation or Studio selection is intact). Nothing is resubmitted.
+  // Read as untrusted route strings; only the two exact values below count.
+  const growthParams = (params ?? {}) as { intake?: unknown; returnTo?: unknown };
+  const growthIntake: 'camera' | 'library' | null =
+    CLOSET_DIRECT_INTAKE_ACTIVE && (growthParams.intake === 'camera' || growthParams.intake === 'library')
+      ? growthParams.intake
+      : null;
+  const growthReturnToOrigin = growthIntake !== null && growthParams.returnTo === 'origin';
+  const growthHandledRef = useRef<string | null>(null);
+  const [growthInitialAction, setGrowthInitialAction] = useState<'camera' | 'library' | null>(null);
+  useEffect(() => {
+    if (!growthIntake || growthHandledRef.current === growthIntake) return;
+    growthHandledRef.current = growthIntake;
+    setSection('closet');
+    setGrowthInitialAction(growthIntake);
+    setClosetIntakeVisible(true);
+  }, [growthIntake]);
   // The item currently open for editing. Holding the id (not the object) means
   // the sheet always prefills from the CURRENT snapshot, so a refresh that lands
   // while the sheet is open cannot leave it editing a stale copy.
@@ -1066,7 +1087,13 @@ export default function LibraryScreen() {
       {CLOSET_DIRECT_INTAKE_ACTIVE ? (
         <ClosetIntakeModal
           visible={closetIntakeVisible}
-          onClose={() => setClosetIntakeVisible(false)}
+          initialAction={growthInitialAction}
+          onClose={() => {
+            setClosetIntakeVisible(false);
+            const fromGrowth = growthInitialAction !== null;
+            setGrowthInitialAction(null);
+            if (fromGrowth && growthReturnToOrigin && router.canGoBack()) router.back();
+          }}
           onSave={handleClosetIntakeSave}
           onSaveBatch={handleClosetIntakeBatchSave}
           stagingActive={CLOSET_CANDIDATE_STAGING_ACTIVE}

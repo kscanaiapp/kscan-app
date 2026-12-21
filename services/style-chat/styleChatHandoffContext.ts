@@ -11,7 +11,10 @@ import type {
   EliseVisualContextInput,
 } from '../../types/eliseVisualContext';
 
-export type StyleChatHandoffSource = 'camera' | 'upload' | 'text-scan';
+// 'commerce' (VTO 2.1): a product anchor built by eliseProductStylingHandoff.ts,
+// bound to one actor and one conversation. It never travels through this
+// module's global slot.
+export type StyleChatHandoffSource = 'camera' | 'upload' | 'text-scan' | 'commerce';
 
 export type StyleChatHandoffContext = {
   source: StyleChatHandoffSource;
@@ -70,4 +73,27 @@ export function getStyleChatHandoffContext(): StyleChatHandoffContext | null {
  */
 export function clearStyleChatHandoffContext(): void {
   currentHandoff = null;
+  pendingScan = null;
+}
+
+// The Scan details action is separate from the legacy global slot and text-only Studio seed.
+let pendingScan: {ticket:object; actor:string; expires:number; session?:string;
+  context:StyleChatHandoffContext; text:string} | null = null;
+export function prepareScanConversation(input:{actor:string; context:StyleChatHandoffContext; text:string}) {
+  if (!input.actor || !input.text) return false;
+  currentHandoff = null;
+  pendingScan = {...input, ticket:{}, text:input.text.slice(0,500), expires:Date.now()+120000};
+  return true;
+}
+export function scanConversationTicket(actor:string) {
+  return pendingScan && actor===pendingScan.actor && !pendingScan.session && Date.now()<pendingScan.expires ? pendingScan.ticket : null;
+}
+export function bindScanConversation(actor:string,ticket:object,session:string) {
+  if(pendingScan && session && ticket===scanConversationTicket(actor))pendingScan.session=session;
+}
+export function claimScanConversation(actor:string,session:string) {
+  if(!session || !pendingScan || actor!==pendingScan.actor || session!==pendingScan.session || Date.now()>=pendingScan.expires)return null;
+  const {context,text}=pendingScan;
+  pendingScan=null;
+  return {context,text};
 }

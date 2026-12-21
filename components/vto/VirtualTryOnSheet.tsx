@@ -24,6 +24,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  AppState,
   Animated,
   Image,
   Modal,
@@ -44,6 +45,8 @@ import { selectionTick, successPulse, warningPulse } from '../../services/haptic
 import { openExternalUrl } from '../../services/openExternalUrl';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useVirtualTryOn } from '../../hooks/useVirtualTryOn';
+import { useVtoSheetOutfit } from '../../hooks/useVtoOutfit';
+import { VtoOutfitTray } from './VtoOutfitTray';
 import { emitVtoEvent } from '../../services/vto/vtoTelemetry';
 import {
   formatVtoRetryGuidance,
@@ -77,6 +80,7 @@ import {
   type VtoCapability,
 } from '../../services/vto/vtoLiveCapability';
 import type { VtoGarmentInput, VtoInlineGarmentLoader, VtoOrigin } from '../../types/vto';
+import { VTO_PHOTO_QUALITY_COPY } from '../../services/vto/vtoPhotoQuality';
 
 export interface VirtualTryOnSheetProps {
   visible: boolean;
@@ -84,6 +88,8 @@ export interface VirtualTryOnSheetProps {
   garment: VtoGarmentInput;
   garmentTitle: string;
   origin: VtoOrigin;
+  /** VTO 2.1: a bottom already chosen on another surface (validated by the hook). */
+  initialOutfitBottom?: VtoGarmentInput | null;
   /** Opens the retailer page. Commerce keeps owning where "Shop" goes. */
   onShop?: () => void;
   /** Opens Commerce's existing watch surface. VTO never owns watch state. */
@@ -158,6 +164,7 @@ export function VirtualTryOnSheet({
   garment,
   garmentTitle,
   origin,
+  initialOutfitBottom = null,
   onShop,
   onWatch,
   onMinimize,
@@ -167,7 +174,26 @@ export function VirtualTryOnSheet({
   capability,
   testID,
 }: VirtualTryOnSheetProps) {
-  const vto = useVirtualTryOn({ garment, origin, devScenario, loadInlineGarment });
+  // VTO 2.0 outfit: inert (no reads, outfitBottom undefined, nothing rendered)
+  // unless the build flag AND the remote outfit row are both on.
+  const outfit = useVtoSheetOutfit(garment, initialOutfitBottom);
+  const review = (message: string, signal: AbortSignal) => new Promise<boolean>((resolve) => {
+        if (garment.reviewContext && initialOutfitBottom && outfit.outfitBottom !== initialOutfitBottom) return resolve(false);
+        if (signal.aborted || AppState.currentState !== 'active') return resolve(false);
+        const finish = (accepted: boolean) => {
+          sub.remove();
+          signal.removeEventListener('abort', cancelReview);
+          resolve(accepted && !signal.aborted);
+        };
+        const cancelReview = () => finish(false);
+        const sub = AppState.addEventListener('change', state => { if (state !== 'active') cancelReview(); });
+        signal.addEventListener('abort', cancelReview, { once: true });
+        Alert.alert('Review your try-on', message, [
+          { text: 'Cancel', style: 'cancel', onPress: cancelReview },
+          { text: 'Generate', onPress: () => finish(true) },
+        ], { cancelable: true, onDismiss: cancelReview });
+      });
+  const vto = useVirtualTryOn({ review, garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit.outfitBottom });
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -491,7 +517,10 @@ export function VirtualTryOnSheet({
     // No 'permission_denied' branch: the system photo picker needs no
     // media-library permission, so pickVtoPersonInput no longer asks for one
     // and can no longer report one. See services/vto/vtoPersonInput.ts.
-    if (outcome.reason === 'invalid_person_input') {
+    if (outcome.reason === 'invalid_person_input' && outcome.quality) {
+      const copy = VTO_PHOTO_QUALITY_COPY[outcome.quality];
+      Alert.alert(copy.title, copy.body, [{ text: 'OK' }]);
+    } else if (outcome.reason === 'invalid_person_input') {
       Alert.alert('Photo Unavailable', 'That photo could not be prepared. Try another one.', [
         { text: 'OK' },
       ]);
@@ -702,6 +731,9 @@ export function VirtualTryOnSheet({
                 <Text style={styles.aiLabel}>
                   AI VISUALIZATION — NOT A PHOTO, AND NOT A FIT PREDICTION
                 </Text>
+                {vto.result?.reviewed && <Text style={styles.disclaimer}>
+                  Check colors, details and the pieces you wanted to keep. Change your selection if needed.
+                </Text>}
                 {/* Sizing is the single most common misreading of a try-on:
                     the picture shows how a piece might look, never whether it
                     fits. The link is rendered only when Commerce actually
@@ -941,6 +973,20 @@ export function VirtualTryOnSheet({
               </>
             ) : vto.status === 'success' ? null : vto.person ? (
               <>
+                {outfit.trayEnabled ? (
+                  <VtoOutfitTray
+                    selection={outfit.selection}
+                    primaryTitle={garmentTitle}
+                    candidates={outfit.candidates}
+                    candidatesLoading={outfit.candidatesLoading}
+                    resolvingId={outfit.resolvingId}
+                    notice={outfit.notice}
+                    disabled={vto.isBusy || !!garment.reviewContext}
+                    onChooseBottom={outfit.chooseBottom}
+                    onRemoveBottom={outfit.removeBottom}
+                    testID="vto-outfit-tray"
+                  />
+                ) : null}
                 {vto.status !== 'failed' || vtoFailureOffersRetry(vto.failure) ? (
                   <PrimaryButton
                     title={vto.status === 'failed' ? 'Try again' : 'Try it on'}

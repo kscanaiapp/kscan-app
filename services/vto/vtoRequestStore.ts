@@ -274,6 +274,13 @@ export function attachSessionPerson(
 
 export interface StartVtoOptions {
   garment: VtoGarmentInput;
+  /**
+   * VTO Evolution 2.0. The lower garment of a paired outfit (`garment` is then
+   * the upper one). Absent for every single-garment generation, which is
+   * therefore unchanged. Resolved by services/vto/vtoOutfitSelection.ts, which
+   * never produces a lower garment without a customer-chosen top.
+   */
+  outfitBottom?: VtoGarmentInput;
   origin: VtoOrigin;
   devScenario?: string;
   /**
@@ -285,6 +292,9 @@ export interface StartVtoOptions {
    * retryVtoGeneration.
    */
   consentGranted?: boolean;
+  reviewConfig?: () => Promise<boolean>;
+  checkConsent?: () => boolean;
+  review?: (message: string, signal: AbortSignal) => Promise<boolean>;
   /**
    * Reads a user-supplied garment's bytes for THIS attempt. Supplied by the
    * surface that owns the device-local source; the store holds no storage
@@ -386,6 +396,24 @@ export async function startVtoGeneration(options: StartVtoOptions): Promise<void
     garmentDataUri = loaded.dataUri;
   }
 
+  let outfitBottomDataUri: string | undefined;
+  if (options.outfitBottom?.source?.type === 'user_supplied_garment') {
+    if (options.garment.source?.type === 'user_supplied_garment') {
+      // One device-local garment per outfit, as the server requires.
+      applyFailure(token, actorRequest, requestId, options.origin, 'invalid_garment_input');
+      return;
+    }
+    const loaded: VtoInlineGarmentPayload = options.loadInlineGarment
+      ? await options.loadInlineGarment(options.outfitBottom).catch(() => ({ ok: false as const }))
+      : { ok: false };
+    if (!isCurrent()) return;
+    if (loaded.ok !== true) {
+      applyFailure(token, actorRequest, requestId, options.origin, 'invalid_garment_input');
+      return;
+    }
+    outfitBottomDataUri = loaded.dataUri;
+  }
+
   const payload = await buildPayload(person);
   if (!isCurrent()) {
     if (payload.ok) void releaseVtoPersonInput(payload.transientUri);
@@ -399,14 +427,32 @@ export async function startVtoGeneration(options: StartVtoOptions): Promise<void
   // so it cannot outlive the operation.
   ownedUris = [...new Set([...ownedUris, payload.transientUri])];
 
-  setSnapshot({ ...getVtoSnapshot(), status: 'generating' });
+  const prepare = options.reviewConfig ? await options.reviewConfig().catch(() => null) : false;
+  if (!isCurrent()) return;
+  if (prepare === null || (prepare && !options.review)) {
+    applyFailure(token, actorRequest, requestId, options.origin, 'feature_disabled');
+    return;
+  }
+  if (!prepare) setSnapshot({ ...getVtoSnapshot(), status: 'generating' });
 
   const outcome: VtoGenerateOutcome | null = await generate({
     requestId,
     origin: options.origin,
     garment: options.garment,
     personDataUri: payload.dataUri,
+    ...(options.checkConsent ? { stillAuthorized: () => isCurrent() && options.checkConsent!() } : {}),
+    ...(prepare ? {
+      reviewContext: options.garment.reviewContext,
+      review: async (message: string, signal: AbortSignal) => {
+        const accepted = await options.review!(message, signal);
+        if (!isCurrent() || !accepted || signal.aborted) return false;
+        setSnapshot({ ...getVtoSnapshot(), status: 'generating' });
+        return true;
+      },
+    } : {}),
     ...(garmentDataUri !== undefined ? { garmentDataUri } : {}),
+    ...(options.outfitBottom ? { outfitBottom: options.outfitBottom } : {}),
+    ...(outfitBottomDataUri !== undefined ? { outfitBottomDataUri } : {}),
     signal: controller.signal,
     // VTO-QUOTA-001 / VTO-DUP-001. The INTENT SEQUENCE is the attempt
     // generation. See intentSequence above: neither the store token (changes
@@ -440,6 +486,7 @@ export async function startVtoGeneration(options: StartVtoOptions): Promise<void
   const result: VtoGenerationResult = {
     requestId,
     provider: outcome.provider,
+    ...(outcome.reviewed ? { reviewed: true as const } : {}),
     dataUri: outcome.dataUri,
     mediaType: outcome.mediaType,
     width: outcome.width,

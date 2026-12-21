@@ -40,6 +40,7 @@ import {
   type VtoPersonPickOutcome,
 } from '../services/vto/vtoPersonInput';
 import { hasVtoConsent } from '../services/vto/vtoConsent';
+import { getVtoRemoteConfig } from '../services/vto/vtoFeatureControl';
 import type {
   VtoGarmentInput,
   VtoInlineGarmentLoader,
@@ -55,6 +56,13 @@ export interface UseVirtualTryOnArgs {
   devScenario?: string;
   /** Reads a user-supplied garment's bytes at generation time. See types/vto. */
   loadInlineGarment?: VtoInlineGarmentLoader;
+  /**
+   * VTO 2.0 outfit: an optional second (bottom-slot) garment sent in the SAME
+   * single governed request. Only the sheet's gated outfit tray ever sets it;
+   * absent, every call below is byte-identical to the single-garment contract.
+   */
+  review?: (message:string, signal:AbortSignal)=>Promise<boolean>;
+  outfitBottom?: VtoGarmentInput;
 }
 
 export interface UseVirtualTryOnResult extends VtoSnapshot {
@@ -119,7 +127,9 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
 
   const selectPerson = useCallback(async (): Promise<VtoPersonPickOutcome> => {
     const scope = captureActorScope();
-    const outcome = await pickVtoPersonInput();
+    // VTO 2.1: frame checks only when the operator switched them on (default OFF).
+    const config = await getVtoRemoteConfig().catch(() => null);
+    const outcome = await pickVtoPersonInput({ qualityChecks: config?.photoQualityChecks === true });
     if (!mountedRef.current || !isActorScopeCurrent(scope)) {
       if (outcome.ok === true) await releaseVtoPersonInput(outcome.person.sanitizedUri);
       return { ok: false, reason: 'cancelled' };
@@ -135,13 +145,34 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
   // consent granted a line earlier is already visible. The store refuses the
   // real transport without it (see StartVtoOptions.consentGranted), which makes
   // this the second lock on a door the sheet has already asked at.
+  const reviewOptions = () => {
+    const selected = argsRef.current;
+    const valid = () => mountedRef.current && hasVtoConsent() &&
+      selected.garment.productRef === argsRef.current.garment.productRef &&
+      selected.garment.reviewContext === argsRef.current.garment.reviewContext &&
+      selected.outfitBottom?.productRef === argsRef.current.outfitBottom?.productRef;
+    return {
+      checkConsent: valid,
+      reviewConfig: async () => {
+        const config = await getVtoRemoteConfig();
+        if (!config.enabled || (selected.garment.reviewContext && !config.integratedIntelligenceV1)) {
+          throw new Error('review unavailable');
+        }
+        return config.integratedIntelligenceV1 === true;
+      },
+      review: selected.review,
+    };
+  };
+
   const generate = useCallback(() => {
     void startVtoGeneration({
       garment: argsRef.current.garment,
       origin: argsRef.current.origin,
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
+      ...reviewOptions(),
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 
@@ -151,7 +182,9 @@ export function useVirtualTryOn(args: UseVirtualTryOnArgs): UseVirtualTryOnResul
       origin: argsRef.current.origin,
       devScenario: argsRef.current.devScenario,
       loadInlineGarment: argsRef.current.loadInlineGarment,
+      ...reviewOptions(),
       consentGranted: hasVtoConsent(),
+      ...(argsRef.current.outfitBottom ? { outfitBottom: argsRef.current.outfitBottom } : {}),
     });
   }, []);
 

@@ -14,7 +14,13 @@ import { LuxuryScreen, PrivacyFooter } from '../../components/luxury';
 import { LUXURY } from '../../constants/theme';
 import { useStyleChatSessions } from '../../hooks/useStyleChatSessions';
 import { useGenderStylingContext } from '../../hooks/useGenderStylingContext';
-import { getStyleChatHandoffContext } from '../../services/style-chat/styleChatHandoffContext';
+import { getStyleChatHandoffContext, scanConversationTicket, bindScanConversation } from '../../services/style-chat/styleChatHandoffContext';
+import { hasEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
+import {
+  bindEliseProductStylingHandoff,
+  hasPendingEliseProductStylingHandoff,
+} from '../../services/style-chat/eliseProductStylingHandoff';
+import { currentActorScopeKey } from '../../services/actorScope';
 import {
   createStyleChatSessionLaunchGuard,
   launchStyleChatSession,
@@ -50,7 +56,7 @@ export default function StyleChatIndexScreen() {
     }, []),
   );
 
-  const handleNewSession = useCallback(async () => {
+  const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?:object }) => {
     const guard = sessionLaunchGuardRef.current;
     if (!guard) return;
     setIsCreating(true);
@@ -58,7 +64,16 @@ export default function StyleChatIndexScreen() {
     const result = await launchStyleChatSession({
       guard,
       createSession,
-      navigate: (sessionId) => router.push(`/style-chat/${sessionId}`),
+      navigate: (sessionId) => {
+        // VTO 2.1: a waiting "Style with my wardrobe" product is pinned to the
+        // conversation created FOR it (same actor, after the launch guard's
+        // actor check), never to a conversation the customer opens by hand.
+        if (options?.scanTicket) bindScanConversation(currentActorScopeKey(), options.scanTicket, sessionId);
+        if (options?.bindProductHandoff) {
+          bindEliseProductStylingHandoff({ actorKey: currentActorScopeKey(), sessionId });
+        }
+        router.push(`/style-chat/${sessionId}`);
+      },
     });
     if (result.status === 'ignored') return;
     if (result.status === 'failed') {
@@ -80,7 +95,20 @@ export default function StyleChatIndexScreen() {
     }
     const handoff = getStyleChatHandoffContext();
     handoffAutoStartAttemptedRef.current = true;
-    if (!handoff) return;
+    // A composer seed (e.g. "Style with Elise" from a try-on look) also opens a
+    // fresh conversation; the seed itself is only placed in its composer.
+    // VTO 2.1: a waiting "Style with my wardrobe" product opens a fresh
+    // conversation and is bound to it.
+    const scanTicket = scanConversationTicket(currentActorScopeKey());
+    if (scanTicket) {
+      void handleNewSession({ scanTicket });
+      return;
+    }
+    if (hasPendingEliseProductStylingHandoff(currentActorScopeKey())) {
+      void handleNewSession({ bindProductHandoff: true });
+      return;
+    }
+    if (!handoff && !hasEliseComposerSeed(currentActorScopeKey())) return;
     void handleNewSession();
   }, [error, handleNewSession, isCreating, loading, genderGateLoading, showGenderGate]);
 

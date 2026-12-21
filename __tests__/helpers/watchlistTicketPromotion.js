@@ -37,5 +37,5 @@ function functionAdvance(rows){const w1=rows.map(row=>{
  next.bundleHash=aggregate(next.files.filter(f=>f.bundle));
  assert.deepEqual(next,canonicalWatch,'only the exact W1 ticket adapter may advance');
  return next;
-});return w2Advance(w1);}
+});return require('./build42SkirtPromotion').skirtFunctionAdvance(w2Advance(w1));}
 module.exports={root,canonical,reviewed,tree,base,files,note,approved,gitBlob,hash,advance,functionAdvance,w2Advance,w2Canonical,w2Index,w2Deno,fileCount:67};

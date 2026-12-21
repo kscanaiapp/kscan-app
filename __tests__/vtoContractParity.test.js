@@ -93,6 +93,7 @@ test('request origins are identical on both sides of the wire', () => {
 test('the person payload ceiling is the same number on both sides', () => {
   const client = loadModule(path.join(ROOT, 'services', 'vto', 'vtoPersonInput.ts'), {
     'expo-image-picker': {},
+    './vtoPhotoQuality': loadModule(path.join(ROOT, 'services', 'vto', 'vtoPhotoQuality.ts')),
     '../privacyImageUpload': {
       cleanupSanitizedImage: () => Promise.resolve(),
       compressSanitizedImageForAnalysis: () => Promise.resolve({ base64: '', uri: '' }),
@@ -191,6 +192,27 @@ const CATEGORY_FIXTURES = [
   '',
   '   ',
   'something we have never seen',
+  // VTO2-D03: VTO-local skirt recognition, and the strings it must NOT claim.
+  'pleated skirt',
+  'Midi Skirt',
+  'denim miniskirt',
+  'tennis skort',
+  'skirt',
+  'skirt suit',
+  'skirt dress',
+  'silk blouse and skirt set',
+  // Build 42 Workstream G: every plural and compound form the rule names, and
+  // bottoms it must not claim (no new taxonomy: these stay unsupported).
+  'skirts',
+  'skorts',
+  'miniskirts',
+  'boho maxiskirt',
+  'maxiskirts',
+  'denim shorts',
+  'kilt',
+  'sarong',
+  'tutu',
+  'garment',
 ];
 
 test('client and server canonicalize every fixture identically', () => {
@@ -200,6 +222,28 @@ test('client and server canonicalize every fixture identically', () => {
       serverEligibility.toCanonicalVtoCategory(fixture),
       `canonicalization diverged for ${JSON.stringify(fixture)}`,
     );
+  }
+});
+
+test('VTO2-D03: skirt strings resolve to the bottom slot; strings the shared taxonomy owns do not move', () => {
+  // Expected outcomes written from garment semantics, not from the regex.
+  const expected = {
+    'pleated skirt': ['skirt', 'bottom'],
+    'Midi Skirt': ['skirt', 'bottom'],
+    'denim miniskirt': ['skirt', 'bottom'],
+    'tennis skort': ['skirt', 'bottom'],
+    skirt: ['skirt', 'bottom'],
+    'skirt dress': ['dress', 'full_body'], // a dress, owned by the shared taxonomy
+    'silk blouse and skirt set': ['top', 'top'], // shared taxonomy claims it first
+  };
+  for (const side of [clientEligibility, serverEligibility]) {
+    for (const [input, [canonical, slot]] of Object.entries(expected)) {
+      assert.equal(side.toCanonicalVtoCategory(input), canonical, input);
+      assert.equal(side.resolveVtoGarmentSlot(canonical), slot, input);
+    }
+    // A skirt suit is a two-piece: never collapsed into a single bottom.
+    assert.notEqual(side.toCanonicalVtoCategory('skirt suit'), 'skirt');
+    assert.equal(side.resolveVtoGarmentSlot(side.toCanonicalVtoCategory('skirt suit')), null);
   }
 });
 

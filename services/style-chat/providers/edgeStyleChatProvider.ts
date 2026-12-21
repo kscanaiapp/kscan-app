@@ -114,12 +114,20 @@ export interface EdgeChatResult {
    * ordinary replies and from any backend that predates the contract.
    */
   commerceResults?: unknown;
+  outfitIntelligence?: unknown;
+  outfitReviewOptions?: unknown;
   /**
    * Option C proposal delivery (`oc02-proposal-delivery-v1`). Passed through
    * UNVALIDATED, only while OPTION_C_CONFIRMATION_CLIENT_V1 is on; the hook's
    * `parseOptionCDelivery` is the single validation point.
    */
   optionCProposal?: unknown;
+  /**
+   * VTO 2.1 replacement intent (`elise_vto_replacement_intent_v1`). Passed
+   * through UNVALIDATED, only when this send carried a replacement context;
+   * `parseEliseVtoReplacementDelivery` is the single client validation point.
+   */
+  vtoReplacementIntent?: unknown;
 }
 
 /**
@@ -130,6 +138,7 @@ export const ELISE_CLIENT_CAPABILITIES_HEADER = 'X-KScan-Client-Capabilities';
 export const ELISE_CLIENT_CAPABILITIES = 'oc01-products-v1';
 /** Advertised additionally only while OPTION_C_CONFIRMATION_CLIENT_V1 is on. */
 export const ELISE_OPTION_C_CAPABILITY = 'oc02-confirmation-v1';
+const outfitEnabled = typeof process !== 'undefined' && process.env.EXPO_PUBLIC_ELISE_OUTFIT_INTELLIGENCE_V1 === 'true';
 const eliseClientCapabilities = () =>
   OPTION_C_CONFIRMATION_CLIENT_V1
     ? `${ELISE_CLIENT_CAPABILITIES}, ${ELISE_OPTION_C_CAPABILITY}`
@@ -217,6 +226,17 @@ export function toServerSafeActiveContext(
               styleAttributes: entry.styleAttributes ? [...entry.styleAttributes] : null,
               brand: entry.brand ?? null,
               confidence: entry.confidence ?? null,
+              // VTO 2.1 product anchor: only the two descriptive commerce fields,
+              // and only on an entry that is one. Every other entry is unchanged.
+              ...(entry.sourceType === 'commerce_product'
+                ? {
+                    sourceType: 'commerce_product' as const,
+                    commerce: {
+                      ...(typeof entry.commerce?.productId === 'string' ? { productId: entry.commerce.productId } : {}),
+                      ...(typeof entry.commerce?.retailerName === 'string' ? { retailerName: entry.commerce.retailerName } : {}),
+                    },
+                  }
+                : {}),
             })),
             ...(visualCollection.focusEvidenceId
               ? { focusEvidenceId: visualCollection.focusEvidenceId }
@@ -380,6 +400,12 @@ export class EdgeStyleChatProvider {
      * would make one of those cases unsendable.
      */
     fashionContextV2?: unknown;
+    /**
+     * VTO 2.1: the SHAPE of the active Try-On Studio look (slots + whether an
+     * original exists). No garment, id, image or product. Sent only when the
+     * replacement journey is on and a live look exists.
+     */
+    vtoReplacementContext?: object | null;
   }): Promise<EdgeChatResult> {
     const ac        = new AbortController();
     const timeoutId = setTimeout(() => ac.abort(), this.timeoutMs);
@@ -395,7 +421,8 @@ export class EdgeStyleChatProvider {
     try {
       const { data, error } = await supabase.functions.invoke<EdgeChatResult>(EDGE_FN, {
         // Header, not body: every request body keeps its exact existing shape.
-        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: eliseClientCapabilities() },
+        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: eliseClientCapabilities() +
+          (outfitEnabled ? ', elise-outfit-intelligence-v1, vto-review-v1' : '') },
         body: {
           sessionId: input.sessionId,
           message: input.message,
@@ -442,6 +469,9 @@ export class EdgeStyleChatProvider {
           // actually supplied one, so a text-only request stays a byte-for-byte v1
           // body and no existing request shape changes.
           ...(fashionContext ? { fashionContextV2: fashionContext } : {}),
+          // VTO 2.1: present ONLY when the caller built one; every other body
+          // keeps its exact existing shape.
+          ...(input.vtoReplacementContext ? { vtoReplacementContext: input.vtoReplacementContext } : {}),
         },
         signal: ac.signal,
       });
@@ -669,6 +699,9 @@ export class EdgeStyleChatProvider {
         : undefined;
       const weatherContextVersion = (data as unknown as Record<string, unknown>)
         .weatherContextVersion;
+      const rawReplacementIntent = input.vtoReplacementContext
+        ? (data as unknown as Record<string, unknown>).vtoReplacementIntent
+        : undefined;
 
       return {
         status,
@@ -689,8 +722,13 @@ export class EdgeStyleChatProvider {
                 : {}),
             }
           : {}),
+        ...(outfitEnabled && isRecord((data as any).outfitIntelligence) ? {
+          outfitIntelligence: (data as any).outfitIntelligence,
+          outfitReviewOptions: (data as any).outfitReviewOptions,
+        } : {}),
         ...(isRecord(rawCommerce) ? { commerceResults: rawCommerce } : {}),
         ...(isRecord(rawOptionC) ? { optionCProposal: rawOptionC } : {}),
+        ...(isRecord(rawReplacementIntent) ? { vtoReplacementIntent: rawReplacementIntent } : {}),
       };
 
     } catch (err: unknown) {

@@ -49,6 +49,7 @@ import {
   prepareImageForPrivacyUpload,
   PrivacyPrepareError,
 } from '../privacyImageUpload';
+import { assessVtoPersonPhotoFrame, type VtoPhotoQualityCode } from './vtoPhotoQuality';
 import { adoptVtoMediaFile, forgetVtoMediaFile } from './vtoMediaCache';
 import type { VtoPersonInput } from '../../types/vto';
 
@@ -66,7 +67,7 @@ export const VTO_PERSON_SANITIZER_MODE = 'metadata-stripped-reencode' as const;
 
 export type VtoPersonPickOutcome =
   | { ok: true; person: VtoPersonInput }
-  | { ok: false; reason: 'cancelled' | 'invalid_person_input' };
+  | { ok: false; reason: 'cancelled' | 'invalid_person_input'; quality?: VtoPhotoQualityCode };
 
 type Picker = Pick<typeof ImagePicker, 'launchImageLibraryAsync'>;
 
@@ -78,6 +79,8 @@ export async function pickVtoPersonInput(
   deps?: {
     picker?: Picker;
     prepare?: typeof prepareImageForPrivacyUpload;
+    /** VTO 2.1: refuse photos whose FRAME fails vtoPhotoQuality, before any re-encode. */
+    qualityChecks?: boolean;
   },
 ): Promise<VtoPersonPickOutcome> {
   const picker = deps?.picker ?? ImagePicker;
@@ -92,6 +95,12 @@ export async function pickVtoPersonInput(
   });
   if (picked?.canceled || !picked?.assets?.[0]?.uri) {
     return { ok: false, reason: 'cancelled' };
+  }
+
+  if (deps?.qualityChecks === true) {
+    const frame = assessVtoPersonPhotoFrame({ width: picked.assets[0].width, height: picked.assets[0].height });
+    // Refused before re-encode, upload or reservation: nothing was created.
+    if (frame.ok === false) return { ok: false, reason: 'invalid_person_input', quality: frame.code };
   }
 
   try {

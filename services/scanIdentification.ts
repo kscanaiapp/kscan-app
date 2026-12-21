@@ -675,6 +675,13 @@ export async function identifyScanImage(
 
     const reason = classifyRawResponse(data);
     const normalized = normalizeScanIdentifyResponse(data);
+    if (normalized.status === 'completed' && data?.scannerContextualIntelligence &&
+        actorRequest.actorId && isActorRequestCurrent(actorRequest) && !ac.signal.aborted) {
+      const { currentActorScopeKey } = require('./actorScope') as typeof import('./actorScope');
+      const { retainScan } = require('./scanContextReview') as typeof import('./scanContextReview');
+      const handle = retainScan(data, currentActorScopeKey());
+      if (handle) normalized.scanReview = handle;
+    }
     if (reason !== 'completed' && reason !== 'non_fashion') {
       const backendMessage =
         data && typeof data === 'object' && typeof (data as any).userMessage === 'string'
