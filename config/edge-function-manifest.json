@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-21T15:29:31.509Z",
-    "generatedFromGitSha": "172d9dda1ec8baea52d89914edcb329583d87a53"
+    "generatedAtUtc": "2026-12-21T15:30:38.423Z",
+    "generatedFromGitSha": "83ab91772024988d1cb493bc68c04fd88af163ff"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1558,7 +1558,7 @@
         "bundleFileCount": 150,
         "treeFileCount": 188,
         "bundleHash": "8e3c7a388f989e34b627ed299a3406621da75fffdc2542a72e7a891b91f3f2b1",
-        "treeHash": "6026340aad486dfa5f931536a341b2bbe4e5e82c883b067f40477d1619d5e43d",
+        "treeHash": "bb0a6ace0881c5b933c021be4b73db2fbbfb19877af3ab6e6ccc909788dfa1a1",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -2217,7 +2217,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseOutfitOffers.handler.test.ts",
-            "sha256": "944114bc19b8fef111217f06f754775f4cbd60e8f950f2bffbb3b3996e480217",
+            "sha256": "6f68f6340433e70471bf1d8100cd93fb8de8bb3027e81efd9b563e510a2ae451",
             "bundle": false
           },
           {
