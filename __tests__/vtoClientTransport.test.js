@@ -552,3 +552,37 @@ test('review confirms the replacement slot and preserved piece before dispatch',
     assert.equal(result.code,correct?'cancelled':'invalid_output');
   }
 });
+
+test('an accepted replacement confirms the same reviewed intent and proof the preview returned',async()=>{
+  const bodies=[];
+  await loadClient().requestVtoGeneration(args({
+    reviewContext:'replace/bottom/look_s1_1',outfitBottom:{...GARMENT,productRef:'p2',category:'pants'},
+    stillAuthorized:()=>true,review:async()=>true,
+  }),{invoke:async(_, {body})=>{
+    bodies.push(JSON.parse(JSON.stringify(body)));
+    if(body.prepareV1)return {data:{requestId:args().requestId,status:'prepared',reviewProof:'b'.repeat(64),reviewExpires:Date.now()+10000,
+      intelligence:{contractVersion:'vto_integrated_intelligence_v1',requiresExplicitGeneration:true,
+        autoGenerate:false,invalid:null,renderability:'selected_slots_only',pieces:[{slot:'top',category:'outerwear'},{slot:'bottom',category:'pants'}],
+        intent:{action:'replace',target:'bottom',preserve:['top'],method:'full_image'}}}};
+    return {data:null,error:{message:'stop after capture'}};
+  }});
+  assert.equal(bodies.length,2);
+  const [preview,confirm]=bodies;
+  assert.equal(preview.prepareV1.intentText,'replace trousers');
+  assert.equal(confirm.intentText,'replace trousers');
+  assert.equal(confirm.confirmedV1,true);
+  assert.equal(confirm.reviewProof,'b'.repeat(64));
+  assert.equal(confirm.reviewContext,preview.prepareV1.reviewContext);
+  const {confirmedV1,reviewProof,reviewExpires,...rest}=confirm;
+  assert.deepEqual(rest,preview.prepareV1);
+});
+
+test('a preview that needs clarification never reaches confirmation',async()=>{
+  let attempts=0,reviews=0;
+  const result=await loadClient().requestVtoGeneration(args({stillAuthorized:()=>true,review:async()=>{reviews++;return true;}}),
+    {invoke:async()=>{attempts++;return {data:{requestId:args().requestId,status:'needs_clarification',
+      intelligence:{contractVersion:'vto_integrated_intelligence_v1',intent:{action:'clarify'}}}};}});
+  assert.equal(result.ok,false);
+  assert.equal(result.code,'invalid_output');
+  assert.deepEqual([attempts,reviews],[1,0]);
+});

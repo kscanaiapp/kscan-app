@@ -342,8 +342,10 @@ export async function requestVtoGeneration(
       if (args.reviewContext) body.reviewContext = args.reviewContext;
       const target = /^replace\/(top|bottom|full_body)\/[^/]+$/.exec(args.reviewContext ?? '')?.[1];
       const intent = target === 'bottom' ? 'replace trousers' : target === 'top' ? 'replace top' : 'replace dress';
+      // The confirmation repeats the reviewed intent; the server binds both to the proof.
+      if (target) body.intentText = intent;
       const preview = await invoke(VTO_EDGE_FUNCTION, {
-        body: { prepareV1: { ...body, ...(target ? { intentText: intent } : {}) } },
+        body: { prepareV1: { ...body } },
         signal: controller.signal,
         headers: { Authorization: 'Bearer ' + session.accessToken },
       });
