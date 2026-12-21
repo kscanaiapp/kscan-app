@@ -617,15 +617,27 @@ jobs:
 
       # DEP-R1, again on the runner that deploys, before any production write.
       # `supabase functions deploy` re-bundles on its own afterwards and
-      # resolves npm ranges from the registry at that moment, so this proves
-      # what the pinned bundler produces from this commit minutes before the
-      # deploy, not that the uploaded artifact is byte-identical to it.
+      # resolves npm ranges from the registry at that moment, so this alone
+      # proves what the pinned bundler produces from this commit minutes before
+      # the deploy, not that the uploaded artifact is byte-identical to it.
+      # B42-GATE-01: it therefore also exports the platform digest of the
+      # certified bundle (sha256 of the EZBR upload body). The deployer
+      # requires the deployed function's ezbr_sha256 to equal it and attempts to restore
+      # the captured prior source when it does not. Bundles of npm-bearing
+      # functions reproduce only on one Docker host, so the digest is derived
+      # here, on the deploying runner, and nowhere else.
       - name: Re-verify deploy-bundle dependencies on the deploying runner
+        id: deploy_bundle_gate
         env:
           FN: ${{ needs.preflight.outputs.function_name }}
         run: |
           set -euo pipefail
+          export BUNDLE_GATE_INVOCATION
+          BUNDLE_GATE_INVOCATION="$(openssl rand -hex 32)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node scripts/verify-edge-bundle-dependencies.js --function "$FN" --report "$RUNNER_TEMP/edge-bundle-gate-deploy.json"
+          EXPECTED_EZBR="$(node -e 'const lib = require("./scripts/edge-bundle-dependency-lib.js"); const report = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); lib.assertDeployReport(report, process.env.GITHUB_SHA, process.env.BUNDLE_GATE_INVOCATION); process.stdout.write(lib.expectedEzbrFromReport(report, process.argv[2]));' "$RUNNER_TEMP/edge-bundle-gate-deploy.json" "$FN")"
+          echo "expected_ezbr_sha256=${EXPECTED_EZBR}" >> "$GITHUB_OUTPUT"
 
       - name: Configure coordinated RevenueCat credentials
         if: inputs.rc_credential_replacement_confirmation != ''
@@ -899,6 +911,7 @@ jobs:
           DEPLOY_FUNCTIONS: ${{ needs.preflight.outputs.function_name }}
           FUNCTION_NAME: ${{ needs.preflight.outputs.function_name }}
           EXPECTED_VERIFY_JWT: ${{ needs.preflight.outputs.verify_jwt }}
+          EXPECTED_EZBR_SHA256: ${{ steps.deploy_bundle_gate.outputs.expected_ezbr_sha256 }}
           APPROVED_MIGRATION_VERSION: ''
           SKIP_PREFLIGHT_REMOTE: 'false'
         run: |
