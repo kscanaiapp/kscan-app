@@ -273,7 +273,8 @@ test('guard: authorization is per-path, not per-directory-of-the-repo', () => {
  * we're fine" -- resolveScopeMode returns FAIL for that on an enforcing lane,
  * and this asserts on it.
  */
-// Owner approved only these 18 unchanged #802/#803 Git blobs for consolidation.
+// Owner approved only these 18 unchanged #802/#803 Git blobs for consolidation,
+// plus ONE exactly-identified consolidated entrypoint recorded below (#805).
 // Compare the candidate tree, never the mutable worktree or a directory prefix.
 const consolidatedEvidence = new Map([
   ['supabase/functions/stylechat-generate/eliseCommerceTools.ts', 'a8dab19846f5a09ae80b10b3667d9e4ffba60370'], // #802
@@ -294,6 +295,14 @@ const consolidatedEvidence = new Map([
   ['supabase/functions/scan-identify/index.ts', '5867fa13f88a742a17c5ce6c8529d5240f3e1958'], // #803
   ['supabase/functions/scan-identify/outfitContextV2.ts', '7af3909c2293491e1114c76eec756d0871632f81'], // #803
   ['supabase/functions/scan-identify/scanContextTokenV2.ts', '73220aa476680d50da89fd44dba89b22a066223d'], // #803
+  // Management approval, 2026-12-21 (B42-INT-CLOSE-01): the 36 additive lines in the
+  // Elise entrypoint implementing the capability-gated outfit-to-VTO review projection.
+  // Identity: #802 blob 631677491949125728295517de58e2ad8fe89125 -> consolidated
+  // blob b8fbf2fd8958965298324e046798727eb21f6776 (+36/-0, added by commit f34f51e5;
+  // present at consolidated backend commit 81cfb50edbe7f8f94d211f6a2c0a0c3faaa3cb4e). It does
+  // NOT extend to any further edit, new generation authority, entitlement change,
+  // automatic provider dispatch, financial reservation change or hosted activation.
+  ['supabase/functions/stylechat-generate/index.ts', 'b8fbf2fd8958965298324e046798727eb21f6776'], // #805
 ]);
 function matchesConsolidatedBlob(file) {
   const blob = consolidatedEvidence.get(file);
