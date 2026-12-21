@@ -648,7 +648,7 @@ test('sheet wiring: the tray renders only inside the pre-generate branch, and th
   const sheet = fs.readFileSync(path.join(ROOT, 'components/vto/VirtualTryOnSheet.tsx'), 'utf8');
   // VTO 2.1: the sheet may be opened with a bottom chosen elsewhere (Recreate a look).
   assert.match(sheet, /const outfit = useVtoSheetOutfit\(garment, initialOutfitBottom\);/);
-  assert.match(sheet, /useVirtualTryOn\(\{ garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit\.outfitBottom \}\)/);
+  assert.match(sheet, /useVirtualTryOn\(\{ review, garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit\.outfitBottom \}\)/);
   assert.match(sheet, /\{outfit\.trayEnabled \? \(\s*<VtoOutfitTray/);
   const hook = fs.readFileSync(path.join(ROOT, 'hooks/useVtoOutfit.ts'), 'utf8');
   assert.doesNotMatch(hook, /startVtoGeneration|retryVtoGeneration|requestVtoGeneration|vtoClient/, 'the hook observes; it never generates');

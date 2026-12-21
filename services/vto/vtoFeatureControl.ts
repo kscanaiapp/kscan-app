@@ -58,6 +58,7 @@ export interface VtoRemoteConfig {
    * outfits off. It can never turn generation itself on: it is false whenever
    * `enabled` is. Optional on the type so every existing literal stays valid.
    */
+  integratedIntelligenceV1?: boolean;
   outfitEnabled?: boolean;
   /** Canonical categories the server will accept in an outfit's lower slot. */
   outfitBottomCategories?: readonly string[];
@@ -164,6 +165,7 @@ export function normalizeVtoRemoteConfig(payload: unknown): VtoRemoteConfig {
 
   return {
     enabled: raw.enabled === true,
+    ...(raw.enabled === true && raw.integratedIntelligenceV1 === true ? { integratedIntelligenceV1: true } : {}),
     outfitEnabled,
     experiences: normalizeVtoExperiences(outfitEnabled, outfit?.experiences),
     photoQualityChecks: raw.enabled === true && photoQuality?.enabled === true,

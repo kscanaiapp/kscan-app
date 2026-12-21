@@ -114,6 +114,8 @@ export interface EdgeChatResult {
    * ordinary replies and from any backend that predates the contract.
    */
   commerceResults?: unknown;
+  outfitIntelligence?: unknown;
+  outfitReviewOptions?: unknown;
   /**
    * Option C proposal delivery (`oc02-proposal-delivery-v1`). Passed through
    * UNVALIDATED, only while OPTION_C_CONFIRMATION_CLIENT_V1 is on; the hook's
@@ -136,6 +138,7 @@ export const ELISE_CLIENT_CAPABILITIES_HEADER = 'X-KScan-Client-Capabilities';
 export const ELISE_CLIENT_CAPABILITIES = 'oc01-products-v1';
 /** Advertised additionally only while OPTION_C_CONFIRMATION_CLIENT_V1 is on. */
 export const ELISE_OPTION_C_CAPABILITY = 'oc02-confirmation-v1';
+const outfitEnabled = typeof process !== 'undefined' && process.env.EXPO_PUBLIC_ELISE_OUTFIT_INTELLIGENCE_V1 === 'true';
 const eliseClientCapabilities = () =>
   OPTION_C_CONFIRMATION_CLIENT_V1
     ? `${ELISE_CLIENT_CAPABILITIES}, ${ELISE_OPTION_C_CAPABILITY}`
@@ -418,7 +421,8 @@ export class EdgeStyleChatProvider {
     try {
       const { data, error } = await supabase.functions.invoke<EdgeChatResult>(EDGE_FN, {
         // Header, not body: every request body keeps its exact existing shape.
-        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: eliseClientCapabilities() },
+        headers: { [ELISE_CLIENT_CAPABILITIES_HEADER]: eliseClientCapabilities() +
+          (outfitEnabled ? ', elise-outfit-intelligence-v1, vto-review-v1' : '') },
         body: {
           sessionId: input.sessionId,
           message: input.message,
@@ -718,6 +722,10 @@ export class EdgeStyleChatProvider {
                 : {}),
             }
           : {}),
+        ...(outfitEnabled && isRecord((data as any).outfitIntelligence) ? {
+          outfitIntelligence: (data as any).outfitIntelligence,
+          outfitReviewOptions: (data as any).outfitReviewOptions,
+        } : {}),
         ...(isRecord(rawCommerce) ? { commerceResults: rawCommerce } : {}),
         ...(isRecord(rawOptionC) ? { optionCProposal: rawOptionC } : {}),
         ...(isRecord(rawReplacementIntent) ? { vtoReplacementIntent: rawReplacementIntent } : {}),

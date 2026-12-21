@@ -935,7 +935,13 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
           if (vtoOffer) explanationBlocks.push(vtoOffer);
         }
 
+        const response = result as {outfitIntelligence?:unknown;outfitReviewOptions?:unknown};
+        const outfitReview = response.outfitIntelligence ? {
+          outfitIntelligence:response.outfitIntelligence, outfitReviewOptions:response.outfitReviewOptions,
+          commerceResults, scope:sendActorScope,
+        } : null;
         const optimisticAssistant: StyleChatMessage = {
+          ...(outfitReview ? { outfitReview } : {}),
           id: `optimistic-assistant-${Date.now()}`,
           sessionId,
           sender: result.message.sender,
@@ -965,7 +971,7 @@ export function useStyleChat(sessionId: string, opts?: UseStyleChatOptions): Use
         }, actorId);
         if (!isCurrentSend()) return;
         setMessages(prev =>
-          prev.map(m => (m.id === optimisticAssistant.id ? savedAssistant : m)),
+          prev.map(m => (m.id === optimisticAssistant.id ? (outfitReview ? { ...savedAssistant, outfitReview } : savedAssistant) : m)),
         );
         if (hasAttachments) {
           attachmentSendSucceeded = true;

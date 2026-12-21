@@ -60,6 +60,7 @@ export type MappedScanMetadata = {
 };
 
 export type MappedFashionAnalysis = {
+  scanReview?: object;
   type: 'fashion';
   result: string;
   metadata: MappedScanMetadata;
@@ -350,6 +351,7 @@ export function mapScanIdentifyToAnalysis(
     }
 
     const analysis: MappedFashionAnalysis = {
+      ...(resp.scanReview ? { scanReview: resp.scanReview } : {}),
       type: 'fashion',
       // A V2 result line is preferred only when it actually says something. An
       // empty projection must not blank a usable legacy summary.

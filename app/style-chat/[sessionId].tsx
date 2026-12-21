@@ -229,7 +229,7 @@ export default function StyleChatSessionScreen() {
   // edits, sends or discards it. A typed or recovered draft always wins.
   useEffect(() => {
     if (getDraftComposerText(stableSessionId, actorKey)) return;
-    const seed = takeEliseComposerSeed(currentActorScopeKey());
+    const seed = takeEliseComposerSeed(currentActorScopeKey(), Date.now(), setHandoffContext);
     if (seed) setComposerText(seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per conversation
   }, [stableSessionId]);

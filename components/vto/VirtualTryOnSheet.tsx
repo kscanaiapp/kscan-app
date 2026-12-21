@@ -24,6 +24,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  AppState,
   Animated,
   Image,
   Modal,
@@ -176,7 +177,22 @@ export function VirtualTryOnSheet({
   // VTO 2.0 outfit: inert (no reads, outfitBottom undefined, nothing rendered)
   // unless the build flag AND the remote outfit row are both on.
   const outfit = useVtoSheetOutfit(garment, initialOutfitBottom);
-  const vto = useVirtualTryOn({ garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit.outfitBottom });
+  const review = (message: string, signal: AbortSignal) => new Promise<boolean>((resolve) => {
+        if (signal.aborted || AppState.currentState !== 'active') return resolve(false);
+        const finish = (accepted: boolean) => {
+          sub.remove();
+          signal.removeEventListener('abort', cancelReview);
+          resolve(accepted && !signal.aborted);
+        };
+        const cancelReview = () => finish(false);
+        const sub = AppState.addEventListener('change', state => { if (state !== 'active') cancelReview(); });
+        signal.addEventListener('abort', cancelReview, { once: true });
+        Alert.alert('Review your try-on', message, [
+          { text: 'Cancel', style: 'cancel', onPress: cancelReview },
+          { text: 'Generate', onPress: () => finish(true) },
+        ], { cancelable: true, onDismiss: cancelReview });
+      });
+  const vto = useVirtualTryOn({ review, garment, origin, devScenario, loadInlineGarment, outfitBottom: outfit.outfitBottom });
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -714,6 +730,9 @@ export function VirtualTryOnSheet({
                 <Text style={styles.aiLabel}>
                   AI VISUALIZATION — NOT A PHOTO, AND NOT A FIT PREDICTION
                 </Text>
+                {vto.result?.reviewed && <Text style={styles.disclaimer}>
+                  Check colors, details and the pieces you wanted to keep. Change your selection if needed.
+                </Text>}
                 {/* Sizing is the single most common misreading of a try-on:
                     the picture shows how a piece might look, never whether it
                     fits. The link is rendered only when Commerce actually

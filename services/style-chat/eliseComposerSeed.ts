@@ -12,16 +12,19 @@
 // ELISE_COMPOSER_SEED_MAX_CHARS, consumed once, discarded after
 // ELISE_COMPOSER_SEED_TTL_MS, and only ever handed to the actor that set it.
 
+import type { StyleChatHandoffContext } from './styleChatHandoffContext';
+
 export const ELISE_COMPOSER_SEED_MAX_CHARS = 500;
 export const ELISE_COMPOSER_SEED_TTL_MS = 2 * 60 * 1000;
 
-export type EliseComposerSeedSource = 'vto_look';
+export type EliseComposerSeedSource = 'vto_look' | 'scan_context';
 
 interface PendingSeed {
   actorKey: string;
   text: string;
   source: EliseComposerSeedSource;
   createdAtMs: number;
+  scan?: StyleChatHandoffContext;
 }
 
 let pending: PendingSeed | null = null;
@@ -31,11 +34,11 @@ function sanitize(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, ELISE_COMPOSER_SEED_MAX_CHARS);
 }
 
-export function seedEliseComposer(input: { actorKey: string | null; text: string; source: EliseComposerSeedSource }, nowMs = Date.now()): boolean {
+export function seedEliseComposer(input: { actorKey: string | null; text: string; source: EliseComposerSeedSource; scan?: StyleChatHandoffContext }, nowMs = Date.now()): boolean {
   if (!input.actorKey || typeof input.text !== 'string') return false;
   const text = sanitize(input.text);
   if (!text) return false;
-  pending = { actorKey: input.actorKey, text, source: input.source, createdAtMs: nowMs };
+  pending = { actorKey: input.actorKey, text, source: input.source, scan: input.source==='scan_context' ? input.scan : undefined, createdAtMs: nowMs };
   return true;
 }
 
@@ -54,9 +57,10 @@ export function hasEliseComposerSeed(actorKey: string | null, nowMs = Date.now()
 }
 
 /** Takes the seed for this actor, once. Any other actor gets null and the seed is dropped. */
-export function takeEliseComposerSeed(actorKey: string | null, nowMs = Date.now()): string | null {
+export function takeEliseComposerSeed(actorKey: string | null, nowMs = Date.now(), consumeScan?: (context:StyleChatHandoffContext)=>void): string | null {
   const seed = live(actorKey, nowMs);
   pending = null;
+  if (seed?.scan) consumeScan?.(seed.scan);
   return seed ? seed.text : null;
 }
 

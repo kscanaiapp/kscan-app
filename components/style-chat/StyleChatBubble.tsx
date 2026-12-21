@@ -156,6 +156,9 @@ export function StyleChatBubble({
   const { identity } = useStylistIdentity();
   const stylistDisplayName = identity.displayName;
   const content = typeof message.content === 'string' ? message.content : '';
+  const live = (message as {outfitReview?: any}).outfitReview;
+  const outfit = live ? require('./OutfitReview') as typeof import('./OutfitReview') : null;
+  const review = outfit?.readOutfitReview(live, live.commerceResults, live.scope);
   const uiBlocks = Array.isArray(message.uiBlocks) ? message.uiBlocks : [];
   const isSyntheticFailure = isSyntheticStyleChatFailure(message);
   const { openAiOutputReport } = useAiOutputReporting();
@@ -270,6 +273,7 @@ export function StyleChatBubble({
                 </View>
               ))
           : null}
+        {!isUser && outfit && review ? <outfit.OutfitReview review={review} /> : null}
         {!isUser && uiBlocks.length > 0 ? (
           <View style={styles.uiBlocks}>
             {uiBlocks.map((block, i) => {

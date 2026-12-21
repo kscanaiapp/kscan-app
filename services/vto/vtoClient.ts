@@ -51,6 +51,9 @@ export interface VtoGenerateArgs {
   outfitBottom?: VtoGarmentInput;
   /** Transient inline bytes for a user-supplied lower garment. */
   outfitBottomDataUri?: string;
+  review?: (message: string, signal: AbortSignal) => Promise<boolean>;
+  stillAuthorized?: () => boolean;
+  reviewContext?: string;
   signal?: AbortSignal;
   /**
    * VTO-QUOTA-001. The attempt generation for this intent, echoed into the
@@ -71,6 +74,7 @@ export interface VtoGenerateArgs {
 }
 
 export interface VtoGenerateSuccess {
+  reviewed?: true;
   ok: true;
   requestId: string;
   provider: string;
@@ -331,6 +335,50 @@ export async function requestVtoGeneration(
     if (args.requestGeneration) body.requestGeneration = args.requestGeneration;
     if (args.devScenario) body.devScenario = args.devScenario;
 
+    if (args.stillAuthorized && !args.stillAuthorized()) return { ok: false, code: 'cancelled' };
+    if (args.review) {
+      // No top-level person or garment on a preview, including on legacy servers.
+      body.consentConfirmed = true;
+      if (args.reviewContext) body.reviewContext = args.reviewContext;
+      const preview = await invoke(VTO_EDGE_FUNCTION, {
+        body: { prepareV1: { ...body } },
+        signal: controller.signal,
+        headers: { Authorization: 'Bearer ' + session.accessToken },
+      });
+      if (controller.signal.aborted || !args.stillAuthorized?.()) return { ok: false, code: 'cancelled' };
+      if (preview.error) {
+        const detail = await readVtoContractErrorDetail(preview.error);
+        return { ok: false, code: detail?.code ?? 'network_failure' };
+      }
+      const p = preview.data;
+      const plan = p?.intelligence;
+      if (p?.status !== 'prepared' || p.requestId !== args.requestId ||
+          plan?.contractVersion !== 'vto_integrated_intelligence_v1' ||
+          plan.requiresExplicitGeneration !== true || plan.autoGenerate !== false || plan.invalid !== null ||
+          plan.renderability !== 'selected_slots_only' || !Array.isArray(plan.pieces) ||
+          plan.pieces.length !== (bottomBody ? 2 : 1) ||
+          !plan.pieces.every((x: any) => ['top','bottom','full_body'].includes(x?.slot) &&
+            ['top','pants','skirt','outerwear','blazer','jumpsuit','dress'].includes(x.category)) ||
+          typeof p.reviewProof !== 'string' || !/^[0-9a-f]{64}$/.test(p.reviewProof) ||
+          !Number.isSafeInteger(p.reviewExpires) || p.reviewExpires <= Date.now()) {
+        return { ok: false, code: 'invalid_output' };
+      }
+      const warnings = [plan.photo, ...plan.pieces.map((x: any) => x.input)];
+      const message = [
+        args.garment.scanMatch ? 'Selected listing from your scan: ' + args.garment.scanMatch + '.' : '',
+        'Selected pieces: ' + plan.pieces.map((x: any) => x.category).join(' and ') + '.',
+        warnings.some(x => x?.warning === 'use_higher_resolution') ? 'A higher resolution photo may help.' : '',
+        warnings.some(x => x?.warning === 'check_framing') ? 'Check that each piece is fully visible.' : '',
+        'This creates a new AI image. Other details may change. Fit and visual accuracy are unverified.',
+        'Continue to use one try-on.'
+      ].filter(Boolean).join('\n');
+      const accepted = await args.review(message, controller.signal);
+      if (!accepted || controller.signal.aborted || !args.stillAuthorized() || p.reviewExpires <= Date.now()) {
+        return { ok: false, code: 'cancelled' };
+      }
+      Object.assign(body, { confirmedV1: true, reviewProof: p.reviewProof, reviewExpires: p.reviewExpires });
+    }
+
     const { data, error } = await invoke(VTO_EDGE_FUNCTION, {
       body,
       signal: controller.signal,
@@ -348,7 +396,14 @@ export async function requestVtoGeneration(
       return detail ? { ok: false, ...detail } : { ok: false, code: 'network_failure' };
     }
 
-    return normalizeSuccess(args.requestId, data, args.garment, args.outfitBottom);
+    const success = normalizeSuccess(args.requestId, data, args.garment, args.outfitBottom);
+    const info = data?.intelligence;
+    if (args.review && success.ok && info?.contractVersion === 'vto_integrated_intelligence_v1' &&
+        info.quality?.technical === 'container_validated' && info.quality?.visual === 'not_assessed' &&
+        info.fit === 'not_assessed' && info.appearancePreservation === 'unverified') {
+      return { ...success, reviewed: true };
+    }
+    return success;
   } catch (err) {
     const aborted = (err as { name?: string })?.name === 'AbortError';
     if (aborted && args.signal?.aborted) return { ok: false, code: 'cancelled' };

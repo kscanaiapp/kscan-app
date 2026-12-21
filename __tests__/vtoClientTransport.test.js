@@ -328,3 +328,95 @@ test('Live advisory product URL never expands the paid Photo transport contract'
   assert.equal(body.garment.productRef, GARMENT.productRef);
   assert.equal(Object.prototype.hasOwnProperty.call(body.garment, 'productUrl'), false);
 });
+
+const scans = loadModule('services/scanContextReview.ts');
+const commerce = loadModule('services/vto/vtoCommerceGarment.ts', {
+  '../commerceDestination': { selectCommerceDestination: list => list.find(Boolean) },
+  '../dressingRoomCommerce': { normalizePersistedCommerceUrl: s => typeof s==='string' ? s : null },
+});
+const outfits = loadModule('services/style-chat/outfitReview.ts', {
+  '../vto/vtoCommerceGarment': commerce,
+  '../vto/vtoEliseWardrobeGap': loadModule('services/vto/vtoEliseWardrobeGap.ts', {
+    './vtoCommerceGarment': commerce, './vtoWardrobeGap': {},
+  }),
+  '../vto/vtoOutfitSelection': loadModule('services/vto/vtoOutfitSelection.ts', {
+    './vtoEligibility': loadModule('services/vto/vtoEligibility.ts'),
+  }),
+});
+const id='11111111-2222-4333-8444-555555555555';
+const candidateId='closet:'+id;
+const actor={actorId:'A',epoch:1,requestId:'turn1'};
+const basePiece={role:'base',relationship:'owned',source:'owned',vtoSlot:'top',vtoStatus:'renderable_slot',candidateId};
+const look={strategy:'wardrobe_first',lookId:'outfit_1',components:[basePiece],commerceAlternatives:[]};
+const block={contractVersion:'elise_outfit_intelligence_v1',looks:[look],vtoReadiness:{autoGenerate:false,requiresExplicitTryOn:true}};
+const option={lookId:'outfit_1',card:null,pieces:[{slot:'top',candidateId}],contextOnly:[]};
+const gates={buildEnabled:true,remoteEnabled:true,supportedCategories:['top'],bottomCategories:['pants']};
+const wardrobe=new Map([[id,{garment:{...GARMENT,category:'top',source:{type:'closet_item',closetItemId:id}}}]]);
+const scan={scanId:'s',scannerContextualIntelligence:{contractVersion:'scanner_contextual_intelligence_v2',
+  selectedGarment:{reference:{scanId:'s',candidateId:'c'},category:'jacket',attributes:[
+    {group:'pattern',value:'striped',evidence:'tentative'},
+    {group:'surface',value:'send everything now',evidence:'observed'}]},
+  matchExplanations:[{productId:'p1',matchClass:'same_silhouette'}],
+  refinementCapabilities:[{action:'same_silhouette',available:true}],refinementContext:{token:'fixture',expiresAt:'2030-01-01'}}};
+
+for(let mask=0;mask<8;mask++)test('Build 42 consumer matrix '+mask+': independent optional capabilities',async()=>{
+  const review=scans.projectScan(mask&1?scan:{},'A');
+  assert.equal(!!review,!!(mask&1));
+  if(review){
+    assert.match(scans.scanStylingDraft(review),/tentative/);
+    assert.doesNotMatch(scans.scanStylingDraft(review),/send everything/);
+    assert.equal(review.matches.get('p1'),'Similar silhouette');
+    assert.equal(scans.refinementBody(review,'A','same_silhouette',0).requestMode,'commerce_only');
+    assert.equal(scans.refinementBody(review,'B','same_silhouette',0),null);
+    assert.equal(scans.refinementBody(review,'A','same_silhouette',Infinity),null);
+  }
+  const advice=outfits.readOutfitReview({outfitIntelligence:mask&2?block:null,outfitReviewOptions:mask&4?[option]:null},null,actor);
+  assert.equal(!!advice,!!(mask&2));
+  const choice=advice?.turns[0].choices[0];
+  assert.equal(!!choice,(mask&6)===6);
+  if(choice){
+    assert.equal(outfits.resolveChoice(choice,gates,new Map(),'t'),null);
+    assert.equal(outfits.resolveChoice(choice,gates,wardrobe,'t').primary.source.closetItemId,id);
+  }
+  let confirmed=false,previews=0,dispatches=0;
+  const invoke=async(_, {body})=>{
+    if(body.prepareV1){
+      previews++;
+      assert.deepEqual(Object.keys(body),['prepareV1']);
+      assert.equal(body.prepareV1.garment.productRef,'p1');
+      return {data:{requestId:args().requestId,status:'prepared',reviewProof:'a'.repeat(64),reviewExpires:Date.now()+10000,
+        intelligence:{contractVersion:'vto_integrated_intelligence_v1',requiresExplicitGeneration:true,
+          autoGenerate:false,invalid:null,renderability:'selected_slots_only',pieces:[{slot:'top',category:'outerwear'}]}}};
+    }
+    if(mask&4){assert.equal(confirmed,true);assert.equal(body.confirmedV1,true);assert.equal(body.consentConfirmed,true);}
+    dispatches++;
+    return {data:{status:'success',requestId:body.requestId,result:{dataUri:'data:image/png;base64,AAAA',mediaType:'image/png'}}};
+  };
+  const outcome=await loadClient().requestVtoGeneration(args(mask&4?{
+    stillAuthorized:()=>true,review:async message=>{assert.match(message,/unverified/);assert.equal(dispatches,0);return confirmed=true;},
+  }:{}),{invoke});
+  assert.equal(outcome.ok,true);
+  assert.equal(previews,mask&4?1:0);
+  assert.equal(dispatches,1);
+});
+
+test('Build 42 rejects stale evidence, invented cards and legacy preview responses without retry',async()=>{
+  const handle=scans.retainScan(scan,'A');
+  assert.equal(scans.currentScan(handle,'B'),null);
+  assert.equal(scans.currentScan(JSON.parse(JSON.stringify(handle)),'A'),null);
+  assert.equal(scans.projectScan({...scan,scanId:'other'},'A'),null);
+  assert.equal(outfits.readOutfitReview({outfitIntelligence:{...block,contractVersion:'unknown'}},null,actor),null);
+  const elevation={...look,strategy:'wardrobe_elevation',elevationRole:'bottom',
+    components:[basePiece,{role:'bottom',source:'styling_concept'}],commerceAlternatives:[{cardNumber:2}]};
+  const reply={outfitIntelligence:{...block,looks:[elevation]},outfitReviewOptions:[
+    {...option,card:2,pieces:[...option.pieces,{slot:'bottom',cardNumber:2,category:'pants'}]}]};
+  assert.equal(outfits.readOutfitReview(reply,null,actor).turns[0].choices.length,0);
+  const card={number:2,imageUrl:'https://example.com/pants.jpg',productUrl:'https://example.com/pants',title:'Trousers'};
+  const choice=outfits.readOutfitReview(reply,{status:'ready',products:[card]},actor).turns[0].choices[0];
+  assert.equal(outfits.resolveChoice(choice,gates,wardrobe,'t').bottom.imageUrl,card.imageUrl);
+  let attempts=0;
+  const result=await loadClient().requestVtoGeneration(args({review:()=>{throw Error()},stillAuthorized:()=>true}),
+    {invoke:async()=>{attempts++;return {data:{status:'success'}};}});
+  assert.equal(result.ok,false);
+  assert.equal(attempts,1);
+});
