@@ -82,8 +82,14 @@ export function deriveOutfitShoppingRequirement(input: {
   // when the look is already neutral, a neutral still keeps it coherent.
   const preferredFamilies = families.size ? ['neutral'] : [];
   if (preferredFamilies.length) reasonCodes.push('neutral_complements_selected_pieces');
-  const formalities = neighbours.map((c) => c.formality).filter((f): f is string => Boolean(f));
-  const formality = formalities.length ? formalities[0].toLowerCase().slice(0, 30) : null;
+  // The anchor's own formality leads; otherwise the most common among the
+  // chosen pieces (ties -> first seen, deterministic).
+  const formalities = neighbours.map((c) => c.formality?.toLowerCase().slice(0, 30)).filter((f): f is string => Boolean(f));
+  const counts = new Map<string, number>();
+  for (const f of formalities) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const anchorFormality = input.anchor?.formality?.toLowerCase().slice(0, 30) ?? null;
+  const formality = anchorFormality ??
+    ([...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null);
   if (formality) reasonCodes.push('matches_outfit_formality');
   // Mandatory colour only from the customer's own words, and only one.
   const mandatoryColor = input.constraints.requestedColors[0] ?? null;

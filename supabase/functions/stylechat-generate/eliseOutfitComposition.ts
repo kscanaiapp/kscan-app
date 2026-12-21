@@ -102,8 +102,10 @@ export function readOutfitCustomerConstraints(message: string): OutfitCustomerCo
     if (excludedColors.has(normal)) continue;
     if (new RegExp(`\\b${color}\\b`).test(text)) requested.add(normal);
   }
-  const ownedOnly = OWNED_ONLY.test(text);
-  const shoppingOnly = !ownedOnly && SHOPPING_ONLY.test(text);
+  // Shopping-only is checked FIRST: its negated phrases ("not from my closet")
+  // contain the owned-only phrase ("from my closet") verbatim.
+  const shoppingOnly = SHOPPING_ONLY.test(text);
+  const ownedOnly = !shoppingOnly && OWNED_ONLY.test(text);
   return {
     excludedColors: [...excludedColors].slice(0, 6),
     excludedTerms: [...excludedTerms].slice(0, 6),
@@ -620,6 +622,24 @@ export function composeOutfit(input: ComposeInput): ComposeResult | null {
         }));
       }
       next.push(scoreState({ ...state, missing: [...state.missing, role] }));
+    }
+    beam = next
+      .sort((a, b) => b.score - a.score || (a.signature < b.signature ? -1 : a.signature > b.signature ? 1 : 0))
+      .slice(0, OUTFIT_INTELLIGENCE_LIMITS.beamWidth);
+  }
+
+  // Optional outer layer: an OWNED outer piece is added only when it scores
+  // better than leaving it out (the unextended state stays in the beam). Never
+  // a concept, so it can never manufacture a purchase.
+  if (input.anchorRole !== 'outer') {
+    const next: BeamState[] = [];
+    for (const state of beam) {
+      next.push(state);
+      if (state.picks.some((p) => p.role === 'outer')) continue;
+      const taken = new Set(state.picks.filter((p) => p.candidate).map((p) => p.candidate!.candidateId));
+      for (const candidate of roleCandidates('outer', input.pool, input.anchor, taken)) {
+        next.push(scoreState({ ...state, picks: [...state.picks, { role: 'outer', candidate }] }));
+      }
     }
     beam = next
       .sort((a, b) => b.score - a.score || (a.signature < b.signature ? -1 : a.signature > b.signature ? 1 : 0))
