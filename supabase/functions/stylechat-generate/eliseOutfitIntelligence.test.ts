@@ -46,6 +46,7 @@ import {
 import {
   outfitPurchaseCost,
   plannerOutfitContextFor,
+  priceOf,
   rankCommerceForOutfit,
 } from './eliseOutfitCommerceRanking.ts';
 import { analyzeWardrobeInvestment, readOutfitBudget } from './eliseWardrobeInvestment.ts';
@@ -194,7 +195,8 @@ Deno.test('A: unknown attributes stay unknown and are excluded from the total', 
     assert.ok(r.unknownDimensions.includes(dim));
   }
   assert.equal(r.band, 'tentative', 'sparse evidence never earns a confident band');
-  assert.ok(r.warnings.includes('limited_attribute_evidence'));
+  assert.ok(r.warnings.includes('fit_not_assessable_from_evidence'));
+  assert.ok(r.evidenceCoverage < 0.5, 'coverage reports how little of the total rests on evidence');
 });
 
 Deno.test('A: hard constraints cannot be outscored (duplicate, role conflict, customer exclusion)', () => {
@@ -596,6 +598,15 @@ Deno.test('I: missing price is never treated as zero; known price is a listed su
   assert.equal(known.basis, 'listed_merchandise_prices');
   assert.equal(outfitPurchaseCost({ purchaseSlots: 0, topListedPrice: null, topPriceStatus: 'none' }).status, 'no_purchase');
   assert.equal(outfitPurchaseCost({ purchaseSlots: 1, topListedPrice: null, topPriceStatus: 'mixed_currency' }).status, 'mixed_currency');
+});
+
+Deno.test('I: listed prices -- only explicit USD is known; other symbols/currencies are never converted', () => {
+  assert.deepEqual(priceOf({ listedPrice: '$1,250.50', currency: 'USD' }), { amount: 1250.5, status: 'known' });
+  assert.deepEqual(priceOf({ listedPrice: '€90', currency: 'EUR' }), { amount: null, status: 'mixed_currency' });
+  assert.deepEqual(priceOf({ listedPrice: '£90', currency: 'USD' }), { amount: null, status: 'unknown_price' });
+  assert.deepEqual(priceOf({ listedPrice: '$90', currency: undefined }), { amount: null, status: 'unknown_price' });
+  assert.deepEqual(priceOf({ listedPrice: 'free', currency: 'USD' }), { amount: null, status: 'unknown_price' });
+  assert.deepEqual(priceOf({ listedPrice: undefined, currency: 'USD' }), { amount: null, status: 'unknown_price' });
 });
 
 Deno.test('D: requirement -- mandatory colour only from the customer; planner hint carries no preferences or ids', () => {

@@ -65,8 +65,18 @@ const OUTFIT_INTENTS = new Set<EliseAdviceIntent>([
   'style_current_item',
 ]);
 
+/**
+ * An explicit outfit request can be classified as another advice intent by the
+ * existing classifier ("build an outfit with this using only clothes I already
+ * own" -> find_owned_alternative). The outfit layer is additive, so it also
+ * runs for an explicit outfit/look request; the existing intent is unchanged.
+ */
+const OUTFIT_REQUEST =
+  /\b(?:outfits?|looks?|put\s+(?:together|an?\s+outfit)|what\s+(?:should\s+i\s+wear|to\s+wear|goes\s+with)|style\s+(?:this|it|my|these))\b/i;
+
 export function outfitIntelligenceApplies(intent: EliseAdviceIntent, message: string): boolean {
-  return OUTFIT_INTENTS.has(intent) || isWardrobeInvestmentRequest(message);
+  return OUTFIT_INTENTS.has(intent) || isWardrobeInvestmentRequest(message) ||
+    (typeof message === 'string' && OUTFIT_REQUEST.test(message.slice(0, 600)));
 }
 
 export function clientAdvertisesOutfitIntelligence(header: string | null): boolean {
@@ -325,7 +335,10 @@ export function buildOutfitIntelligence(input: {
   if (!looks.length && !wardrobeInvestment && !shoppingRequirement) return null;
 
   const first = looks.find((l) => l.strategy === 'wardrobe_first') ?? null;
-  const purchaseNeeded = !(first && first.missingRoles.length === 0 && first.fit !== 'tentative');
+  // A look built around an item the customer does not own still requires buying
+  // that item, so "no purchase needed" is only ever said about owned looks.
+  const anchorOwned = !anchor || anchor.actorRelationship === 'owned';
+  const purchaseNeeded = !(anchorOwned && first && first.missingRoles.length === 0 && first.fit !== 'tentative');
   const renderableSlots = [...new Set(
     looks.flatMap((l) => l.components.filter((c) => c.vtoStatus === 'renderable_slot').map((c) => c.vtoSlot!)),
   )];

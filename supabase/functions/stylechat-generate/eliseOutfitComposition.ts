@@ -163,6 +163,13 @@ export interface OutfitEvaluation {
   total: number;
   /** Mean per-component share of known core attributes (role, colour, formality, material). */
   evidenceQuality: number;
+  /**
+   * Share (0..1) of the total dimension weight that rested on KNOWN evidence.
+   * Ranking multiplies by it, so a look cannot win by having less evidence:
+   * dropping unknown dimensions keeps the total honest, but on its own it
+   * would let an all-concept look (completeness only) outscore real pieces.
+   */
+  evidenceCoverage: number;
   band: OutfitFitBand;
   rationale: string[];
   warnings: string[];
@@ -387,7 +394,14 @@ export function evaluateOutfit(input: {
   const total = weightSum > 0 ? Math.round((weighted / weightSum) * 1000) / 1000 : 0;
   const evidenceQuality = real.length ? mean(real.map(componentEvidence)) ?? 0 : 0;
 
+  const evidenceCoverage = Math.round(weightSum * 1000) / 1000;
   let band: OutfitFitBand = total >= 0.72 ? 'strong' : total >= 0.58 ? 'good' : 'tentative';
+  // No garment-to-garment evidence at all (e.g. a look of styling concepts):
+  // there is nothing to support a confident band (no false precision).
+  if (color === null && silhouette === null && texture === null && formality === null && band !== 'tentative') {
+    band = 'tentative';
+    warnings.push('fit_not_assessable_from_evidence');
+  }
   // Sparse evidence cannot support a confident band (no false precision).
   if (evidenceQuality < 0.4 && band !== 'tentative') {
     band = 'tentative';
@@ -402,6 +416,7 @@ export function evaluateOutfit(input: {
     unknownDimensions,
     total,
     evidenceQuality: Math.round(evidenceQuality * 1000) / 1000,
+    evidenceCoverage,
     band,
     rationale: [...new Set(rationale)].slice(0, OUTFIT_INTELLIGENCE_LIMITS.reasonCodes),
     warnings: [...new Set(warnings)].slice(0, OUTFIT_INTELLIGENCE_LIMITS.reasonCodes),
@@ -579,8 +594,12 @@ export function composeOutfit(input: ComposeInput): ComposeResult | null {
     const diversityPenalty = (input.avoidSignatures ?? []).some((s) => signatureDistance(s, signature) < 0.5)
       ? 0.25
       : 0;
+    // Real pieces are preferred over concepts: each concept costs a little, and
+    // the total is weighted by how much of it rests on known evidence.
+    const conceptPenalty = state.picks.filter((p) => !p.candidate).length * 0.05;
     const score = evaluation.valid
-      ? evaluation.total + utilization * 0.05 + directionBonus(input.direction, state.picks) - diversityPenalty
+      ? evaluation.total * (0.5 + 0.5 * evaluation.evidenceCoverage) + utilization * 0.05 +
+        directionBonus(input.direction, state.picks) - diversityPenalty - conceptPenalty
       : -1;
     return { ...state, evaluation, score, signature };
   };

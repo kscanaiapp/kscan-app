@@ -31,7 +31,6 @@ import type { ClientCommerceResults, ClientProduct } from './eliseCommerceTools.
 import { scoreWardrobeCompatibility } from './eliseCompatibilityScoring.ts';
 import type { CompleteTheLookRole } from './eliseCompleteTheLook.ts';
 import { inferColorFamilies, inferLayeringRole } from './eliseFashionFeatures.ts';
-import { parsePriceValue } from '../_shared/corporateIntelligence/outputValidation.ts';
 import { asOutfitRole, type OutfitCustomerConstraints } from './eliseOutfitComposition.ts';
 import {
   type OutfitBudget,
@@ -175,12 +174,27 @@ export interface RankedCommerceOutcome {
   topPriceStatus: 'known' | 'unknown_price' | 'mixed_currency' | 'none';
 }
 
-function priceOf(product: ClientProduct): { amount: number | null; status: 'known' | 'unknown_price' | 'mixed_currency' } {
+/**
+ * Read a card's LISTED price. Only an explicit USD currency with a coherent
+ * (absent or `$`) symbol is a known price; anything else is unknown or a
+ * different currency, and is never converted or "corrected". Local on purpose:
+ * the shared Corporate Intelligence modules may only be reached through the
+ * governed CI-04 / OC-01 importer set (see its boundaries test).
+ */
+const USD_PRICE = /^\$?\s?([0-9][0-9,]{0,9}(?:\.[0-9]{1,2})?)$/;
+
+export function priceOf(product: Pick<ClientProduct, 'listedPrice' | 'currency'>): {
+  amount: number | null;
+  status: 'known' | 'unknown_price' | 'mixed_currency';
+} {
   if (!product.listedPrice) return { amount: null, status: 'unknown_price' };
-  if (product.currency && product.currency !== 'USD') return { amount: null, status: 'mixed_currency' };
-  const parsed = parsePriceValue(product.listedPrice, product.currency ?? undefined);
-  if (!parsed) return { amount: null, status: 'unknown_price' };
-  return { amount: parsed.amount, status: parsed.currency === 'USD' ? 'known' : 'mixed_currency' };
+  if (product.currency !== 'USD') {
+    return { amount: null, status: product.currency ? 'mixed_currency' : 'unknown_price' };
+  }
+  const m = String(product.listedPrice).trim().match(USD_PRICE);
+  if (!m) return { amount: null, status: 'unknown_price' };
+  const amount = Number(m[1].replace(/,/g, ''));
+  return Number.isFinite(amount) && amount > 0 ? { amount, status: 'known' } : { amount: null, status: 'unknown_price' };
 }
 
 export function rankCommerceForOutfit(input: {
