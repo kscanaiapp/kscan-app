@@ -113,6 +113,10 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/functions/vto-generate/vtoOutfit.ts',
   'supabase/functions/vto-generate/vtoOutfit.test.ts',
   'supabase/functions/vto-generate/vtoFeatureControl.ts',
+  // Build 42, PR #804. Owner approved these two exact paths at 60f2bc95
+  // on 2026-12-21 for bounded previews and validated handoff projections.
+  'supabase/functions/vto-generate/vtoIntelligence.ts',
+  'supabase/functions/vto-generate/vtoHandoffs.ts',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────
