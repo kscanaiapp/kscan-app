@@ -50,6 +50,17 @@ export interface EliseBackendFlags {
    * re-validated by the client. Default OFF. Adds no model call.
    */
   vtoReplacementIntentV1: boolean;
+  /**
+   * Build 42 Advanced Outfit & Commerce Intelligence V1 -- outfit-level
+   * compatibility, Wardrobe First / Elevation / Discovery looks, wardrobe
+   * investment, gap prioritisation and outfit-aware ranking of this turn's
+   * verified OC-01 cards. Default OFF; malformed values fail closed (OFF).
+   * Requires closetRetrievalV1 + compatibilityScoringV1 + multiLookV1, and the
+   * structured payload additionally requires the client capability
+   * `elise-outfit-intelligence-v1`. Deterministic: adds no model call, no
+   * provider call, no storage and no reservation.
+   */
+  advancedOutfitIntelligenceV1: boolean;
   /** DR-2: allow owned dressing_room_item attachments (stable ID only). */
   dressingRoomAttachmentsV1: boolean;
   /** DR-2: allow shared_item / shared_room_item evidence attachments. */
@@ -207,6 +218,11 @@ export function readEliseBackendConfig(env: EnvReader): EliseBackendConfig {
       completeTheLookV1: parseBooleanEnv(env, 'ELISE_COMPLETE_THE_LOOK_V1_ENABLED', false),
       styleWithWardrobeV1: parseBooleanEnv(env, 'ELISE_STYLE_WITH_WARDROBE_V1_ENABLED', false),
       vtoReplacementIntentV1: parseBooleanEnv(env, 'ELISE_VTO_REPLACEMENT_INTENT_V1_ENABLED', false),
+      advancedOutfitIntelligenceV1: parseBooleanEnv(
+        env,
+        'ELISE_ADVANCED_OUTFIT_INTELLIGENCE_V1_ENABLED',
+        false,
+      ),
       dressingRoomAttachmentsV1: parseBooleanEnv(
         env,
         'ELISE_DRESSING_ROOM_ATTACHMENTS_V1_ENABLED',

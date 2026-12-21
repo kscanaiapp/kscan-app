@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-10T20:58:26.557Z",
-    "generatedFromGitSha": "c36e3518ed85c88e942602db8254df3925216181"
+    "generatedAtUtc": "2026-12-21T06:09:32.108Z",
+    "generatedFromGitSha": "4ab51924f351e1b131065a4244ac29164b9d9732"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1510,10 +1510,10 @@
           "npm:@supabase/supabase-js@2.105.4",
           "npm:pg@8.23.1"
         ],
-        "bundleFileCount": 137,
-        "treeFileCount": 172,
-        "bundleHash": "eb99fc844c1181362e78551356283e7c0fd014562635e20dafcc10cc0d45a570",
-        "treeHash": "8cca2719fcab76ecd7637cac2643b2a29f46a068c829d49d42d88400b06300f3",
+        "bundleFileCount": 142,
+        "treeFileCount": 179,
+        "bundleHash": "34b2e5efe20703f29ab80e0f31568c90d8f8085127afe982ad6477fc28fa99b1",
+        "treeHash": "22bc2b95eeb7bac50ac54784f99574d0f988317c5e9d57e98702617b7e52dc4f",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1992,7 +1992,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseAdvicePipeline.ts",
-            "sha256": "df076eecc9abd5a3355fd942993e16c937ad898286926242a8ffe43c07d1fa47",
+            "sha256": "628aa9a20b4fc2b0fec552a300c62b8d82e7121200f28d0e26ccd380a3a33a0e",
             "bundle": true
           },
           {
@@ -2032,7 +2032,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseCommerceTools.ts",
-            "sha256": "44a934f60142789b3db2ed6fb02a09dd615067f22a8990260a4ca8801c42b466",
+            "sha256": "117c678061a2b3cad4a206c3d9c303d98f4ff5a4de020d7445da98a1e549a65a",
             "bundle": true
           },
           {
@@ -2052,7 +2052,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseCompleteTheLook.ts",
-            "sha256": "ff675abeba8030b81eae3867a82e43553f41a570f058f8e07ce97832b70b5935",
+            "sha256": "25cbf64034b035937592e8d8084a0321a9e05f0f9530d39a53df2fd7f2ad4fc0",
             "bundle": true
           },
           {
@@ -2077,7 +2077,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseConfig.ts",
-            "sha256": "1bc04588ce0b3637d17fb5c0652342d283f6d623b2c5e20703fd7f6692f7003d",
+            "sha256": "35197bc88ad956670803491540dfaaac0e7b945f2281167a1b9d3790aac5aea7",
             "bundle": true
           },
           {
@@ -2133,6 +2133,36 @@
           {
             "path": "supabase/functions/stylechat-generate/eliseOptionCWiring.ts",
             "sha256": "af1ca0d779e62dcb66635bcaa1c2cd3f617626dc557f60f6c596d19c690aed30",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitCommerceRanking.ts",
+            "sha256": "ecdbaccde7da93e73d8ea6dd4d2a0729d3d96f7dc0bce39c075ce60bec9baf41",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitComposition.ts",
+            "sha256": "ad1ed8f9489c9c6fe66a75eb663a33363c04248a709ef5ee367fc8144fea5c3d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitIntelligence.handler.test.ts",
+            "sha256": "8d5b8665e30cffb7b68c01886596a4288fce8efb9d0e63d95ed6d62ca2fbb98a",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitIntelligence.test.ts",
+            "sha256": "9ad6d911349d75690be6042d4d57e5870eb325fbc9f4d1d879c8ef224aff49aa",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitIntelligence.ts",
+            "sha256": "9b985a92de3c15d53a882ddd89321bc6e4fc48f549f9d3766f1b7061ecf145ff",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitIntelligenceTypes.ts",
+            "sha256": "0caa458f0a3701187cf3b392bece742cf642e66cf6bb3bd9ed1d40cf7ecd0bcc",
             "bundle": true
           },
           {
@@ -2211,6 +2241,11 @@
             "bundle": true
           },
           {
+            "path": "supabase/functions/stylechat-generate/eliseWardrobeInvestment.ts",
+            "sha256": "c48dce30017674e983c0faa91228190e9d8c8e4d5433a446ede3e2d16069ddc2",
+            "bundle": true
+          },
+          {
             "path": "supabase/functions/stylechat-generate/eliseWardrobeRetrieval.ts",
             "sha256": "bda01521872b0dda4827ac9082522341127da77ef8d79a15112ebc1f8a9f8dc2",
             "bundle": true
@@ -2247,7 +2282,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/index.ts",
-            "sha256": "a6b3b49bfcd361bed148590e5fe69abb47e1316851f6c7a24e2fce5fd495cd4a",
+            "sha256": "06038d538a0ac65d978bd8b73dd93a34a50851c6a04f81591295a8107aabc0d8",
             "bundle": true
           },
           {

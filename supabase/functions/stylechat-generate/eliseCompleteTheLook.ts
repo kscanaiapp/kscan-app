@@ -92,11 +92,11 @@ export interface EliseCompleteTheLook {
   looks: EliseCompleteTheLookLook[];
 }
 
-const KNOWN_ROLES = new Set<CompleteTheLookRole>([
+export const KNOWN_ROLES = new Set<CompleteTheLookRole>([
   'base', 'mid', 'outer', 'bottom', 'shoe', 'one_piece', 'accessory',
 ]);
 
-const ROLE_CODE: Record<CompleteTheLookRole, { code: string; categoryHint: string }> = {
+export const ROLE_CODE: Record<CompleteTheLookRole, { code: string; categoryHint: string }> = {
   base: { code: 'missing_base', categoryHint: 'tops' },
   mid: { code: 'missing_layer', categoryHint: 'knitwear' },
   outer: { code: 'missing_layer', categoryHint: 'outerwear' },
@@ -107,13 +107,13 @@ const ROLE_CODE: Record<CompleteTheLookRole, { code: string; categoryHint: strin
 };
 
 /** Wearing order, used for stable output ordering inside a look. */
-const ROLE_ORDER: CompleteTheLookRole[] = ['base', 'one_piece', 'mid', 'outer', 'bottom', 'shoe', 'accessory'];
+export const ROLE_ORDER: CompleteTheLookRole[] = ['base', 'one_piece', 'mid', 'outer', 'bottom', 'shoe', 'accessory'];
 
 /**
  * Roles a conventional outfit needs AROUND the anchor. The anchor's own role is
  * never listed: it is already filled by the anchor.
  */
-function requiredRolesFor(anchorRole: CompleteTheLookRole): CompleteTheLookRole[] {
+export function requiredRolesFor(anchorRole: CompleteTheLookRole): CompleteTheLookRole[] {
   switch (anchorRole) {
     case 'outer':
     case 'accessory':
@@ -146,7 +146,7 @@ function optionalRolesFor(
 }
 
 /** Roles that cannot be worn together. */
-const ROLE_CONFLICTS: Partial<Record<CompleteTheLookRole, CompleteTheLookRole[]>> = {
+export const ROLE_CONFLICTS: Partial<Record<CompleteTheLookRole, CompleteTheLookRole[]>> = {
   one_piece: ['base', 'bottom'],
   base: ['one_piece'],
   bottom: ['one_piece'],

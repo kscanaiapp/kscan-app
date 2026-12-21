@@ -36,6 +36,12 @@ import {
   isCommerceProductAnchored,
   isStyleWithMyWardrobeRequest,
 } from './eliseCompleteTheLook.ts';
+import {
+  buildOutfitIntelligence,
+  buildOutfitIntelligencePromptBlock,
+  type OutfitIntelligenceBuild,
+} from './eliseOutfitIntelligence.ts';
+import { escapePromptData } from './promptHardening.ts';
 
 export interface EliseAdviceFlagState {
   adviceIntentsV1: boolean;
@@ -60,6 +66,12 @@ export interface EliseAdviceFlagState {
    * an anchoring envelope too; off -> classification byte-identical.
    */
   styleWithWardrobeV1?: boolean;
+  /**
+   * Build 42 Advanced Outfit & Commerce Intelligence V1. Requires retrieval,
+   * scoring and multiLookV1 as well; any of them off -> not run, and the
+   * result object has exactly its pre-existing keys.
+   */
+  advancedOutfitV1?: boolean;
 }
 
 function extractOccasionTokens(message: string): string[] {
@@ -114,7 +126,7 @@ export async function runEliseAdvicePipeline(input: {
    * degrades gap claims to bounded scope rather than failing the turn.
    */
   census?: EliseClosetCensus | null;
-}): Promise<EliseAdvicePipelineResult | null> {
+}): Promise<(EliseAdvicePipelineResult & { outfitIntelligence?: OutfitIntelligenceBuild | null }) | null> {
   const flags = input.flags;
   if (!flags.adviceIntentsV1) return null;
   const conciergeV1 = Boolean(flags.conciergeV1);
@@ -273,7 +285,29 @@ export async function runEliseAdvicePipeline(input: {
       ? buildMultiLooks({ intent, shortlist, wardrobeGap, conciergeV1 })
       : null;
 
-  const promptBlock = buildEliseAdvicePromptBlock({
+  // Build 42 Advanced Outfit Intelligence V1 (default OFF). Runs on the SAME
+  // authorized, scored shortlist; adds no model, provider or storage call.
+  const advancedOutfitOn = Boolean(
+    flags.advancedOutfitV1 && flags.closetRetrievalV1 && flags.compatibilityScoringV1 && flags.multiLookV1,
+  );
+  const outfitIntelligence = advancedOutfitOn
+    ? buildOutfitIntelligence({
+      intent,
+      message: input.message,
+      focused,
+      shortlist,
+      wardrobeGap,
+      census: input.census ?? null,
+      partialFailure,
+      inventoryCount,
+      closetRetrievalRan: flags.closetRetrievalV1,
+      occasionTokens: extractOccasionTokens(input.message),
+      seasonTokens: extractSeasonTokens(input.message, input.weatherSummary),
+      signatureStyleTokens: extractSignatureTokens(input.signatureStyleSummary),
+    })
+    : null;
+
+  const basePromptBlock = buildEliseAdvicePromptBlock({
     intent,
     focused,
     shortlist,
@@ -283,6 +317,9 @@ export async function runEliseAdvicePipeline(input: {
     conciergeV1,
     completeTheLook,
   });
+  const promptBlock = outfitIntelligence
+    ? `${basePromptBlock}\n\n${buildOutfitIntelligencePromptBlock(outfitIntelligence.result, escapePromptData)}`
+    : basePromptBlock;
 
   const adviceMetadata = buildEliseAdviceMetadata({
     intent,
@@ -333,6 +370,7 @@ export async function runEliseAdvicePipeline(input: {
         conciergeV1,
         // Reported only when set, so flag-off telemetry keeps its shape.
         ...(flags.completeTheLookV1 ? { completeTheLookV1: true } : {}),
+        ...(advancedOutfitOn ? { advancedOutfitV1: true } : {}),
       },
       stableErrorClass: partialFailure ? 'retrieval_partial_failure' : null,
       // Section 54: aggregate dimensions only. Every value below is an enum, a
@@ -354,5 +392,7 @@ export async function runEliseAdvicePipeline(input: {
         }
         : {}),
     },
+    // Present only when the capability ran, so flag-off results keep their keys.
+    ...(advancedOutfitOn ? { outfitIntelligence } : {}),
   };
 }
