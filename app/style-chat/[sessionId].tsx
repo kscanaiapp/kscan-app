@@ -49,6 +49,7 @@ import { prepareEliseVtoOffer } from '../../services/style-chat/eliseVtoUploadSo
 import type { StyleChatUiBlock } from '../../services/style-chat/types';
 import {
   getStyleChatHandoffContext,
+  claimScanConversation,
   clearStyleChatHandoffContext,
 } from '../../services/style-chat/styleChatHandoffContext';
 import type { StyleChatMessage } from '../../services/style-chat/types';
@@ -229,7 +230,13 @@ export default function StyleChatSessionScreen() {
   // edits, sends or discards it. A typed or recovered draft always wins.
   useEffect(() => {
     if (getDraftComposerText(stableSessionId, actorKey)) return;
-    const seed = takeEliseComposerSeed(currentActorScopeKey(), Date.now(), setHandoffContext);
+    const scan = claimScanConversation(currentActorScopeKey(), stableSessionId);
+    if (scan) {
+      setHandoffContext(scan.context);
+      setComposerText(scan.text);
+      return;
+    }
+    const seed = takeEliseComposerSeed(currentActorScopeKey());
     if (seed) setComposerText(seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per conversation
   }, [stableSessionId]);
@@ -251,7 +258,11 @@ export default function StyleChatSessionScreen() {
   // An account change drops the anchor: it belonged to the previous actor.
   const anchorActorRef = useRef(currentActorScopeKey());
   useEffect(() => {
-    if (anchorActorRef.current !== currentActorScopeKey()) setProductAnchor(null);
+    if (anchorActorRef.current !== currentActorScopeKey()) {
+      setProductAnchor(null);
+      setHandoffContext(null);
+      anchorActorRef.current = currentActorScopeKey();
+    }
   }, [user?.id]);
 
   // VTO 2.1 seam: the conversation hook stays VTO-free; this callback gives it

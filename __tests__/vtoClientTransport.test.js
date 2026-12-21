@@ -19,6 +19,7 @@ function loadModule(relative, requireMap = {}) {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ES2020,
+      jsx: ts.JsxEmit.React,
       esModuleInterop: true,
     },
   }).outputText;
@@ -419,4 +420,115 @@ test('Build 42 rejects stale evidence, invented cards and legacy preview respons
     {invoke:async()=>{attempts++;return {data:{status:'success'}};}});
   assert.equal(result.ok,false);
   assert.equal(attempts,1);
+});
+
+function renderReview(file, deps) {
+  let state, ref, cleanup;
+  const react = {
+    createElement: (type, props, ...children) => ({type, props, children: children.flat(Infinity).filter(Boolean)}),
+    useState: () => [state, value => { state = value; }],
+    useRef: value => ref ??= { current: value },
+    useEffect: fn => { cleanup ??= fn(); },
+  };
+  const ui = loadModule(file, {
+    react,
+    'react-native': {View:'View', Text:'Text', Pressable:'Button', StyleSheet:{create:s=>s}},
+    '../../constants/theme': {LUXURY:{typography:{},colors:{}},SPACING:{}},
+    ...deps,
+  });
+  const nodes = root => !root?.children ? [] : [root, ...root.children.flatMap(nodes)];
+  return {ui, buttons: root => nodes(root).filter(n => n.type==='Button'), nodes, unmount:()=>cleanup()};
+}
+
+test('Scanner detail renders only live actor evidence, reuses identity, suppresses duplicate taps and recovers',async()=>{
+  let active='A', requests=0, opened=0;
+  const seed=loadModule('services/style-chat/styleChatHandoffContext.ts');
+  const handle=scans.retainScan({...scan,scannerContextualIntelligence:{...scan.scannerContextualIntelligence,
+    refinementContext:{token:'fixture',expiresAt:new Date(Date.now()+60000).toISOString()}}},active);
+  const h=renderReview('components/scan-results/ScanReviewPanel.tsx',{
+    'expo-router':{router:{push:()=>opened++}},
+    '../../services/actorScope':{currentActorScopeKey:()=>active},
+    '../../services/style-chat/styleChatHandoffContext':seed,
+    '../../services/supabaseClient':{supabase:{functions:{invoke:async(name,{body})=>{
+      requests++;
+      assert.equal(name,'scan-identify');
+      assert.equal(body.requestMode,'commerce_only');
+      return {error:true};
+    }}}},
+    '../../services/commerceHydration':{},'../../services/scanContextReview':scans,'./types':{},'./PurchaseOptionsPanel':{},
+  });
+  const identity={kind:'fixture'};
+  const render=()=>h.ui.ScanReviewPanel({handle,snapshot:{identification:identity}});
+  assert.equal(h.ui.ScanReviewPanel({handle:{}}),null);
+  const view=render();
+  assert.match(JSON.stringify(view),/tentative/);
+  assert.doesNotMatch(JSON.stringify(view),/send everything|fixture/);
+  const [style,refine]=h.buttons(view);
+  assert.equal(requests,0);
+  style.props.onPress();
+  assert.equal(seed.scanConversationTicket('B'),null);
+  seed.bindScanConversation('A',seed.scanConversationTicket('A'),'new');
+  assert.equal(seed.claimScanConversation('A','old'),null);
+  assert.equal(seed.claimScanConversation('B','new'),null);
+  const received=seed.claimScanConversation('A','new');
+  assert.match(received.text,/jacket/);
+  assert.equal(received.context.identificationV2,identity);
+  assert.equal(seed.claimScanConversation('A','new'),null);
+  refine.props.onPress();refine.props.onPress();
+  await new Promise(setImmediate);
+  assert.equal(requests,1);
+  assert.match(JSON.stringify(render()),/Could not refine/);
+  active='B';
+  assert.equal(render(),null);
+  style.props.onPress();refine.props.onPress();
+  assert.equal(opened,1);assert.equal(requests,1);
+  h.unmount();
+});
+
+test('Elise selection resolves an owned reference only on tap and never opens Studio automatically',async()=>{
+  let active=true, resolutions=0,starts=0;
+  const h=renderReview('components/style-chat/OutfitReview.tsx',{
+    '../../hooks/useVtoOutfitGates':{useVtoOutfitControls:()=>({gates})},
+    '../../services/actorScope':{isActorScopeCurrent:()=>active},
+    '../../services/style-chat/outfitReview':outfits,
+    '../../services/vto/vtoClosetServerResolver':{resolveVtoClosetGarmentsByServerId:async ids=>{
+      resolutions++;assert.equal(ids[0],id);return wardrobe;
+    }},
+    '../../services/vto/vtoStudioSessionStore':{studioStartSelection:()=>starts++},
+    '../vto/TryItOnEntry':{TryItOnEntry:'Entry'},
+  });
+  const review=outfits.readOutfitReview({outfitIntelligence:block,outfitReviewOptions:[option]},null,actor);
+  const render=()=>h.ui.OutfitReview({review});
+  const view=render();
+  assert.match(JSON.stringify(view),/Wardrobe First/);
+  assert.equal(resolutions,0);
+  h.buttons(view)[0].props.onPress();
+  await new Promise(setImmediate);
+  const entry=h.nodes(render()).find(n=>n.type==='Entry');
+  assert.equal(entry.props.garment.source.closetItemId,id);
+  assert.equal(starts,0);
+  active=false;
+  entry.props.onOpen();
+  assert.equal(render(),null);
+  assert.equal(starts,0);
+  h.unmount();
+});
+
+test('review dismissal, revoked consent, stale actor and expired proof cannot dispatch a generation', async()=>{
+  for (const mode of ['dismiss','revoked','stale','expired']) {
+    let active=true, attempts=0;
+    const result=await loadClient().requestVtoGeneration(args({
+      stillAuthorized:()=>active,
+      review:async()=>{if(mode==='revoked'||mode==='stale')active=false;return mode!=='dismiss';},
+    }),{invoke:async()=>{
+      attempts++;
+      return {data:{requestId:args().requestId,status:'prepared',reviewProof:'a'.repeat(64),
+        reviewExpires:Date.now()+(mode==='expired'?-10000:10000),
+        intelligence:{contractVersion:'vto_integrated_intelligence_v1',requiresExplicitGeneration:true,
+          autoGenerate:false,invalid:null,renderability:'selected_slots_only',pieces:[{slot:'top',category:'outerwear'}]}}};
+    }});
+    assert.equal(result.ok,false);
+    assert.equal(attempts,1);
+    assert.equal(result.code,mode==='expired'?'invalid_output':'cancelled');
+  }
 });

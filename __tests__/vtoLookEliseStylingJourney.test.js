@@ -105,7 +105,7 @@ test('the action is absent unless the switch is on AND the journey is mounted', 
 
 test('Elise chat: the seed fills an EMPTY composer only, once, for this actor -- never a send, never a route parameter', () => {
   const src = read('app/style-chat/[sessionId].tsx');
-  const at = src.indexOf('takeEliseComposerSeed(currentActorScopeKey(), Date.now(), setHandoffContext)');
+  const at = src.indexOf('takeEliseComposerSeed(currentActorScopeKey())');
   assert.ok(at > 0, 'consumed with the live actor key');
   const block = src.slice(src.lastIndexOf('useEffect(() => {', at), src.indexOf('}, [stableSessionId]);', at));
   const draftCheck = block.indexOf('if (getDraftComposerText(stableSessionId, actorKey)) return;');

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { currentActorScopeKey } from '../../services/actorScope';
-import { seedEliseComposer } from '../../services/style-chat/eliseComposerSeed';
+import { prepareScanConversation } from '../../services/style-chat/styleChatHandoffContext';
 import { supabase } from '../../services/supabaseClient';
 import { normalizeCommerceHydrationResponse } from '../../services/commerceHydration';
 import {
@@ -58,11 +58,10 @@ export function ScanReviewPanel(
   const style = () => {
     if (currentScan(handle, currentActorScopeKey()) !== review) return;
     if (
-      seedEliseComposer({
-        actorKey: review.actor,
-        source: 'scan_context',
+      prepareScanConversation({
+        actor: review.actor,
         text: scanStylingDraft(review),
-        scan: {
+        context: {
           source: snapshot?.source === 'camera' ? 'camera' : 'upload',
           category: review.category,
           identificationV2: snapshot?.identification,
