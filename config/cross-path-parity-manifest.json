@@ -10,7 +10,7 @@
       },
       {
         "path": "supabase/functions/scan-identify/index.ts",
-        "sha256": "46bf20ec3962e6acb43e1b19a9470327d98bf49ab6742ef3ead276eff08014f2"
+        "sha256": "1e48dd4826e0d74e1b02f59a484f58adda245a47949417d8ea11965cd94c7625"
       },
       {
         "path": "supabase/functions/scan-identify/v2Activation.ts",
