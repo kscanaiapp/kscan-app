@@ -520,6 +520,31 @@ Deno.test('Token: round trip, actor binding, expiry, tampering and missing key a
   assert.equal(await deriveContextSigningKey(envWith('short')), null);
 });
 
+Deno.test('Token key: purpose-bound, non-exportable, HMAC-only; environments cannot accept each other\'s tokens', async () => {
+  _resetContextSigningKeyCache();
+  const staging = await deriveContextSigningKey(envWith('test-only-environment-a-material-0123456789'));
+  _resetContextSigningKeyCache();
+  const production = await deriveContextSigningKey(envWith('test-only-environment-b-material-0123456789'));
+  assert.ok(staging && production);
+  // The derived key never leaves WebCrypto, so it cannot be presented anywhere
+  // as a credential, and it is usable only for HMAC sign/verify.
+  assert.equal(staging.extractable, false);
+  assert.deepEqual([...staging.usages].sort(), ['sign', 'verify']);
+  assert.equal((staging.algorithm as HmacKeyAlgorithm).name, 'HMAC');
+  await assert.rejects(() => crypto.subtle.exportKey('raw', staging));
+  // A token minted with one environment's secret is rejected by the other.
+  const payload: ContextTokenPayload = {
+    v: CONTEXT_TOKEN_VERSION, act: await actorDigest(USER), sid: 'scan-1', cid: null,
+    iat: NOW, exp: NOW + 60_000, mode: 'image', idn: { item_type: 'jacket' },
+  };
+  const minted = await signContextToken(payload, staging);
+  const cross = await verifyContextToken(minted, { userId: USER, nowMs: NOW + 1, key: production });
+  assert.deepEqual(cross, { ok: false, reason: 'bad_signature' });
+  // The HMAC tag is not the secret and does not contain it.
+  assert.equal(minted!.includes('test-only-environment-a-material'), false);
+  _resetContextSigningKeyCache();
+});
+
 Deno.test('Token: payload carries no raw user id, image, URL or search query', async () => {
   const token = await tokenFor(USER);
   const decoded = atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/'));

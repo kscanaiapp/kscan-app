@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "scanner-b42-contextual-intelligence-v2-primary-integrity-approval-v1",
+  "issue": "Scanner Contextual Intelligence V2 (feature/scanner-contextual-intelligence-v2)",
+  "baseCommit": "bf55909036dbff585bbdb4a798b25d5f82c7f7b2",
+  "authority": "Build 42 management protected-source authorization (2026-12-21): Scanner Contextual Intelligence V2 Protected Source Approval and Final Engineering Closeout -- the seven prepared insertions into the Scanner entrypoint on PR #803 are authorized subject to exact-source verification (hunks identical to the prepared package; reversal reproduces the dependency-pin-approved bytes; no existing logic removed; authentication, rate-limit, quota and spend boundaries unchanged; independently controlled and default OFF). This record makes the exact Scanner-entrypoint edits reviewable; it does not approve merge, deployment or activation.",
+  "note": "Additive exact-digest record chained AFTER the Build 42 dependency-pin record. It does not rewrite the Black-owned baseline or any earlier record. Reversing exactly the edits below (each once) reproduces the dependency-pin-approved bytes.",
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "46bf20ec3962e6acb43e1b19a9470327d98bf49ab6742ef3ead276eff08014f2",
+      "approvedSha256": "1e48dd4826e0d74e1b02f59a484f58adda245a47949417d8ea11965cd94c7625",
+      "reason": "Scanner Contextual Intelligence V2, default OFF behind SCANNER_CONTEXTUAL_INTELLIGENCE_V2_ENABLED. Seven additive insertions: the V2 imports; an optional `refinement` body field; a MODE B refinement resolution placed after the existing auth, burst guard, durable quota and image-payload rejection (it only replaces client evidence with evidence rebuilt from a signed scan context before the one existing provider call); a fail-safe refinement re-ranking before canonical grouping; additive `scannerRefinement` response fields; and an additive, metadata-only `scannerContextualIntelligence` block on completed image/text responses. No new provider, model, network or database call; flag OFF leaves every request and response byte-identical.",
+      "edits": [
+        {
+          "from": "import { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';",
+          "to": "import { isSecondPassShadowEnabled } from './secondPassShadowConfig.ts';\nimport { isScannerContextualIntelligenceV2Enabled } from './contextualIntelligenceV2Config.ts';\nimport {\n  applyScannerRefinementRankingV2,\n  attachScannerContextualIntelligenceV2,\n  describeScannerRefinementWithoutResultsV2,\n  resolveScannerRefinementV2,\n  type ScannerRefinementBlock,\n  type ScannerRefinementResolution,\n} from './contextualIntelligenceV2.ts';"
+        },
+        {
+          "from": "    candidateId?: unknown;",
+          "to": "    candidateId?: unknown;\n    // Scanner Contextual Intelligence V2 (default OFF): signed scan-context\n    // refinement on the MODE B route. Ignored unless the flag is on.\n    refinement?: unknown;"
+        },
+        {
+          "from": "        { status: 'failed', error: 'commerce_only_invalid', reason: rejected, purchaseOptions: [], recommendedProducts: [] },\n        400,\n      );\n    }\n",
+          "to": "        { status: 'failed', error: 'commerce_only_invalid', reason: rejected, purchaseOptions: [], recommendedProducts: [] },\n        400,\n      );\n    }\n\n    // Scanner Contextual Intelligence V2 (default OFF): \"scan once, refine\".\n    // Resolved only AFTER the spend boundary above (auth, burst guard, durable\n    // quota, image-payload rejection), so the existing MODE B security order is\n    // unchanged. A valid refinement replaces the client-supplied evidence with\n    // evidence rebuilt server-side from the signed scan context, then takes the\n    // exact same path: quality gate, ONE provider call, the same limits. A\n    // malformed, stale, cross-actor or unclear refinement is answered here,\n    // before any provider work.\n    let scannerRefinementV2: Extract<ScannerRefinementResolution, { kind: 'plan' }> | null = null;\n    if (body.refinement !== undefined && isScannerContextualIntelligenceV2Enabled()) {\n      const resolution = await resolveScannerRefinementV2(body.refinement, {\n        userId,\n        nowMs: Date.now(),\n        market: body.market,\n      });\n      if (resolution.kind === 'respond') return json(resolution.body, resolution.httpStatus);\n      scannerRefinementV2 = resolution;\n      body = {\n        ...body,\n        identification: resolution.evidence.identification,\n        attributes: undefined,\n        searchQueries: resolution.evidence.searchQueries,\n      };\n    }\n"
+        },
+        {
+          "from": "        ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),",
+          "to": "        ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),\n        ...(scannerRefinementV2 ? { scannerRefinement: describeScannerRefinementWithoutResultsV2(scannerRefinementV2) } : {}),"
+        },
+        {
+          "from": "        logMatchConfidenceSummary('commerce_only', products);\n      }",
+          "to": "        logMatchConfidenceSummary('commerce_only', products);\n      }\n    }\n    // Scanner Contextual Intelligence V2: re-order (and only on an explicit,\n    // listing-contradicted constraint, remove) the offers above. Never adds an\n    // offer, never edits one, fail-safe.\n    let scannerRefinementBlockV2: ScannerRefinementBlock | null = null;\n    if (scannerRefinementV2) {\n      const refined = applyScannerRefinementRankingV2(products, scannerRefinementV2);\n      products = refined.products;\n      scannerRefinementBlockV2 = refined.block;"
+        },
+        {
+          "from": "      canonicalProducts: canonical.products,\n      ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),",
+          "to": "      canonicalProducts: canonical.products,\n      ...(commerceOnlyCandidateId ? { candidateId: commerceOnlyCandidateId } : {}),\n      ...(scannerRefinementBlockV2 ? { scannerRefinement: scannerRefinementBlockV2 } : {}),"
+        },
+        {
+          "from": "        responseValidationOk: v2Validation.ok && unsafePath === null,\n      }));\n    }",
+          "to": "        responseValidationOk: v2Validation.ok && unsafePath === null,\n      }));\n    }\n    // Scanner Contextual Intelligence V2 (default OFF): additive, metadata-only\n    // block derived from what this request already produced. No model, provider\n    // or network call; fail-safe (any error leaves finalResponse untouched).\n    if (isScannerContextualIntelligenceV2Enabled()) {\n      finalResponse = await attachScannerContextualIntelligenceV2(finalResponse, {\n        mode,\n        identification: completedResponseWithAttributes.identification,\n        customerText: mode === 'text' ? textQuery : undefined,\n        detectedGarments: useMultiItemDetectionProvider ? detectedGarments : null,\n        selectedCandidateId: selectedCandidate?.candidateId ?? null,\n        recommendedProducts: finalRecommendedProducts,\n        scanId: mode === 'image' ? scanId : null,\n        actor: { userId: userId ?? null, isAuthenticated: auth.isAuthenticated, isAnonymous: auth.isAnonymous === true },\n        refinementRouteAvailable: commerceFunnelEnabled,\n        nowMs: Date.now(),\n      });\n    }"
+        }
+      ]
+    }
+  },
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "23ef94a470551f6ab5ce3e120d8fec10b2e97599eae5fdf50168147c3c8bcdc4",
+    "approvedConsentStrippedSha256": "662d9072aae750db6cfea367419fd7d3c0315e1c4d3b22ebd9b00a86faacd41c"
+  },
+  "evidence": [
+    "supabase/functions/scan-identify/contextualIntelligenceV2.test.ts",
+    "supabase/functions/scan-identify/contextualIntelligenceV2.wiring.test.ts",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "Only the seven listed insertions; any other Scanner entrypoint edit still fails against this record",
+    "The insertions stay behind SCANNER_CONTEXTUAL_INTELLIGENCE_V2_ENABLED (default OFF); enabling it is a separate hosted decision",
+    "No Staging or Production deployment, hosted flag change or activation approval"
+  ]
+}

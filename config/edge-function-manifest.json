@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-21T06:25:03.830Z",
-    "generatedFromGitSha": "bf55909036dbff585bbdb4a798b25d5f82c7f7b2"
+    "generatedAtUtc": "2026-12-21T06:41:49.386Z",
+    "generatedFromGitSha": "64d478897fa9ece3b600d9d1ad8bb8d3465d4a6c"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -736,7 +736,7 @@
         "bundleFileCount": 67,
         "treeFileCount": 111,
         "bundleHash": "76fee026fd12d2afa6e6db7dadf81a009415790e3335823e29ee6ffb28fd90b0",
-        "treeHash": "a53803503a14fe4ee22bc1529a3f83727ec38db3b17ab47fd827a0a13f456d83",
+        "treeHash": "df6cec36fc01666ddda6ab854a0c8af7641225e56a3cf0b5af3c5fe9fa3057c0",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -925,7 +925,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/contextualIntelligenceV2.test.ts",
-            "sha256": "ffdfd911712b483df930516866306138712dc9ba74cb5770168dfd8ee7750763",
+            "sha256": "1524a2c873ee4a2f87d6a8fab523b737b26573d3672c4a73e484116e871f71b5",
             "bundle": false
           },
           {
