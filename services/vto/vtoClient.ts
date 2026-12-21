@@ -299,7 +299,7 @@ export async function requestVtoGeneration(
   const controller = new AbortController();
   const onOuterAbort = () => controller.abort();
   args.signal?.addEventListener('abort', onOuterAbort, { once: true });
-  const timer = setTimeout(() => controller.abort(), VTO_INVOKE_TIMEOUT_MS);
+  let timer = setTimeout(() => controller.abort(), VTO_INVOKE_TIMEOUT_MS);
 
   try {
     if (args.signal?.aborted) return { ok: false, code: 'cancelled' };
@@ -340,8 +340,10 @@ export async function requestVtoGeneration(
       // No top-level person or garment on a preview, including on legacy servers.
       body.consentConfirmed = true;
       if (args.reviewContext) body.reviewContext = args.reviewContext;
+      const target = /^replace\/(top|bottom|full_body)\/[^/]+$/.exec(args.reviewContext ?? '')?.[1];
+      const intent = target === 'bottom' ? 'replace trousers' : target === 'top' ? 'replace top' : 'replace dress';
       const preview = await invoke(VTO_EDGE_FUNCTION, {
-        body: { prepareV1: { ...body } },
+        body: { prepareV1: { ...body, ...(target ? { intentText: intent } : {}) } },
         signal: controller.signal,
         headers: { Authorization: 'Bearer ' + session.accessToken },
       });
@@ -357,14 +359,25 @@ export async function requestVtoGeneration(
           plan.requiresExplicitGeneration !== true || plan.autoGenerate !== false || plan.invalid !== null ||
           plan.renderability !== 'selected_slots_only' || !Array.isArray(plan.pieces) ||
           plan.pieces.length !== (bottomBody ? 2 : 1) ||
-          !plan.pieces.every((x: any) => ['top','bottom','full_body'].includes(x?.slot) &&
-            ['top','pants','skirt','outerwear','blazer','jumpsuit','dress'].includes(x.category)) ||
+          !plan.pieces.every((x: any, i: number) => {
+            if (bottomBody && x?.slot !== (i === 0 ? 'top' : 'bottom')) return false;
+            if (x?.slot === 'top') return ['top','outerwear','blazer'].includes(x.category);
+            if (x?.slot === 'bottom') return ['pants','skirt'].includes(x.category);
+            return x?.slot === 'full_body' && ['jumpsuit','dress'].includes(x.category);
+          }) ||
           typeof p.reviewProof !== 'string' || !/^[0-9a-f]{64}$/.test(p.reviewProof) ||
           !Number.isSafeInteger(p.reviewExpires) || p.reviewExpires <= Date.now()) {
         return { ok: false, code: 'invalid_output' };
       }
+      const keep = bottomBody ? (target === 'top' ? 'bottom' : 'top') : null;
+      if (target && (plan.intent?.action !== 'replace' || plan.intent.target !== target ||
+          plan.intent.method !== 'full_image' || !Array.isArray(plan.intent.preserve) ||
+          (keep ? plan.intent.preserve.length !== 1 || plan.intent.preserve[0] !== keep : plan.intent.preserve.length !== 0))) {
+        return { ok: false, code: 'invalid_output' };
+      }
       const warnings = [plan.photo, ...plan.pieces.map((x: any) => x.input)];
       const message = [
+        target ? 'Replace the ' + target.replace('_',' ') + (keep ? ' and keep the ' + keep : '') + '. The whole image will be regenerated.' : '',
         args.garment.scanMatch ? 'Selected listing from your scan: ' + args.garment.scanMatch + '.' : '',
         'Selected pieces: ' + plan.pieces.map((x: any) => x.category).join(' and ') + '.',
         warnings.some(x => x?.warning === 'use_higher_resolution') ? 'A higher resolution photo may help.' : '',
@@ -372,10 +385,15 @@ export async function requestVtoGeneration(
         'This creates a new AI image. Other details may change. Fit and visual accuracy are unverified.',
         'Continue to use one try-on.'
       ].filter(Boolean).join('\n');
+      // Time spent reading the review cannot consume the generation timeout.
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), Math.min(120_000, p.reviewExpires - Date.now()));
       const accepted = await args.review(message, controller.signal);
       if (!accepted || controller.signal.aborted || !args.stillAuthorized() || p.reviewExpires <= Date.now()) {
         return { ok: false, code: 'cancelled' };
       }
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), VTO_INVOKE_TIMEOUT_MS);
       Object.assign(body, { confirmedV1: true, reviewProof: p.reviewProof, reviewExpires: p.reviewExpires });
     }
 

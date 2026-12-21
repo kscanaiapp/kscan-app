@@ -178,6 +178,7 @@ export function VirtualTryOnSheet({
   // unless the build flag AND the remote outfit row are both on.
   const outfit = useVtoSheetOutfit(garment, initialOutfitBottom);
   const review = (message: string, signal: AbortSignal) => new Promise<boolean>((resolve) => {
+        if (garment.reviewContext && initialOutfitBottom && outfit.outfitBottom !== initialOutfitBottom) return resolve(false);
         if (signal.aborted || AppState.currentState !== 'active') return resolve(false);
         const finish = (accepted: boolean) => {
           sub.remove();
@@ -980,7 +981,7 @@ export function VirtualTryOnSheet({
                     candidatesLoading={outfit.candidatesLoading}
                     resolvingId={outfit.resolvingId}
                     notice={outfit.notice}
-                    disabled={vto.isBusy}
+                    disabled={vto.isBusy || !!garment.reviewContext}
                     onChooseBottom={outfit.chooseBottom}
                     onRemoveBottom={outfit.removeBottom}
                     testID="vto-outfit-tray"

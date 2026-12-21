@@ -441,7 +441,7 @@ function renderReview(file, deps) {
 }
 
 test('Scanner detail renders only live actor evidence, reuses identity, suppresses duplicate taps and recovers',async()=>{
-  let active='A', requests=0, opened=0;
+  let active='A#1', requests=0, opened=0;
   const seed=loadModule('services/style-chat/styleChatHandoffContext.ts');
   const handle=scans.retainScan({...scan,scannerContextualIntelligence:{...scan.scannerContextualIntelligence,
     refinementContext:{token:'fixture',expiresAt:new Date(Date.now()+60000).toISOString()}}},active);
@@ -449,13 +449,14 @@ test('Scanner detail renders only live actor evidence, reuses identity, suppress
     'expo-router':{router:{push:()=>opened++}},
     '../../services/actorScope':{currentActorScopeKey:()=>active},
     '../../services/style-chat/styleChatHandoffContext':seed,
-    '../../services/supabaseClient':{supabase:{functions:{invoke:async(name,{body})=>{
+    '../../services/supabaseClient':{supabase:{auth:{getSession:async()=>({data:{session:{access_token:'fixture',user:{id:'A'}}}})},functions:{invoke:async(name,{body,headers})=>{
       requests++;
       assert.equal(name,'scan-identify');
       assert.equal(body.requestMode,'commerce_only');
-      return {error:true};
+      assert.equal(headers.Authorization,'Bearer fixture');
+      return {data:{status:'completed',purchaseOptions:[],commerce:{errorType:'provider_error'},scannerRefinement:{contractVersion:'scanner_contextual_intelligence_v2',status:'applied',visualRecognitionRepeated:false,reusedScanContext:true}}};
     }}}},
-    '../../services/commerceHydration':{},'../../services/scanContextReview':scans,'./types':{},'./PurchaseOptionsPanel':{},
+    '../../services/commerceHydration':{normalizeCommerceHydrationResponse:data=>({...data,...data.commerce})},'../../services/scanContextReview':scans,'./types':{},'./PurchaseOptionsPanel':{},
   });
   const identity={kind:'fixture'};
   const render=()=>h.ui.ScanReviewPanel({handle,snapshot:{identification:identity}});
@@ -467,13 +468,13 @@ test('Scanner detail renders only live actor evidence, reuses identity, suppress
   assert.equal(requests,0);
   style.props.onPress();
   assert.equal(seed.scanConversationTicket('B'),null);
-  seed.bindScanConversation('A',seed.scanConversationTicket('A'),'new');
-  assert.equal(seed.claimScanConversation('A','old'),null);
+  seed.bindScanConversation('A#1',seed.scanConversationTicket('A#1'),'new');
+  assert.equal(seed.claimScanConversation('A#1','old'),null);
   assert.equal(seed.claimScanConversation('B','new'),null);
-  const received=seed.claimScanConversation('A','new');
+  const received=seed.claimScanConversation('A#1','new');
   assert.match(received.text,/jacket/);
   assert.equal(received.context.identificationV2,identity);
-  assert.equal(seed.claimScanConversation('A','new'),null);
+  assert.equal(seed.claimScanConversation('A#1','new'),null);
   refine.props.onPress();refine.props.onPress();
   await new Promise(setImmediate);
   assert.equal(requests,1);
@@ -530,5 +531,24 @@ test('review dismissal, revoked consent, stale actor and expired proof cannot di
     assert.equal(result.ok,false);
     assert.equal(attempts,1);
     assert.equal(result.code,mode==='expired'?'invalid_output':'cancelled');
+  }
+});
+
+test('review confirms the replacement slot and preserved piece before dispatch',async()=>{
+  for(const correct of [true,false]){
+    let reviews=0,attempts=0;
+    const result=await loadClient().requestVtoGeneration(args({
+      reviewContext:'replace/bottom/look_s1_1',outfitBottom:{...GARMENT,productRef:'p2',category:'pants'},
+      stillAuthorized:()=>true,review:async message=>{reviews++;assert.match(message,/Replace the bottom and keep the top/);return false;},
+    }),{invoke:async(_, {body})=>{
+      attempts++;
+      assert.equal(body.prepareV1.intentText,'replace trousers');
+      return {data:{requestId:args().requestId,status:'prepared',reviewProof:'a'.repeat(64),reviewExpires:Date.now()+10000,
+        intelligence:{contractVersion:'vto_integrated_intelligence_v1',requiresExplicitGeneration:true,
+          autoGenerate:false,invalid:null,renderability:'selected_slots_only',pieces:[{slot:'top',category:'outerwear'},{slot:'bottom',category:'pants'}],
+          intent:{action:'replace',target:correct?'bottom':'top',preserve:['top'],method:'full_image'}}}};
+    }});
+    assert.equal(reviews,Number(correct));assert.equal(attempts,1);
+    assert.equal(result.code,correct?'cancelled':'invalid_output');
   }
 });

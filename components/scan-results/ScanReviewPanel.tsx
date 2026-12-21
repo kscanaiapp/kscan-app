@@ -83,8 +83,12 @@ export function ScanReviewPanel(
     setResult({ handle, notice: 'Checking alternatives…' });
     const live = () => pending.current === controller && currentActorScopeKey() === review.actor;
     try {
+      const {data:{session}} = await supabase.auth.getSession();
+      if(!live() || controller.signal.aborted || !session?.access_token || !session.user?.id ||
+        !review.actor.startsWith(session.user.id+'#'))throw Error();
       const { data, error } = await supabase.functions.invoke('scan-identify', {
         body,
+        headers:{Authorization:'Bearer '+session.access_token},
         signal: controller.signal,
       });
       if (!live()) return;
@@ -95,7 +99,9 @@ export function ScanReviewPanel(
         block.status !== 'applied' || block.visualRecognitionRepeated !== false ||
         block.reusedScanContext !== true
       ) throw Error();
-      const products = normalizeCommerceHydrationResponse(data).purchaseOptions.slice(0, 10);
+      const shelf = normalizeCommerceHydrationResponse(data);
+      if (data.status !== 'completed' || (!shelf.purchaseOptions.length && shelf.errorType !== 'no_results')) throw Error();
+      const products = shelf.purchaseOptions.slice(0, 10);
       const options = annotateOptions(
         products.map(mapRawProductToPurchaseOption),
         matchEvidence(block),
