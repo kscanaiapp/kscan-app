@@ -714,6 +714,12 @@ const SERVICE_ROLE_ALLOWLIST: Record<string, string> = {
   'supabase/functions/scan-identify/commerceOutcomeCapture.ts':
     'Scanner-domain commerce outcome row writer. Only reachable via the gated '
     + 'captureCommerceOutcome wrapper.',
+  'supabase/functions/scan-identify/scanContextTokenV2.ts':
+    'Scanner Contextual Intelligence V2 (default OFF). Reads the service secret '
+    + 'ONLY as HKDF input key material to derive a purpose-bound HMAC key for the '
+    + 'actor-bound, 30-minute scan-context token. Creates no client, makes no '
+    + 'database, Storage or Auth call, and never logs, returns or persists the '
+    + 'secret or the derived key. Added instead of a new hosted secret.',
   'supabase/functions/shared-room-image-url/index.ts':
     'Resolves an authorized room/share relationship before issuing a narrowly '
     + 'scoped private Storage signed URL.',
