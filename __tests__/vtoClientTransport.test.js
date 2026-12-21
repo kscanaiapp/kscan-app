@@ -518,19 +518,22 @@ test('Elise selection resolves an owned reference only on tap and never opens St
 test('review dismissal, revoked consent, stale actor and expired proof cannot dispatch a generation', async()=>{
   for (const mode of ['dismiss','revoked','stale','expired']) {
     let active=true, attempts=0;
-    const result=await loadClient().requestVtoGeneration(args({
+    // B42-AUD-VTO-01: expiry is a review held past the lifetime on the DEVICE clock (a skewed
+    // clock is not expiry); the server independently refuses an expired proof before spend.
+    const clock={ms:0};
+    const result=await loadClientWithClock(clock).requestVtoGeneration(args({
       stillAuthorized:()=>active,
-      review:async()=>{if(mode==='revoked'||mode==='stale')active=false;return mode!=='dismiss';},
+      review:async()=>{if(mode==='revoked'||mode==='stale')active=false;if(mode==='expired')clock.ms+=121_000;return mode!=='dismiss';},
     }),{invoke:async()=>{
       attempts++;
       return {data:{requestId:args().requestId,status:'prepared',reviewProof:'a'.repeat(64),
-        reviewExpires:Date.now()+(mode==='expired'?-10000:10000),
+        reviewExpires:Date.now()+10000,
         intelligence:{contractVersion:'vto_integrated_intelligence_v1',requiresExplicitGeneration:true,
           autoGenerate:false,invalid:null,renderability:'selected_slots_only',pieces:[{slot:'top',category:'outerwear'}]}}};
     }});
     assert.equal(result.ok,false);
     assert.equal(attempts,1);
-    assert.equal(result.code,mode==='expired'?'invalid_output':'cancelled');
+    assert.equal(result.code,'cancelled');
   }
 });
 
@@ -585,4 +588,69 @@ test('a preview that needs clarification never reaches confirmation',async()=>{
   assert.equal(result.ok,false);
   assert.equal(result.code,'invalid_output');
   assert.deepEqual([attempts,reviews],[1,0]);
+});
+
+// B42-AUD-VTO-01. The preview proof's expiry is SERVER time; the device clock may be skewed.
+// A fresh preview is always minted with the contract lifetime, so the client must time the
+// review from its own clock (when it asked) rather than compare server time to device time.
+function loadClientWithClock(offsetRef) {
+  const RealDate = Date;
+  class DeviceDate extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + offsetRef.ms); }
+    static now() { return RealDate.now() + offsetRef.ms; }
+  }
+  const absPath = path.join(ROOT, 'services/vto/vtoClient.ts');
+  const output = ts.transpileModule(fs.readFileSync(absPath, 'utf8'), { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
+  const mod = { exports: {} };
+  const map = { '../supabaseClient': { supabase: { functions: { invoke: () => {} } } },
+    '../authenticatedFunctionSession': { resolveAuthenticatedFunctionSession: () => Promise.resolve({ ok: true, accessToken: 't' }) },
+    './vtoFailures': failures, '../../types/vto': clientTypes };
+  const sandbox = { console, exports: mod.exports, module: mod, URL, AbortController, setTimeout, clearTimeout, Date: DeviceDate,
+    require: (s) => { if (s in map) return map[s]; throw new Error('Unexpected import ' + s); } };
+  vm.createContext(sandbox);
+  new vm.Script(output, { filename: absPath }).runInContext(sandbox);
+  return mod.exports;
+}
+const SERVER_PREVIEW = () => ({ requestId: 'vtoreq_1_a', status: 'prepared', reviewProof: 'c'.repeat(64),
+  reviewExpires: Date.now() + 120_000, // server clock: the real clock here
+  intelligence: { contractVersion: 'vto_integrated_intelligence_v1', requiresExplicitGeneration: true, autoGenerate: false,
+    invalid: null, renderability: 'selected_slots_only', pieces: [{ slot: 'top', category: 'outerwear' }] } });
+
+test('B42-AUD-VTO-01 a device clock skewed either way still reviews and confirms a fresh preview', async () => {
+  for (const skewMs of [-10 * 60_000, -180_000, 0, 180_000, 10 * 60_000]) {
+    const offset = { ms: skewMs };
+    const bodies = []; let reviews = 0; let minted = null;
+    const result = await loadClientWithClock(offset).requestVtoGeneration(args({ stillAuthorized: () => true,
+      review: async () => { reviews++; return true; } }), { invoke: async (_, { body }) => {
+        bodies.push(body);
+        if (body.prepareV1) { minted = SERVER_PREVIEW(); return { data: minted }; }
+        return { data: null, error: { message: 'stop after capture' } };
+      } });
+    assert.equal(reviews, 1, `skew ${skewMs}: review shown`);
+    assert.equal(bodies.length, 2, `skew ${skewMs}: confirmation sent (got ${result.code})`);
+    // The confirmation repeats the server's own expiry unchanged: the server, not the device, decides validity.
+    assert.equal(bodies[1].reviewExpires, minted.reviewExpires);
+    assert.equal(bodies[1].reviewProof, minted.reviewProof);
+    assert.equal(bodies[1].confirmedV1, true);
+  }
+});
+
+test('B42-AUD-VTO-01 a review held past the lifetime on the device clock never confirms', async () => {
+  const offset = { ms: 0 };
+  let attempts = 0;
+  const result = await loadClientWithClock(offset).requestVtoGeneration(args({ stillAuthorized: () => true,
+    review: async () => { offset.ms += 121_000; return true; } }), { invoke: async () => { attempts++; return { data: SERVER_PREVIEW() }; } });
+  assert.equal(attempts, 1);
+  assert.equal(result.code, 'cancelled');
+});
+
+test('B42-AUD-VTO-01 a malformed expiry is still refused before review', async () => {
+  for (const reviewExpires of [undefined, 'soon', 1.5, Number.MAX_SAFE_INTEGER + 2]) {
+    let reviews = 0;
+    const result = await loadClientWithClock({ ms: 0 }).requestVtoGeneration(args({ stillAuthorized: () => true,
+      review: async () => { reviews++; return true; } }), { invoke: async () => ({ data: { ...SERVER_PREVIEW(), reviewExpires } }) });
+    assert.equal(result.code, 'invalid_output');
+    assert.equal(reviews, 0);
+  }
 });

@@ -20,6 +20,13 @@ export const VTO_EDGE_FUNCTION = 'vto-generate';
  *  the race and the user is told what actually happened. */
 export const VTO_INVOKE_TIMEOUT_MS = 55_000;
 
+/** The server mints every review proof for this long. The device times the review from
+ *  its own clock (from when it asked), never by comparing the server's expiry to the
+ *  device's clock: a skewed device clock must not void or stretch a review. The server
+ *  remains the authority and refuses an expired proof before any spend. */
+const VTO_REVIEW_LIFETIME_MS = 120_000;
+const VTO_REVIEW_SAFETY_MS = 5_000;
+
 /**
  * Transport ceiling for an inline (user-supplied) garment data URI. The same
  * number as VTO_GARMENT_PAYLOAD_MAX_CHARS in types/vto and in the server
@@ -344,6 +351,7 @@ export async function requestVtoGeneration(
       const intent = target === 'bottom' ? 'replace trousers' : target === 'top' ? 'replace top' : 'replace dress';
       // The confirmation repeats the reviewed intent; the server binds both to the proof.
       if (target) body.intentText = intent;
+      const reviewDeadline = Date.now() + VTO_REVIEW_LIFETIME_MS - VTO_REVIEW_SAFETY_MS;
       const preview = await invoke(VTO_EDGE_FUNCTION, {
         body: { prepareV1: { ...body } },
         signal: controller.signal,
@@ -368,7 +376,7 @@ export async function requestVtoGeneration(
             return x?.slot === 'full_body' && ['jumpsuit','dress'].includes(x.category);
           }) ||
           typeof p.reviewProof !== 'string' || !/^[0-9a-f]{64}$/.test(p.reviewProof) ||
-          !Number.isSafeInteger(p.reviewExpires) || p.reviewExpires <= Date.now()) {
+          !Number.isSafeInteger(p.reviewExpires) || Date.now() >= reviewDeadline) {
         return { ok: false, code: 'invalid_output' };
       }
       const keep = bottomBody ? (target === 'top' ? 'bottom' : 'top') : null;
@@ -389,9 +397,9 @@ export async function requestVtoGeneration(
       ].filter(Boolean).join('\n');
       // Time spent reading the review cannot consume the generation timeout.
       clearTimeout(timer);
-      timer = setTimeout(() => controller.abort(), Math.min(120_000, p.reviewExpires - Date.now()));
+      timer = setTimeout(() => controller.abort(), Math.max(0, reviewDeadline - Date.now()));
       const accepted = await args.review(message, controller.signal);
-      if (!accepted || controller.signal.aborted || !args.stillAuthorized() || p.reviewExpires <= Date.now()) {
+      if (!accepted || controller.signal.aborted || !args.stillAuthorized() || Date.now() >= reviewDeadline) {
         return { ok: false, code: 'cancelled' };
       }
       clearTimeout(timer);
