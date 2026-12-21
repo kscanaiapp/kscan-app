@@ -34,7 +34,8 @@ import {
   VTO_REPLACEMENT_COPY,
   type VtoReplacementProposal,
 } from '../../services/vto/vtoReplacement';
-import { deriveVtoOutfitSlot, vtoGarmentIdentity, type VtoOutfitSelection } from '../../services/vto/vtoOutfitSelection';
+import { TryItOnEntry } from '../vto/TryItOnEntry';
+import { resolveVtoOutfitRequestPlan, vtoOutfitSelectionKey, deriveVtoOutfitSlot, vtoGarmentIdentity, type VtoOutfitSelection } from '../../services/vto/vtoOutfitSelection';
 import {
   getVtoStudioSession,
   studioRevertToOriginal,
@@ -68,7 +69,7 @@ function useStudioSession() {
 type Outcome = null | 'accepted' | 'rejected' | 'stale' | 'restored';
 
 export function EliseReplacementProposalBlock({ block, testID = 'elise-replacement' }: EliseReplacementProposalBlockProps) {
-  const { gates, experiences } = useVtoOutfitControls();
+  const { gates, experiences, integrated } = useVtoOutfitControls();
   const enabled = isVto21EliseJourneyEnabled('replacement', experiences);
   const parsed = useMemo(() => parseEliseVtoReplacementBlock(block), [block]);
   const session = useStudioSession();
@@ -101,6 +102,12 @@ export function EliseReplacementProposalBlock({ block, testID = 'elise-replaceme
     setBusy(true);
     const resolved = await owned.resolve(option);
     setBusy(false);
+    const after = getVtoStudioSession();
+    if (!parsed || !resolveEliseReplacementSession(parsed, after, currentActorScopeKey()).ok ||
+        vtoOutfitSelectionKey(after.active) !== vtoOutfitSelectionKey(live.active)) {
+      setOutcome('stale');
+      return;
+    }
     if (!resolved.ok) {
       setNotice('That Closet piece cannot be used for a try-on right now.');
       return;
@@ -109,10 +116,10 @@ export function EliseReplacementProposalBlock({ block, testID = 'elise-replaceme
     // Proposed against the look as it is NOW; a later change makes it stale.
     const current = getVtoStudioSession().active;
     setProposal(proposeVtoReplacement(current, slot, { garment: resolved.garment, origin: 'owned', identity: 'alternative', reasons: ['same_slot'] }, gates));
-  }, [live, slot, owned, gates, titleByIdentity]);
+  }, [parsed, live, slot, owned, gates, titleByIdentity]);
 
   const decide = useCallback((decision: 'accept' | 'reject') => {
-    if (!proposal) return;
+    if (!proposal || !parsed || !resolveEliseReplacementSession(parsed, getVtoStudioSession(), currentActorScopeKey()).ok) return;
     const result = decideVtoReplacement(proposal, getVtoStudioSession().active, decision);
     setProposal(result.proposal);
     if (result.apply) {
@@ -121,7 +128,20 @@ export function EliseReplacementProposalBlock({ block, testID = 'elise-replaceme
     } else {
       setOutcome(result.proposal.decision === 'stale' ? 'stale' : result.proposal.decision === 'rejected' ? 'rejected' : null);
     }
-  }, [proposal]);
+  }, [proposal, parsed]);
+
+  // Only a live result for the proposal's exact base can start a reviewed replacement.
+  const previous = live?.looks.find(look => look.selectionKey === proposal?.baseSelectionKey && look.dataUri && look.requestId);
+  const changed = useMemo(() => {
+    if (!integrated || !previous || proposal?.decision !== 'accepted' || !proposal.proposedSelection) return null;
+    const request = resolveVtoOutfitRequestPlan(proposal.proposedSelection, gates);
+    if (request.kind !== 'single' && request.kind !== 'outfit') return null;
+    const garment = request.kind === 'single' ? request.garment : request.top;
+    const bottom = request.kind === 'outfit' ? request.bottom : null;
+    if (garment.source?.type === 'user_supplied_garment' || bottom?.source?.type === 'user_supplied_garment') return null;
+    const reviewContext = ['replace', proposal.targetSlot, previous.id].join('/');
+    return { primary: { ...garment, reviewContext }, bottom, key: vtoOutfitSelectionKey(proposal.proposedSelection) };
+  }, [integrated, previous, proposal, gates]);
 
   if (!enabled || !parsed) return null;
 
@@ -153,6 +173,11 @@ export function EliseReplacementProposalBlock({ block, testID = 'elise-replaceme
       <View style={styles.card} testID={testID}>
         {header}
         <Text style={styles.body} testID={`${testID}-outcome-${outcome}`}>{copy}</Text>
+        {outcome === 'accepted' && changed && changed.key === vtoOutfitSelectionKey(live.active) && (
+          <TryItOnEntry garment={changed.primary} initialOutfitBottom={changed.bottom}
+            origin={changed.primary.source?.type === 'closet_item' ? 'closet_item' : 'elise'}
+            garmentTitle="Updated look" surface="product" testID={testID + '-review'} />
+        )}
       </View>
     );
   }
@@ -175,7 +200,7 @@ export function EliseReplacementProposalBlock({ block, testID = 'elise-replaceme
         <Text style={styles.body}>{ELISE_REPLACEMENT_COPY.intro}</Text>
         <View style={styles.row}>
           <Pressable
-            onPress={() => { studioRevertToOriginal(); setOutcome('restored'); }}
+            onPress={() => { if (!resolveEliseReplacementSession(parsed, getVtoStudioSession(), currentActorScopeKey()).ok) return; studioRevertToOriginal(); setOutcome('restored'); }}
             accessibilityRole="button"
             style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             testID={`${testID}-restore`}

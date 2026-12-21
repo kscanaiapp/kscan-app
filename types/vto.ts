@@ -159,6 +159,10 @@ export type VtoGarmentSource =
  * reference plus the fields a generation provider actually needs.
  */
 export interface VtoGarmentInput {
+  /** Ephemeral selection provenance. Never authorizes a garment. */
+  reviewContext?: string;
+  /** Local display context. Never an authority for a garment or its media. */
+  scanMatch?: string;
   /** Advisory retailer destination for governed Live asset matching, never authorization. */
   productUrl?: string;
   source?: VtoGarmentSource;
@@ -231,6 +235,7 @@ export interface VtoGenerationResult {
   provider: string;
   /** data: URI. Ephemeral -- held in memory for the session, never written to
    *  the Closet, a gallery, or any durable store by this foundation. */
+  reviewed?: true;
   dataUri: string;
   mediaType: string;
   width: number | null;

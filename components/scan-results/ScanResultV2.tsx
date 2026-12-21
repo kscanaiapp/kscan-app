@@ -342,6 +342,8 @@ export function ScanResultV2({
   const commerceOptionsCount = Array.isArray(v2Data?.purchaseOptions)
     ? v2Data.purchaseOptions.length
     : 0;
+  const detail = analysis?.scanReview && !isConfirmationStep
+    ? require('./ScanReviewPanel') as typeof import('./ScanReviewPanel') : null;
   const purchaseShelfMode = resolvePurchaseShelfMode(
     commerceOptionsCount,
     priceDiscoveryEnabled,
@@ -804,10 +806,11 @@ export function ScanResultV2({
               {/* Purchase Options — v127 (P1-B): pending/empty/error/retry
                   must be visible on the LIVE result surface, not only on the
                   unreachable AnalysisCard fallback. Options in hand always win. */}
+              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} /> : null}
               {purchaseShelfMode === 'options' ? (
                 <View style={styles.section}>
                   <PurchaseOptionsPanel
-                    purchaseOptions={v2Data.purchaseOptions}
+                    purchaseOptions={detail ? detail.optionsForScan(v2Data.purchaseOptions, analysis?.scanReview) : v2Data.purchaseOptions}
                     ownershipById={ownershipById}
                   />
                 </View>

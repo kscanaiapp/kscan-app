@@ -157,7 +157,10 @@ export function useVtoSheetOutfit(
   const available = isVtoOutfitAvailable(gates);
   const trayEnabled = available && deriveVtoOutfitSlot(garment, gates) === 'top';
   const candidatesState = useVtoOutfitBottomCandidates(trayEnabled, gates);
-  const [bottom, setBottom] = useState<VtoGarmentInput | null>(null);
+  const [chosenBottom, setBottom] = useState<VtoGarmentInput | null>(null);
+  const bottom = garment.reviewContext
+    ? (trayEnabled && initialBottom && deriveVtoOutfitSlot(initialBottom, gates) === 'bottom' ? initialBottom : null)
+    : chosenBottom;
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const resolveTokenRef = useRef(0);

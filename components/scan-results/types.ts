@@ -50,6 +50,8 @@ export type WatchCandidate = {
 };
 
 export type PurchaseOption = {
+  inspirationLabel?: string;
+  matchNote?: string;
   matchMetadata?: CommerceMatchMetadata;
   id: string;
   retailer: string;
@@ -111,6 +113,8 @@ export type ScanResultV2 = {
 };
 
 export type LegacyAnalysisData = {
+  scanReview?: object;
+  identificationSnapshotV2?: {identification?: unknown; source?:string} | null;
   result?: string;
   title?: string;
   metadata?: {

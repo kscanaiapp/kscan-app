@@ -119,6 +119,7 @@ export type DetectedGarmentCandidate = {
 };
 
 export type ScanIdentifyResponse = {
+  scanReview?: object;
   scanId?: string;
   scanSessionId?: string;
   imageDigestPrefix?: string;

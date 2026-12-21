@@ -32,7 +32,7 @@ export interface VtoLookCompareProps {
   onSaveLook?: (look: VtoStudioLook) => void;
   /** VTO 2.1: opens Elise with an editable message about this look. Optional:
    *  when absent the action is not shown. */
-  onStyleLook?: (look: VtoStudioLook) => void;
+  onStyleLook?: (look: VtoStudioLook, notes?:string) => void;
   /** Renders the explicit Save-to-Dressing-Room control for a look. Supplied by
    *  the Studio so this component itself keeps zero persistence imports. */
   renderSave?: (look: VtoStudioLook) => React.ReactNode;
@@ -103,6 +103,27 @@ function LookCard({ look, selected, onToggle, onSave, onStyle, saveControl, comp
 
 export function VtoLookCompare({ onSaveLook, onStyleLook, renderSave, testID = 'vto-look-compare' }: VtoLookCompareProps) {
   const session = useSyncExternalStore(subscribeVtoStudioSession, getVtoStudioSession);
+  // Re-read the live actor-bound session at press time. A removed,
+  // expired or superseded result cannot seed a new conversation.
+  const rendered = session;
+  function refine(look: VtoStudioLook) {
+    const session = getVtoStudioSession();
+    const now = Date.now();
+    if (session !== rendered || session.sessionId !== rendered.sessionId ||
+      !session.looks.includes(look) || !look.dataUri || !look.requestId) return;
+    const { entries, differingSlots } = resolveVtoStudioComparison(session, now);
+    const pair = entries.flatMap(e => e.kind === 'look' && e.look.dataUri ? [e.look] : []);
+    const previous = pair.length === 2 && pair.includes(look)
+      ? pair.find(other => other.id !== look.id && other.requestId !== look.requestId) : undefined;
+    const same = look.garments.filter(g => previous?.garments.some(p => p.identity === g.identity && p.slot === g.slot));
+    const notes = previous ? [
+      'Compare with my other selected look.',
+      differingSlots.length ? 'Different selections: ' + differingSlots.join(', ') + '.' : '',
+      same.length ? 'Keep the same ' + same.map(g => g.slot).join(' and ') + ' selection.' : '',
+      'Visual preservation is unverified.',
+    ].filter(Boolean).join(' ') : '';
+    onStyleLook?.(look, notes);
+  }
   const comparison = resolveVtoStudioComparison(session, Date.now());
   const compareLooks = comparison.entries.filter((e) => e.kind === 'look') as Array<{ kind: 'look'; look: VtoStudioLook }>;
   const isSelected = (id: string) => session.compare.some((c) => c.kind === 'look' && c.lookId === id);
@@ -124,7 +145,7 @@ export function VtoLookCompare({ onSaveLook, onStyleLook, renderSave, testID = '
                 selected
                 onToggle={() => studioToggleCompare({ kind: 'look', lookId: look.id })}
                 onSave={onSaveLook ? () => onSaveLook(look) : undefined}
-                onStyle={onStyleLook ? () => onStyleLook(look) : undefined}
+                onStyle={onStyleLook ? () => refine(look) : undefined}
                 saveControl={renderSave ? renderSave(look) : undefined}
               />
             ))}
@@ -147,7 +168,7 @@ export function VtoLookCompare({ onSaveLook, onStyleLook, renderSave, testID = '
               selected={isSelected(look.id)}
               onToggle={() => studioToggleCompare({ kind: 'look', lookId: look.id })}
               onSave={onSaveLook ? () => onSaveLook(look) : undefined}
-              onStyle={onStyleLook ? () => onStyleLook(look) : undefined}
+              onStyle={onStyleLook ? () => refine(look) : undefined}
                 saveControl={renderSave ? renderSave(look) : undefined}
             />
             <SecondaryButton title="Remove" onPress={() => studioRemoveLook(look.id)} testID={`${testID}-remove-${look.id}`} />

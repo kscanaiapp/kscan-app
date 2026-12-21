@@ -410,7 +410,7 @@ test('T15 the client re-validates the intent with the engine parser; anything of
   assert.match(provider, /const rawReplacementIntent = input\.vtoReplacementContext\s*\?/, 'read only when this send asked');
 });
 
-function mountReplacement({ intent = { kind: 'replace_bottom' }, session, experiences = ON, options, resolveResult } = {}) {
+function mountReplacement({ integrated=false, intent = { kind: 'replace_bottom' }, session, experiences = ON, options, resolveResult } = {}) {
   const r = createRenderer();
   let live = session;
   const listeners = new Set();
@@ -418,7 +418,7 @@ function mountReplacement({ intent = { kind: 'replace_bottom' }, session, experi
   const store = {
     getVtoStudioSession: () => live,
     subscribeVtoStudioSession: (l) => { listeners.add(l); return () => listeners.delete(l); },
-    studioSetActiveSelection: (s) => { calls.setActive.push(plain(s)); live = { ...live, active: s }; },
+    studioSetActiveSelection: (s) => { calls.setActive.push(plain(s)); live = { ...live, active: s }; listeners.forEach(l=>l()); },
     studioRevertToOriginal: () => { calls.revert += 1; live = { ...live, active: live.original }; },
   };
   const opts = options ?? [
@@ -426,10 +426,11 @@ function mountReplacement({ intent = { kind: 'replace_bottom' }, session, experi
     { closetItemId: 'local-tee', title: 'Tee', thumbnailUri: null, garment: TEE, item: {} },
   ];
   const mod = runModule('components/style-chat/EliseReplacementProposalBlock.tsx', {
+    '../vto/TryItOnEntry': { TryItOnEntry: 'TryItOnEntry' },
     ...r.runtimeModules,
     'react-native': rnStub(),
     '../../constants/theme': THEME,
-    '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences }) },
+    '../../hooks/useVtoOutfitGates': { useVtoOutfitControls: () => ({ gates: GATES, experiences, integrated }) },
     '../../hooks/useVtoLookSources': {
       useVtoOwnedLookOptions: (enabled) => ({
         loading: false, failed: false, options: enabled ? opts : [],
@@ -668,6 +669,7 @@ function mountRealReplacement(world, session) {
   const calls = { setActive: [], pushed: [] };
   const live = { value: session };
   const mod = runModule('components/style-chat/EliseReplacementProposalBlock.tsx', {
+    '../vto/TryItOnEntry': { TryItOnEntry: 'TryItOnEntry' },
     ...withExternalStore(r),
     'react-native': rnStub(),
     '../../constants/theme': THEME,
@@ -876,4 +878,20 @@ test('T29 the refresh path sends nothing, generates nothing and holds no Closet 
   const store = stripComments(read('services/vto/vtoClosetGrowth.ts'));
   assert.doesNotMatch(store, /^import /m, 'the store holds no Closet data and imports nothing');
   assert.doesNotMatch(store, /items|garment/i);
+});
+
+test('review is separate from accepting a replacement and requires the live base result',async()=>{
+  const active={top:JACKET,bottom:TROUSERS,fullBody:null};
+  const session=studioWith({active,lastActiveAtMs:Date.now()});
+  session.looks=[{id:'look_s1_1',selectionKey:sel.vtoOutfitSelectionKey(active),requestId:'prior',dataUri:'data:image/png;base64,AAAA'}];
+  const m=mountReplacement({session,integrated:true});
+  press(one(m.r.render(m.element),'elise-replacement-option-local-skirt'));
+  await settle();
+  press(one(m.r.render(m.element),'elise-replacement-accept'));
+  const entry=one(m.r.render(m.element),'elise-replacement-review');
+  assert.equal(entry.props.garment.reviewContext,'replace/bottom/look_s1_1');
+  assert.equal(entry.props.garment.productRef,JACKET.productRef);
+  assert.equal(entry.props.initialOutfitBottom.source.closetItemId,ID(3));
+  m.setLive({...m.getLive(),looks:[]});
+  none(m.r.render(m.element),'elise-replacement-review');
 });

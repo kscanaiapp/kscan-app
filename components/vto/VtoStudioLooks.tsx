@@ -61,10 +61,11 @@ export function renderVtoStudioLookSave(look: VtoStudioLook): React.ReactNode {
 }
 
 /** Seeds Elise's composer with the metadata-only draft, then opens Elise. */
-export function styleVtoLookWithElise(look: VtoStudioLook): void {
+export function styleVtoLookWithElise(look: VtoStudioLook, notes = ''): void {
+
   const seeded = seedEliseComposer({
     actorKey: currentActorScopeKey(),
-    text: buildVtoLookStylingDraft(buildVtoLookStylingContext(look)),
+    text: [buildVtoLookStylingDraft(buildVtoLookStylingContext(look)), notes].filter(Boolean).join(' '),
     source: 'vto_look',
   });
   if (seeded) router.push('/style-chat');
@@ -72,7 +73,7 @@ export function styleVtoLookWithElise(look: VtoStudioLook): void {
 
 export function VtoStudioLooks({ testID = 'try-on-studio-looks' }: { testID?: string }) {
   const { gates, experiences } = useVtoOutfitControls();
-  const styleLook = useCallback((look: VtoStudioLook) => styleVtoLookWithElise(look), []);
+  const styleLook = useCallback((look: VtoStudioLook, notes?:string) => styleVtoLookWithElise(look, notes), []);
   if (!isVtoOutfitAvailable(gates)) return null;
   const stylingOn = VTO_21_JOURNEYS_MOUNTED.style_item && experiences.resultAwareStyling === true;
   return (

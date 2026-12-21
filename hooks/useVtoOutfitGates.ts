@@ -52,8 +52,8 @@ export function useVtoOutfitGates(): VtoOutfitGates {
  * switches, read from the same row in the same way. Closed (all false) until
  * the row is read, and closed when it cannot be read.
  */
-export function useVtoOutfitControls(): { gates: VtoOutfitGates; experiences: VtoExperienceControls } {
-  const [state, setState] = useState<{ gates: VtoOutfitGates; experiences: VtoExperienceControls }>({
+export function useVtoOutfitControls(): { gates: VtoOutfitGates; experiences: VtoExperienceControls; integrated?: boolean } {
+  const [state, setState] = useState<{ gates: VtoOutfitGates; experiences: VtoExperienceControls; integrated?: boolean }>({
     gates: CLOSED_GATES,
     experiences: DISABLED_VTO_EXPERIENCES,
   });
@@ -69,6 +69,7 @@ export function useVtoOutfitControls(): { gates: VtoOutfitGates; experiences: Vt
           supportedCategories: config.supportedCategories,
           bottomCategories: config.outfitBottomCategories ?? DEFAULT_VTO_OUTFIT_BOTTOM_CATEGORIES,
         },
+        integrated: config.integratedIntelligenceV1 === true,
         experiences: config.experiences ?? DISABLED_VTO_EXPERIENCES,
       });
     }).catch(() => {

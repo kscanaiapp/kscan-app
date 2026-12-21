@@ -45,6 +45,7 @@ const MAX_REF = 200;
 
 /** The product as the existing commerce authority described it. Display + re-derivation only. */
 export interface EliseProductAnchor {
+  scanMatch?: string;
   productRef: string;
   title: string;
   category: string;
@@ -87,6 +88,7 @@ export function toEliseProductAnchor(garment: VtoGarmentInput | null | undefined
   // A commerce product has a retailer; the Wardrobe Gap engine requires one too.
   if (!productRef || !category || !clean(garment.commerceSource, MAX_FIELD)) return null;
   return {
+    ...(garment.scanMatch ? {scanMatch: garment.scanMatch} : {}),
     productRef,
     title: clean(title, MAX_TITLE) ?? 'This item',
     category,
@@ -180,6 +182,7 @@ export function buildEliseProductAnchorContext(anchor: EliseProductAnchor): Styl
   return {
     source: 'commerce',
     category: anchor.category,
+    ...(anchor.scanMatch ? {descriptors:['Selected scan listing: '+anchor.scanMatch]} : {}),
     visualCollection: {
       evidence: [
         {

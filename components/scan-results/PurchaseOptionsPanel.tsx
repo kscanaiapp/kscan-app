@@ -151,6 +151,8 @@ export function PurchaseOptionsPanel({
                 ]}
               >
                 <View style={styles.rowLeft}>
+                  {!!option.inspirationLabel && <Text style={styles.retailer}>{option.inspirationLabel}</Text>}
+                  {!!option.matchNote && <Text style={styles.retailer}>{option.matchNote}</Text>}
                   <Text style={styles.retailer}>
                     {option.retailer}
                     {/* Inline on the existing line: a late badge adds no row height. */}
