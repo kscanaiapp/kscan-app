@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-21T14:40:40.085Z",
-    "generatedFromGitSha": "f34f51e5896e6bc6acde77066842d8cbe773c6d2"
+    "generatedAtUtc": "2026-12-21T15:29:31.509Z",
+    "generatedFromGitSha": "172d9dda1ec8baea52d89914edcb329583d87a53"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1556,9 +1556,9 @@
           "npm:pg@8.23.1"
         ],
         "bundleFileCount": 150,
-        "treeFileCount": 187,
+        "treeFileCount": 188,
         "bundleHash": "8e3c7a388f989e34b627ed299a3406621da75fffdc2542a72e7a891b91f3f2b1",
-        "treeHash": "ae60d787344f8784db9de5e0abcaa24384879dc245d966776e05f208e57ca770",
+        "treeHash": "6026340aad486dfa5f931536a341b2bbe4e5e82c883b067f40477d1619d5e43d",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -2214,6 +2214,11 @@
             "path": "supabase/functions/stylechat-generate/eliseOutfitIntelligenceTypes.ts",
             "sha256": "0caa458f0a3701187cf3b392bece742cf642e66cf6bb3bd9ed1d40cf7ecd0bcc",
             "bundle": true
+          },
+          {
+            "path": "supabase/functions/stylechat-generate/eliseOutfitOffers.handler.test.ts",
+            "sha256": "944114bc19b8fef111217f06f754775f4cbd60e8f950f2bffbb3b3996e480217",
+            "bundle": false
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseOutputValidation.ts",

@@ -117,6 +117,10 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   // on 2026-12-21 for bounded previews and validated handoff projections.
   'supabase/functions/vto-generate/vtoIntelligence.ts',
   'supabase/functions/vto-generate/vtoHandoffs.ts',
+  // Build 42 final integration closeout (owner directive 2026-12-21, item 1):
+  // one new regression test for the existing Elise outfit-offer projection
+  // and its VTO eligibility contract. Exact test path only; no runtime file.
+  'supabase/functions/stylechat-generate/eliseOutfitOffers.handler.test.ts',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────
