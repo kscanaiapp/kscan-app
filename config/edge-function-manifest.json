@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-21T07:37:21.223Z",
-    "generatedFromGitSha": "fb11cbe2f8c148951873835665fbfa97f03649e5"
+    "generatedAtUtc": "2026-12-21T14:40:40.085Z",
+    "generatedFromGitSha": "f34f51e5896e6bc6acde77066842d8cbe773c6d2"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3367,8 +3367,8 @@
         ],
         "bundleFileCount": 23,
         "treeFileCount": 35,
-        "bundleHash": "fe27178767f49e312d6dbd83d3ab1367bd40db69a3c76b5ea38b8b3b0e38d52d",
-        "treeHash": "7fc0f1250432209cf20003f1bf89230c9a16f2d23e0e13a4c05bb2a814eb415a",
+        "bundleHash": "2d2aa505fa23d6192d24907be53ced68561346111090278d77e3e728b32a2876",
+        "treeHash": "4eff180eed6ea4cd6259de57c1f419a756e97407a3638be98f365a76da15f365",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3472,12 +3472,12 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoHandler.test.ts",
-            "sha256": "06f90f8197beaa53493386784f0a24a387859f1d310f26b52ed38799a9ba4cda",
+            "sha256": "10309f2cd9ec973f3190af8d02c1852cc7c01470d6c84762ff69a6119b0fa193",
             "bundle": false
           },
           {
             "path": "supabase/functions/vto-generate/vtoHandler.ts",
-            "sha256": "eda45d181df6e38b055837cb2cb57d74a60fdb2a24ef9813472fdcc15c8efbe6",
+            "sha256": "d2d64657ea456da90e85212eb2f0edd9c93c4b3e76821a196cfc6e71d7cac179",
             "bundle": true
           },
           {

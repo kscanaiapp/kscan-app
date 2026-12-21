@@ -251,6 +251,8 @@ function normalizeRequestId(value: unknown): string {
   return 'unlabelled';
 }
 
+const GENERATING_INTENTS: ReadonlySet<string> = new Set(['single', 'outfit', 'replace']);
+
 // Short-lived proof of review, never a spending credential. Use a dedicated
 // deployment key so a new isolate can recheck the same plan. No server state.
 async function bindReview(
@@ -264,6 +266,9 @@ async function bindReview(
     'vto-review-v1', actor, expires, provider, body.requestId, body.requestGeneration,
     body.origin, body.person, body.garment, body.outfit, body.reviewContext,
     plan.telemetryCategory, plan.telemetrySlot, plan.idempotencyProductRef, plan.idempotencyMedia,
+    // The reviewed intent travels with the confirmation, so the result describes
+    // what was reviewed. Never a generation input.
+    body.intentText ?? null, body.replacementIntent ?? null,
   ]));
   if (proof !== undefined) {
     if (!/^[a-f0-9]{64}$/.test(proof)) return false;
@@ -401,7 +406,7 @@ export async function handleVtoRequest(
       return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'intelligence_control' });
     }
     const allowed = ['requestId', 'origin', 'person', 'garment', 'outfit', 'requestGeneration', 'consentConfirmed', 'reviewContext',
-      ...(preview ? ['intentText', 'replacementIntent'] : ['confirmedV1', 'reviewExpires', 'reviewProof'])];
+      'intentText', 'replacementIntent', ...(preview ? [] : ['confirmedV1', 'reviewExpires', 'reviewProof'])];
     if (Object.keys(body).some(key => !allowed.includes(key)) || (!preview && body.confirmedV1 !== true)) {
       return fail('invalid_garment_input', { enhanced, requestId, uid, origin, stage: 'intelligence_shape' });
     }
@@ -619,6 +624,11 @@ export async function handleVtoRequest(
     const problem = proposal.invalid ?? (!proposal.intent ? 'invalid_garment_input' : null);
     if (problem) return json({ requestId, status: 'failed',
       error: { code: problem, retryable: false, recovery: recovery(problem) } }, 400);
+    // Only a request that asks for a picture of this selection can be reviewed
+    // for generation. A question, comparison or unclear change gets no proof.
+    if (!GENERATING_INTENTS.has(String(proposal.intent?.action))) {
+      return json({ requestId, status: 'needs_clarification', intelligence: proposal });
+    }
     const key = deps.reviewKey?.();
     if (!key || key.length < 32) {
       return fail('feature_disabled', { enhanced, requestId, uid, origin, stage: 'review_unavailable' });

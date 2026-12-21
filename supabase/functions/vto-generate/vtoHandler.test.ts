@@ -780,6 +780,39 @@ Deno.test('V1 selected #802 look through actual paired resolver, no invented pur
   assertEquals(result.intelligence.intent.target, 'top');
 });
 
+Deno.test('V1 confirmation carries the reviewed intent; non-generating intents receive no proof', async () => {
+  let reserves = 0, dispatches = 0;
+  const mock = createMockVtoProvider({ latencyMs: 0 });
+  const base = deps();
+  const observed = deps({
+    ...base, readVtoFeatureConfig: async () => enhancedConfig,
+    reserveVtoGeneration: (...args) => { reserves++; return base.reserveVtoGeneration!(...args); },
+    resolveVtoProvider: () => ({ ok: true, provider: { ...mock,
+      generate: (...args) => { dispatches++; return mock.generate(...args); } } }),
+  });
+  for (const text of ['compare previous', 'how does this work', 'try the second product', 'replace it with shoes']) {
+    const value = await (await handleVtoRequest(post({ prepareV1: { ...selectionV1, intentText: text } }), observed)).json();
+    assertEquals(value.status, 'needs_clarification', text);
+    assertEquals(value.reviewProof, undefined, text);
+    assertEquals(value.reviewExpires, undefined, text);
+  }
+  const reviewed = { ...selectionV1, intentText: 'change the top to white' };
+  const prepared = await (await handleVtoRequest(post({ prepareV1: reviewed }), observed)).json();
+  assertEquals(prepared.status, 'prepared');
+  assertEquals(prepared.intelligence.intent.action, 'replace');
+  const confirmed = { ...reviewed, confirmedV1: true, reviewExpires: prepared.reviewExpires, reviewProof: prepared.reviewProof };
+  for (const change of [{ intentText: undefined }, { intentText: 'change the top to black' },
+    { replacementIntent: { kind: 'change_color', color: 'white' } }]) {
+    assert(!(await handleVtoRequest(post({ ...confirmed, ...change }), observed)).ok);
+  }
+  assertEquals([reserves, dispatches], [0, 0]);
+  const body = await (await handleVtoRequest(post(confirmed), observed)).json();
+  assertEquals(body.status, 'success');
+  assertEquals(body.intelligence.intent.action, 'replace');
+  assertEquals(body.intelligence.intent.requestedColor, 'white');
+  assertEquals([reserves, dispatches], [1, 1]);
+});
+
 Deno.test('V1 bounded inspiration, replacement, comparison and quality evidence', () => {
   const ref = { scanId: 's', candidateId: 'c', category: 'jacket' };
   const scan = { contractVersion: 'scanner_contextual_intelligence_v2',
