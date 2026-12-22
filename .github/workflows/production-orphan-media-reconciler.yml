@@ -1,0 +1,48 @@
+name: Production Orphan Media Reconciler (dry run)
+
+# B42-RECOVERY-02. Reports how many stored images belong to accounts that no longer
+# exist. It cannot delete: there is no live mode, the function ignores the request
+# body, and the invoker exits 3 if the server reports anything but a dry run.
+#
+# Manual only, behind the reviewer-protected production environment. Adding a
+# schedule or a live mode is a separate reviewed change.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Why this run is being made (recorded in the summary).'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-orphan-media-reconciler
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    name: Count orphaned media (dry run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the dry-run reconciler
+        env:
+          ORPHAN_MEDIA_SWEEP_SECRET: ${{ secrets.ORPHAN_MEDIA_SWEEP_SECRET }}
+        run: node scripts/invoke-orphan-media-reconciler.mjs --production-dry-run --summary-file summary.json
+      - name: Record run summary
+        if: always()
+        env:
+          REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "### Production orphan media (dry run)"
+            printf -- '- Reason: %s\n' "${REASON}"
+            if [ -f summary.json ]; then echo '```json'; cat summary.json; echo '```'; else echo '_No summary produced._'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
