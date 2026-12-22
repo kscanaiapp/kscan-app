@@ -722,6 +722,20 @@
             "classification": "APPLIED_AND_VERIFIED",
             "appliedConfirmedOn": "2026-12-21",
             "evidence": "B42-REM-01 Package A step A-2 (management-authorized, 2026-12-21T23:30:57Z) applied this exact version on Staging; it was previously declared KNOWN_FUTURE_UNAPPLIED and that declaration went stale. Read-only verification on 2026-12-21 (B42-REM-01B): supabase_migrations.schema_migrations carries version 20261123183230 named vto_fence_accepted_task_replay with one stored statement of 3,056 characters, sha256 86acbd542216efbca70b76e390737fa346c45ab5d9ae1f62de8f4e2d67c91946, byte-identical to governed supabase/migrations/20261123183230_vto_fence_accepted_task_replay.sql (git blob de984cddb5c12f291db814c01ac02bad09a241ae); md5(prosrc) of public.reserve_vto_generation_v2 is cce775b95c7ea2b83d77aaec67007046, equal to Production, which holds the same statement under its renumbered alias 20261123230821 (see the Production reconciled entry). Applied under its OWN version, so it is not a renumber and is not declared reconciled here. VERIFIED means ledger, statement and function identity read back; it is not a paid or zero-spend certification run. Staging paid VTO remains disabled. This record authorizes no execution."
+          },
+          {
+            "localVersion": "20261221190000",
+            "logicalName": "vto_financial_release_guard",
+            "classification": "APPLIED_AND_VERIFIED",
+            "appliedConfirmedOn": "2026-12-22",
+            "evidence": "B42-REM-02 (management-authorized) applied this exact version on Staging from backend authority 88d831b9 (tree 76ef8b6d); it was previously declared KNOWN_FUTURE_UNAPPLIED. Read-back verified the single stored ledger statement equals the governed file (sha256 65035928b506d96e4931e498c34bbd6e01be9237104bad692ac4b71cb82d5dd6), the replaced function bodies carry the expected fingerprints, and service_role no longer holds EXECUTE on the three legacy v1 RPCs. A behaviour check rolled back every row. Paid VTO stayed disabled and no provider was contacted. Read-only verification of state, not a paid certification. This record authorizes no execution."
+          },
+          {
+            "localVersion": "20261221190500",
+            "logicalName": "vto_reconciliation_escalation",
+            "classification": "APPLIED_AND_VERIFIED",
+            "appliedConfirmedOn": "2026-12-22",
+            "evidence": "B42-REM-02 (management-authorized) applied this exact version on Staging from backend authority 88d831b9 (tree 76ef8b6d); it was previously declared KNOWN_FUTURE_UNAPPLIED. Read-back verified the single stored ledger statement equals the governed file (sha256 c42aa933ff86e779b9a7d967694b194323be84c3ad29d1d500be27e37a8e0031), claim_vto_reconciliation_v2 and the new service-only record_vto_reconciliation_v2 carry the expected fingerprints, and the added columns, constraint and index are present. Nothing is scheduled. A behaviour check rolled back every row. Paid VTO stayed disabled and no provider was contacted. Read-only verification of state, not a paid certification. This record authorizes no execution."
           }
         ],
         "knownPending": [
@@ -830,20 +844,6 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261202052900"],
             "evidence": "Option C OC-03 (PR #782). Private oc03_execution schema: immutable bindings, execution ledger (90-day retain_until pending final policy ratification), metadata audit, limits; terminal-only SECURITY DEFINER ledger purge (not scheduled); service_role has no direct DELETE. Requires 20261202052900. Source only; same governed Staging-first approval path; executes nothing by itself."
-          },
-          {
-            "localVersion": "20261221190000",
-            "logicalName": "vto_financial_release_guard",
-            "disposition": "KNOWN_FUTURE_UNAPPLIED",
-            "applyAfter": ["20261123183230"],
-            "evidence": "B42-REM-01A FIN-01 (management directive 2026-12-21). Every VTO release path refuses an attempt with a provider receipt, acceptance, uncertainty, result digest or started reconciliation; legacy v1 RPCs never act on a v2 attempt or re-settle a terminal row; service_role loses EXECUTE on the three legacy v1 RPCs (no deployed caller; owner-session tooling unaffected). Replaces only function bodies whose hosted fingerprints equal the governed source. Source only: no environment holds it. Requires single-version governed Staging application, read-back and explicit Production approval."
-          },
-          {
-            "localVersion": "20261221190500",
-            "logicalName": "vto_reconciliation_escalation",
-            "disposition": "KNOWN_FUTURE_UNAPPLIED",
-            "applyAfter": ["20261221190000"],
-            "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
           }
         ]
       },
@@ -1714,14 +1714,14 @@
             "logicalName": "vto_financial_release_guard",
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261123183230"],
-            "evidence": "B42-REM-01A FIN-01 (management directive 2026-12-21). Every VTO release path refuses an attempt with a provider receipt, acceptance, uncertainty, result digest or started reconciliation; legacy v1 RPCs never act on a v2 attempt or re-settle a terminal row; service_role loses EXECUTE on the three legacy v1 RPCs (no deployed caller; owner-session tooling unaffected). Replaces only function bodies whose hosted fingerprints equal the governed source. Source only: no environment holds it. Requires single-version governed Staging application, read-back and explicit Production approval."
+            "evidence": "B42-REM-01A FIN-01 (management directive 2026-12-21). Every VTO release path refuses an attempt with a provider receipt, acceptance, uncertainty, result digest or started reconciliation; legacy v1 RPCs never act on a v2 attempt or re-settle a terminal row; service_role loses EXECUTE on the three legacy v1 RPCs (no deployed caller; owner-session tooling unaffected). Replaces only function bodies whose hosted fingerprints equal the governed source. Installation state is derived from the target ledger (FULFILLED once the version is present). Requires single-version governed Staging application, read-back and explicit Production approval."
           },
           {
             "localVersion": "20261221190500",
             "logicalName": "vto_reconciliation_escalation",
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261221190000"],
-            "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
+            "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Schedules nothing; same governed Staging-first approval path."
           }
         ],
         "remoteOnly": [
