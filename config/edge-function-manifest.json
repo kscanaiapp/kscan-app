@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-22T13:26:18.063Z",
-    "generatedFromGitSha": "88d831b92c461daddb434820137848f6f37d6886"
+    "generatedAtUtc": "2026-12-22T15:22:29.165Z",
+    "generatedFromGitSha": "64e94743f59a7132bac05843723b9d7db8159b3d"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -737,7 +737,7 @@
         "bundleFileCount": 67,
         "treeFileCount": 111,
         "bundleHash": "76fee026fd12d2afa6e6db7dadf81a009415790e3335823e29ee6ffb28fd90b0",
-        "treeHash": "df6cec36fc01666ddda6ab854a0c8af7641225e56a3cf0b5af3c5fe9fa3057c0",
+        "treeHash": "54f5e4ccdbd414181536c99d7d34f1d18ede4673adefe15ae040f30763814db8",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1101,7 +1101,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/phase2b4CrossPath.test.ts",
-            "sha256": "ecafff9fe1028c46a0df867d4d2be30495d94e1e7e1a783d86a31bde66f78fc4",
+            "sha256": "07563b9d740cbb5580c982385a0ff88c3fad6e12747e5a0b590c4134ad45077b",
             "bundle": false
           },
           {
@@ -1556,10 +1556,10 @@
           "npm:@supabase/supabase-js@2.105.4",
           "npm:pg@8.23.1"
         ],
-        "bundleFileCount": 150,
-        "treeFileCount": 188,
-        "bundleHash": "8e3c7a388f989e34b627ed299a3406621da75fffdc2542a72e7a891b91f3f2b1",
-        "treeHash": "bb0a6ace0881c5b933c021be4b73db2fbbfb19877af3ab6e6ccc909788dfa1a1",
+        "bundleFileCount": 151,
+        "treeFileCount": 190,
+        "bundleHash": "3300e47150db5bd7330d5849e605c836e8be971234cc53a870eb5423affbf6dc",
+        "treeHash": "d0501ab83b153b2f2e9eb62e172ba82786dc2b41da23ed069734bd6abd98c9b7",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1759,6 +1759,11 @@
           {
             "path": "supabase/functions/_shared/geminiConsent.ts",
             "sha256": "d1fe78df48e94088a6e8a160eae6d7b4f82655c96dea8313c8f62bcdc6cf72e6",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/geminiThinking.ts",
+            "sha256": "e7aa528ada3e9cd584c13742db6ac75b52ec559a7eb52750f1e8d0dd4bc6fcb0",
             "bundle": true
           },
           {
@@ -1998,12 +2003,12 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/contextMessages.test.ts",
-            "sha256": "e60ddf84c348ad4172b8f0bff0d8fdb2f3bd35f1a9136ecfea91ef751086c3f8",
+            "sha256": "053785154e660ccb920141d8b98666c1a43f7d201d14f0efd312e9b22a55e06e",
             "bundle": false
           },
           {
             "path": "supabase/functions/stylechat-generate/contextMessages.ts",
-            "sha256": "d3aea3a3280b6dbf6254c984ba8d765af9f367e96bb3285e5dbfc8c1e111018f",
+            "sha256": "76448c79ac54b6054ad27d9b11534b2306f87ba92be5e3f0f8e1e46de8484d84",
             "bundle": true
           },
           {
@@ -2143,12 +2148,12 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseFashionFeatures.test.ts",
-            "sha256": "cc4b162bd466754611654b10fe0e12cc9aef9d2a309691c898c984a87eadcd31",
+            "sha256": "db958750eac48cb0fdeeab5dd0abf27dbe360280bf1f8a2e279ec0b868a47663",
             "bundle": false
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseFashionFeatures.ts",
-            "sha256": "fcb9c61223c692602f102441adbefb1c96037e7fb1b6db95560c4fc05e404a20",
+            "sha256": "92895501bf9927b32e3317eb8b350d0b3c7fb61b9f71f4ebffa73d9e4c3db0ca",
             "bundle": true
           },
           {
@@ -2267,6 +2272,11 @@
             "bundle": false
           },
           {
+            "path": "supabase/functions/stylechat-generate/eliseTurnReliability.handler.test.ts",
+            "sha256": "e7d3f69c466c6bf1de70277885bb9ea6973d878ff5f64f37a35da775c9c5344f",
+            "bundle": false
+          },
+          {
             "path": "supabase/functions/stylechat-generate/eliseVisualContextPipeline.test.ts",
             "sha256": "13cc18ec728ca90d0c32a38e89e2d3931cdd4c6e9086726e4cb90e0ed6170d78",
             "bundle": false
@@ -2338,7 +2348,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/index.ts",
-            "sha256": "91e72922f656a21d06288ce62a4d637524eaee8f08c0561d275605f5ad90d151",
+            "sha256": "fb0ea5c017d1fea5b3c0e1a9f6a29fc087ea95d1503a79ec2d9988f94dc11217",
             "bundle": true
           },
           {
