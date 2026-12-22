@@ -533,6 +533,18 @@ const GOVERNED_PRIVILEGE_INVENTORY: Record<string, PrivilegeProfile> = {
     serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: true,
     privilegedBackend: true, actorBoundary: true,
   },
+  // FIN-02 try-on reconciler: server-to-server, authenticated by its own secret
+  // (constant-time compare) and OFF unless app_config.vto_reconciliation enables
+  // it. It reads that one row and calls the existing claim/settle/record RPCs.
+  // dbWrite and authAdmin are the closure of _shared/deletion/common.ts, as for
+  // vto-generate above; this function calls neither. Actor isolation is code, as for
+  // reconcile-orphan-media: it
+  // reads no request body, so a caller cannot nominate an account or an attempt.
+  // storage false is part of the contract: it never touches customer media.
+  'vto-reconcile': {
+    serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
+    privilegedBackend: true, actorBoundary: true,
+  },
 };
 
 function observedPrivilegeProfile(functionName: string): Omit<PrivilegeProfile, 'privilegedBackend' | 'actorBoundary'> {

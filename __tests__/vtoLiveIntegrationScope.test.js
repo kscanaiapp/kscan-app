@@ -131,6 +131,11 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/functions/vto-generate/vtoReconciler.ts', // FIN-02
   'supabase/functions/vto-generate/vtoReconciler.test.ts', // FIN-02
   'supabase/functions/vto-generate/fin03SettledByRecovery.test.ts', // FIN-03
+  // FIN-02 activation entrypoint (Build 42 management course correction).
+  'supabase/functions/vto-reconcile/index.ts',
+  'supabase/functions/vto-reconcile/handler.ts',
+  'supabase/functions/vto-reconcile/handler.test.ts',
+  'supabase/functions/vto-reconcile/config.toml',
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────

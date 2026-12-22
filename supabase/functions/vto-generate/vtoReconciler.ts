@@ -31,8 +31,8 @@
  *   customer monetary charge -- none: VTO is a K+ entitlement feature and no
  *     per-generation customer charge exists anywhere in this path.
  *
- * Not wired to any entrypoint or schedule. Invoking it is a separate,
- * authorized activation (OPERATIONAL-ACTIVATION-PLAN.md).
+ * Invoked only by the secret-gated `vto-reconcile` entrypoint, which stays OFF
+ * until app_config.vto_reconciliation.enabled is true. Nothing schedules it.
  */
 
 import { rest, rpc } from '../_shared/deletion/common.ts';
