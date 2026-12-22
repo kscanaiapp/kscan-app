@@ -29,7 +29,7 @@ export function watchSpec(product: VerifiedProduct): WatchSpec {
   const url = normalizeUrl(listing.productUrl);
   const source = watchProviderForUrl(url);
   ensure(
-    url && (source === "farfetch" || source === "kickscrew"),
+    url && source === "kickscrew",
     "unsupported_listing",
   );
   const price = parseOfferPrice(listing.price);

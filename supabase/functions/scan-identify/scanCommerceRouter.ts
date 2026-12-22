@@ -5,9 +5,8 @@
 //     - Serper Shopping / Brave Web Search fallback (unchanged)
 //     - Poshmark resale search (new)
 //   Enrichment (URL-driven only — neither API offers keyword search; proven
-//   live during Phase 3 contract discovery, see farfetch3Provider.ts and
-//   kicksCrewProvider.ts headers):
-//     - Farfetch3, for any discovered farfetch.com product URL
+//   live during Phase 3 contract discovery, see the kicksCrewProvider.ts
+//   header):
 //     - KicksCrew, for any discovered kickscrew.com product URL, sneaker
 //       scans only (unchanged routing gate)
 //   v124 identity-aware ranking and v125 query-intelligence are untouched by
@@ -24,11 +23,6 @@ import {
   type RecommendedProduct,
 } from './shoppingProvider.ts';
 import type { Expansion } from '../_shared/brandSearchExpansion.ts';
-import {
-  enrichFarfetchProductByUrl,
-  isFarfetchProductUrl,
-  type Farfetch3Product,
-} from './farfetch3Provider.ts';
 import {
   enrichKicksCrewProductByUrl,
   isKicksCrewProductUrl,
@@ -55,7 +49,7 @@ import {
   MAX_ENRICHMENT_CANDIDATES,
   providerDeadlineMs,
 } from './commerceFunnelConfig.ts';
-import { collectBounded } from './commerceFastPath.ts';
+import { collectBounded, EMPTY_SHELF_GRACE_MS } from './commerceFastPath.ts';
 import {
   chooseVri03FallbackQuery,
   type Vri03CommerceFlags,
@@ -120,7 +114,7 @@ export type ScanCommerceInput = {
   commerceRetrievalEnabled?: boolean;
 };
 
-export type ScanCommerceProvider = 'kickscrew' | 'farfetch' | 'poshmark' | 'serper' | 'brave' | 'none';
+export type ScanCommerceProvider = 'kickscrew' | 'poshmark' | 'serper' | 'brave' | 'none';
 
 export type ScanCommerceResult = {
   products: RecommendedProduct[];
@@ -236,7 +230,6 @@ const GLOBAL_DISCOVERY_DEADLINE_MS = 4_500;
 // a large discovery pool cannot fan out into an unbounded number of extra
 // requests. Enrichment only runs for candidates that already resolved to the
 // matching retailer's domain.
-const MAX_FARFETCH_ENRICH = 2;
 const MAX_KICKSCREW_ENRICH = 2;
 
 const SNEAKER_KEYWORDS = new Set([
@@ -703,7 +696,7 @@ function logCommerce(
 // ── Provider result merging ──────────────────────────────────────────────────
 
 function normalizeToRecommendedProduct(
-  p: Farfetch3Product | KicksCrewProduct | PoshmarkProduct,
+  p: KicksCrewProduct | PoshmarkProduct,
   includeBrand = false,
 ): RecommendedProduct {
   return {
@@ -784,7 +777,7 @@ async function enrichDiscoveredUrls(
   const enrichedByUrl = new Map<string, RecommendedProduct>();
   for (const result of results) {
     if (result.status !== 'fulfilled' || !result.value.product) continue;
-    const p = result.value.product as unknown as Farfetch3Product | KicksCrewProduct;
+    const p = result.value.product as unknown as KicksCrewProduct;
     enrichedByUrl.set(p.productUrl.toLowerCase(), normalizeToRecommendedProduct(p, opts.includeBrand));
   }
   if (enrichedByUrl.size === 0) return pool;
@@ -888,7 +881,7 @@ export type FastCommerceMarketContext = {
 
 export type EnrichmentCandidate = {
   productUrl: string;
-  retailer: 'farfetch' | 'kickscrew';
+  retailer: 'kickscrew';
 };
 
 export type ProviderTiming = {
@@ -990,8 +983,8 @@ export function isCommerceEmptyRetryable(errorType?: string): boolean {
  *   2. Discovery providers run concurrently against ONE budget, and the call
  *      returns as soon as enough rankable candidates exist.
  *   3. URL enrichment does not run here at all — it is returned as a bounded
- *      candidate list for a deferred hop, because Farfetch3 (~3.0s) and
- *      KicksCrew (~2.6s) each cost more than this entire budget.
+ *      candidate list for a deferred hop, because KicksCrew (~2.6s) costs
+ *      most of this entire budget.
  *
  * Ranking is untouched: the pool is handed to the same v124 filter the Phase 3
  * path uses. This function decides what we retrieve and how long we wait, never
@@ -1101,6 +1094,9 @@ export async function getFastCommerceResults(
   // Invariant: no provider may be handed a deadline longer than the budget that
   // remains for the whole fan-out.
   const perProviderMs = providerDeadlineMs(remaining(), FAST_COMMERCE_DEADLINE_MS);
+  // The calls below may outlive the first-paint deadline only by the empty-shelf
+  // grace, and are only waited for while there is nothing to show.
+  const providerCallMs = perProviderMs + EMPTY_SHELF_GRACE_MS;
 
   providersTried.push('serper');
   const outcome = await collectBounded<
@@ -1110,7 +1106,7 @@ export async function getFastCommerceResults(
     [
       {
         key: 'shopping',
-        promise: getShoppingResults({ query, limit, timeoutMs: perProviderMs, ...(expansion ? { expansion, signal: input.signal } : {}) })
+        promise: getShoppingResults({ query, limit, timeoutMs: providerCallMs, ...(expansion ? { expansion, signal: input.signal } : {}) })
           .then((value) => ({ kind: 'shopping' as const, value })),
         onTimeout: {
           kind: 'shopping',
@@ -1121,7 +1117,7 @@ export async function getFastCommerceResults(
         key: 'poshmark',
         // Poshmark ranged to 13.9s in Phase 3 measurement. It runs in parallel
         // and is accepted when it is quick; it can never make the shelf wait.
-        promise: searchPoshmarkProducts(query, { limit, timeoutMs: perProviderMs })
+        promise: searchPoshmarkProducts(query, { limit, timeoutMs: providerCallMs })
           .then((value) => ({ kind: 'poshmark' as const, value })),
         onTimeout: {
           kind: 'poshmark',
@@ -1131,6 +1127,10 @@ export async function getFastCommerceResults(
     ],
     {
       deadlineMs: perProviderMs,
+      graceMs: EMPTY_SHELF_GRACE_MS,
+      hasUsable: (settled) => settled.some((s) =>
+        s.value.products.some((p) => hasValidPurchaseUrl(p) && hasUsableImage(p))
+      ),
       // Counts candidates that can survive filterAndDedupeProducts' first
       // structural gate (valid purchase URL + usable image), not raw provider
       // counts. Raw counts let 3 candidates that are ALL later rejected
@@ -1324,7 +1324,6 @@ function labelCachedProvider(
   shoppingLabel: ScanCommerceProvider = 'serper',
 ): ScanCommerceProvider {
   if (p.source === 'KicksCrew') return 'kickscrew';
-  if (p.source === 'Farfetch') return 'farfetch';
   if (p.source === 'Poshmark') return 'poshmark';
   return shoppingLabel;
 }
@@ -1341,12 +1340,6 @@ export function selectEnrichmentCandidates(
   input: Pick<ScanCommerceInput, 'identification' | 'attributes' | 'searchQueries' | 'originalText'>,
 ): EnrichmentCandidate[] {
   const out: EnrichmentCandidate[] = [];
-  for (const p of products) {
-    if (out.length >= MAX_ENRICHMENT_CANDIDATES) break;
-    if (isFarfetchProductUrl(p.productUrl)) {
-      out.push({ productUrl: p.productUrl as string, retailer: 'farfetch' });
-    }
-  }
   const isSneaker = isSneakerIdentification(
     input.identification,
     input.attributes,
@@ -1397,14 +1390,11 @@ export async function enrichCommerceOffers(
   const outcome = await collectBounded<{ url: string; product: RecommendedProduct | null }>(
     bounded.map((c) => ({
       key: `${c.retailer}:${c.productUrl}`,
-      promise: (c.retailer === 'farfetch'
-        ? enrichFarfetchProductByUrl(c.productUrl)
-        : enrichKicksCrewProductByUrl(c.productUrl)
-      ).then((r) => ({
+      promise: enrichKicksCrewProductByUrl(c.productUrl).then((r) => ({
         url: c.productUrl,
         product: r.product
           ? normalizeToRecommendedProduct(
-            r.product as unknown as Farfetch3Product | KicksCrewProduct,
+            r.product as unknown as KicksCrewProduct,
             opts?.includeBrand === true,
           )
           : null,
@@ -1451,11 +1441,10 @@ export async function enrichCommerceOffers(
  *   1. Serper/Brave (retailer-neutral) and Poshmark (resale) run in bounded
  *      parallel against one shared deadline. A straggler is dropped, not
  *      awaited — its results are simply absent, not an error.
- *   2. Any discovered farfetch.com product URL is enriched via Farfetch3
- *      (bounded count). Any discovered kickscrew.com product URL is enriched
- *      via KicksCrew (bounded count, sneaker scans only — unchanged gate).
- *      Neither provider can discover candidates from a query; both are
- *      URL-driven enrichment only (proven live, not assumed).
+ *   2. Any discovered kickscrew.com product URL is enriched via KicksCrew
+ *      (bounded count, sneaker scans only — unchanged gate). It cannot
+ *      discover candidates from a query; it is URL-driven enrichment only
+ *      (proven live, not assumed).
  *   3. The enriched pool feeds the unchanged v124/v125 quality-tune filter,
  *      dedupe, and brand-neutral fallback-query recursion.
  *
@@ -1525,8 +1514,8 @@ export async function getScanCommerceResults(
 
   // ── 1. Bounded parallel discovery: Serper/Brave + Poshmark ──────────────────
   //
-  // Neither Farfetch3 nor KicksCrew offers keyword search (proven live — see
-  // their provider files), so discovery is retailer-neutral text search only.
+  // KicksCrew offers no keyword search (proven live — see its provider
+  // file), so discovery is retailer-neutral text search only.
   // Both discovery calls race the same deadline; a straggler is dropped, not
   // awaited — partial-result salvage, not a hard failure.
   providersTried.push('serper');
@@ -1567,19 +1556,11 @@ export async function getScanCommerceResults(
 
   // ── 2. URL-driven enrichment ─────────────────────────────────────────────
   //
-  // Farfetch3 and KicksCrew cannot discover candidates from a query — they can
-  // only enrich a product URL K Scan already has. Scan the discovered pool for
-  // matching-domain URLs (bounded) and enrich in place; enrichment never
-  // removes a candidate, it only strengthens one already present.
-  const farfetchCandidateCount = pool.filter((p) => isFarfetchProductUrl(p.productUrl)).length;
-  if (farfetchCandidateCount > 0) providersTried.push('farfetch');
-  pool = await enrichDiscoveredUrls(pool, {
-    matchesDomain: isFarfetchProductUrl,
-    enrich: enrichFarfetchProductByUrl,
-    cap: MAX_FARFETCH_ENRICH,
-    includeBrand: identityEnabled,
-  });
-
+  // KicksCrew cannot discover candidates from a query — it can only enrich a
+  // product URL K Scan already has. Scan the discovered pool for matching-domain
+  // URLs (bounded) and enrich in place; enrichment never removes a candidate,
+  // it only strengthens one already present.
+  //
   // KicksCrew stays sneaker-gated, exactly as before Phase 3.
   if (isSneaker) {
     const kickscrewCandidateCount = pool.filter((p) => isKicksCrewProductUrl(p.productUrl)).length;
@@ -1594,7 +1575,6 @@ export async function getScanCommerceResults(
 
   function labelProvider(p: RecommendedProduct): ScanCommerceProvider {
     if (p.source === 'KicksCrew') return 'kickscrew';
-    if (p.source === 'Farfetch') return 'farfetch';
     if (p.source === 'Poshmark') return 'poshmark';
     return shoppingProvider;
   }

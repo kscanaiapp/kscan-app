@@ -323,20 +323,15 @@ Deno.test('provider brand survives normalization and feeds identity matching', (
 });
 
 Deno.test('providers extract brand from provider payloads only, never from titles', async () => {
-  // Phase 3: Farfetch3 and KicksCrew are URL-driven enrichment adapters
-  // (farfetch3Provider.ts / kicksCrewProvider.ts), not keyword-search
-  // adapters — the retired farfetchProvider.ts no longer exists. The
+  // KicksCrew is a URL-driven enrichment adapter (kicksCrewProvider.ts), not
+  // a keyword-search adapter. The Farfetch adapters are retired. The
   // underlying guarantee this test protects is unchanged: brand comes only
   // from a provider-declared field, never derived from title or retailer.
-  const farfetch = await Deno.readTextFile(new URL('./farfetch3Provider.ts', import.meta.url));
   const kickscrew = await Deno.readTextFile(new URL('./kicksCrewProvider.ts', import.meta.url));
   const router = await Deno.readTextFile(new URL('./scanCommerceRouter.ts', import.meta.url));
 
-  // Both specialized providers read and carry a provider-declared brand field.
-  assert(/const brandField = data\.brand as/.test(farfetch));
-  assert(/const brand = str\(brandField\?\.name\)/.test(farfetch));
+  // The specialized provider reads and carries a provider-declared brand field.
   assert(/const brand = str\(product\.vendor\)/.test(kickscrew));
-  assert(farfetch.includes('...(brand ? { brand } : {})'));
   assert(kickscrew.includes('...(brand ? { brand } : {})'));
 
   // The router boundary that previously discarded it now forwards it, gated.
@@ -345,7 +340,7 @@ Deno.test('providers extract brand from provider payloads only, never from title
 
   // Brand is never taken from retailer identity.
   assert(!/brand:\s*(p\.)?source/.test(router));
-  assert(!/const brand = str\(brandField\?\.name\)[\s\S]{0,400}\.(source|retailer)\b/.test(farfetch));
+  assert(!/const brand = str\(product\.vendor\)[\s\S]{0,400}brand[^\n]*\.(source|retailer)\b/.test(kickscrew));
 });
 
 // ── F. Retailer neutrality ───────────────────────────────────────────────────

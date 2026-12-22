@@ -20,7 +20,8 @@ Deno.test('a supported level is added for the primary model and keeps the other 
 Deno.test('the Lite fallback never receives a level', () => {
   assertStrictEquals(withThinkingLevel(body, MODEL_FLASH_LITE, 'low'), body);
 });
-Deno.test('Elise resolves the level per attempted model, not once per request', () => {
+Deno.test('both customer surfaces resolve the level per attempted model, not once per request', () => {
   const read = (p: string) => Deno.readTextFileSync(new URL(p, import.meta.url));
+  assert(read('../scan-identify/index.ts').includes("withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))"));
   assert(read('../stylechat-generate/index.ts').includes("withThinkingLevel(geminiBody, modelName, readTrimmedEnv('STYLECHAT_GEMINI_THINKING_LEVEL'))"));
 });
