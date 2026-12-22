@@ -715,6 +715,13 @@
             "classification": "APPLIED_AND_CERTIFIED",
             "appliedConfirmedOn": "2026-10-12",
             "evidence": "Staging migration-only run38257025966 succeeded from integration32b9c427. Live ledger version/name verified; all three Speech tables RLS enabled, client table/RPC access denied, service-only reserve/finish RPCs present. Controls disabled, daily budget zero, reservation and cost rows zero."
+          },
+          {
+            "localVersion": "20261123183230",
+            "logicalName": "vto_fence_accepted_task_replay",
+            "classification": "APPLIED_AND_VERIFIED",
+            "appliedConfirmedOn": "2026-12-21",
+            "evidence": "B42-REM-01 Package A step A-2 (management-authorized, 2026-12-21T23:30:57Z) applied this exact version on Staging; it was previously declared KNOWN_FUTURE_UNAPPLIED and that declaration went stale. Read-only verification on 2026-12-21 (B42-REM-01B): supabase_migrations.schema_migrations carries version 20261123183230 named vto_fence_accepted_task_replay with one stored statement of 3,056 characters, sha256 86acbd542216efbca70b76e390737fa346c45ab5d9ae1f62de8f4e2d67c91946, byte-identical to governed supabase/migrations/20261123183230_vto_fence_accepted_task_replay.sql (git blob de984cddb5c12f291db814c01ac02bad09a241ae); md5(prosrc) of public.reserve_vto_generation_v2 is cce775b95c7ea2b83d77aaec67007046, equal to Production, which holds the same statement under its renumbered alias 20261123230821 (see the Production reconciled entry). Applied under its OWN version, so it is not a renumber and is not declared reconciled here. VERIFIED means ledger, statement and function identity read back; it is not a paid or zero-spend certification run. Staging paid VTO remains disabled. This record authorizes no execution."
           }
         ],
         "knownPending": [
@@ -731,13 +738,6 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": [],
             "evidence": "Read-only Staging migration inventory on 2026-10-15/16 confirms version 20261016001500 absent. Owner approved focused VTO-001–005 paid-safety repair and governed Staging-first verification. Additive attempt UUID/task-receipt/CAS migration remains NOT APPLIED and Photo VTO is disabled. This records truthful pending source identity only: not deployment authorization or proof of passed transaction tests. A single-version controlled migration must pass exact-head source/security gates, Staging readback and explicit Production review before promotion."
-          },
-          {
-            "localVersion": "20261123183230",
-            "logicalName": "vto_fence_accepted_task_replay",
-            "disposition": "KNOWN_FUTURE_UNAPPLIED",
-            "applyAfter": ["20261016001500"],
-            "evidence": "Issue #770. Local SQL regression reproduced a failed accepted task reopening its original idempotency key and consuming quota again. Read-only inspection confirmed the existing attempt migration and the absence of the new fence in both environments. Source only. Governed single-version Staging verification and protected Production approval are required."
           },
           {
             "localVersion": "20261029125521",
