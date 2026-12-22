@@ -3,9 +3,10 @@
  * retailer-neutral search must keep reaching the customer, with no call to the
  * retired enrichment host and no dependence on its environment variables.
  */
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { getFastCommerceResults, getScanCommerceResults } from './scanCommerceRouter.ts';
 import { refreshWatchObservation } from '../commerce-watch-refresh/watchRefreshObservation.ts';
+import { watchSpec } from '../_shared/corporateIntelligence/governedExecution/watchlist.ts';
 
 const LISTING = 'https://www.farfetch.com/shopping/women/black-leather-biker-jacket-item-12345.aspx';
 
@@ -80,4 +81,19 @@ Deno.test('no deployable function source reads a Farfetch, Fashion4 or Similar-C
   };
   await walk(root);
   assertEquals(offenders, []);
+});
+
+Deno.test('Elise cannot save a Farfetch listing to the Watchlist, because nothing can re-check its price', () => {
+  const product = (productUrl: string) => ({
+    listing: { type: 'retail', title: 'Jacket', price: '$950.00', currency: 'USD', productUrl, source: 'x' },
+    target: { provenance: { sourceId: 'fixture-1' } },
+  }) as unknown as Parameters<typeof watchSpec>[0];
+  const saved = Deno.env.get('KICKSCREW_ENABLED');
+  Deno.env.set('KICKSCREW_ENABLED', 'true');
+  try {
+    assertEquals(watchSpec(product('https://www.kickscrew.com/products/jacket')).source, 'kickscrew');
+    assertThrows(() => watchSpec(product(LISTING)), Error, 'unsupported_listing');
+  } finally {
+    saved === undefined ? Deno.env.delete('KICKSCREW_ENABLED') : Deno.env.set('KICKSCREW_ENABLED', saved);
+  }
 });

@@ -11,7 +11,7 @@ const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const REF = "p_cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const URL =
-  "https://www.farfetch.com/shopping/men/synthetic-jacket-item-12345.aspx";
+  "https://www.kickscrew.com/products/synthetic-jacket-item-12345";
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 function loadModules() {
   const base = path.join(ROOT, "supabase/functions");
@@ -114,7 +114,6 @@ async function world(
   global.Deno = {
     env: {
       get: (key) => ({
-        FARFETCH3_ENABLED: "true",
         KICKSCREW_ENABLED: "true",
         WATCHLIST_MAX_ACTIVE_WATCHES_PER_ACTOR: "2",
         ...environment,
@@ -124,7 +123,7 @@ async function world(
   const listing = {
     id: "server-listing",
     title: "Synthetic black bomber jacket",
-    source: "Farfetch",
+    source: "KicksCrew",
     type: "retail",
     productUrl: URL,
     imageUrl: "https://images.fixture-fashion.com/jacket.jpg",
@@ -418,7 +417,7 @@ async function world(
         "select * from public.create_user_commerce_watch($1,$2,$3,$4,$5,null,$6,$7,$8,$9)",
         [
           A,
-          "farfetch",
+          "kickscrew",
           URL,
           "source-1",
           "Synthetic watch",
