@@ -166,6 +166,12 @@ verify_jwt = false
 [functions.reconcile-orphan-media]
 verify_jwt = false
 
+# FIN-02 try-on reconciliation. No end-user caller: authenticated by a
+# constant-time compare against VTO_RECONCILE_SECRET, reads no request field,
+# and stays OFF until app_config.vto_reconciliation.enabled is true.
+[functions.vto-reconcile]
+verify_jwt = false
+
 # ── Local shadow stack ───────────────────────────────────────────────────────
 #
 # Explicit non-default ports. Several other K Scan worktrees run their own local
