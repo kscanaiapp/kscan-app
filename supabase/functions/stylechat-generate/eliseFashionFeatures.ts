@@ -66,6 +66,9 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   windbreaker: 'outer',
   bomber: 'outer',
   peacoat: 'outer',
+  shacket: 'outer',
+  poncho: 'outer',
+  cape: 'outer',
   // Mid layers
   sweater: 'mid',
   hoodie: 'mid',
@@ -75,6 +78,7 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   jumper: 'mid',
   fleece: 'mid',
   vest: 'mid',
+  waistcoat: 'mid',
   // Base layers.
   tshirt: 'base',
   't-shirt': 'base',
@@ -88,6 +92,7 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   tunic: 'base',
   bodysuit: 'base',
   henley: 'base',
+  corset: 'base',
   polo: 'base',
   // One-piece
   dress: 'one_piece',
@@ -95,6 +100,7 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   jumpsuit: 'one_piece',
   romper: 'one_piece',
   overall: 'one_piece',
+  playsuit: 'one_piece',
   // Bottoms
   pants: 'bottom',
   trousers: 'bottom',
@@ -107,6 +113,7 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   jogger: 'bottom',
   slacks: 'bottom',
   culottes: 'bottom',
+  skort: 'bottom',
   // Footwear
   shoes: 'shoe',
   sneakers: 'shoe',
@@ -134,6 +141,8 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   mule: 'shoe',
   espadrille: 'shoe',
   flats: 'shoe',
+  slipper: 'shoe',
+  stiletto: 'shoe',
   // Accessories
   bag: 'accessory',
   purse: 'accessory',
@@ -152,9 +161,16 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   necklace: 'accessory',
   bracelet: 'accessory',
   earring: 'accessory',
-  sunglasses: 'accessory',
-  necktie: 'accessory',
-  bowtie: 'accessory',
+  glasses: 'accessory',
+  tie: 'accessory',
+  satchel: 'accessory',
+  wallet: 'accessory',
+  brooch: 'accessory',
+  cufflink: 'accessory',
+  sock: 'accessory',
+  headband: 'accessory',
+  beret: 'accessory',
+  suspenders: 'accessory',
 };
 
 /** Broad words that say which slot, not which garment. Used only when nothing specific matched. */
@@ -221,6 +237,9 @@ function layeringRoleOf(phrase: string): string | null {
     // "low-top" / "high top" describe a shoe's height; they are not a top.
     .replace(/\b(?:low|mid|high|hi)[\s-]tops?\b/g, 'sneaker')
     .replace(/\bbaseball caps?\b/g, 'hat')
+    .replace(/\bbutton[\s-](?:down|up)s?\b/g, 'shirt')
+    .replace(/\b(?:quarter|half)[\s-]zips?\b/g, 'sweater')
+    .replace(/\btie[\s-]dyed?\b/g, '')
     .split(/\b(?:with|in|for|and|over|under)\b/)[0]
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
@@ -233,7 +252,8 @@ function layeringRoleOf(phrase: string): string | null {
         [token, `${token}s`, `${token}es`].some((form) => word.endsWith(form))) best = token;
     }
     if (best) return LAYERING_BY_CATEGORY[best];
-    if (word === 'scarves') return 'accessory';
+    // Whole words only: "ring" also ends "string".
+    if (word === 'scarves' || word === 'ring' || word === 'rings') return 'accessory';
   }
   return null;
 }

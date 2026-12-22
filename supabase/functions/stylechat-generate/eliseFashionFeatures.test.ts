@@ -125,3 +125,23 @@ Deno.test('the garment a label names decides its role, not the first word that l
     assert.equal(inferLayeringRole(category, subtype), role, `${category} / ${subtype}`);
   }
 });
+
+// The app and the backend are tested on the same labels, so a garment cannot fill one
+// slot in Closet and another in Elise. Unclear labels stay unsorted, never guessed.
+Deno.test('misleading, layered, accessory and ambiguous labels (shared with the app test)', () => {
+  const cases: Record<string, string | null> = {
+    "sock boots": "shoe", "dress boots": "shoe", "slip-on mules": "shoe", "ballet flats": "shoe",
+    "espadrilles": "shoe", "slippers": "shoe", "stilettos": "shoe", "pleated midi skirt": "bottom",
+    "skort": "bottom", "boot cut jeans": "bottom", "flat-front pants": "bottom", "tank dress": "one_piece",
+    "blazer dress": "one_piece", "button-down dress": "one_piece", "jersey dress": "one_piece", "playsuit": "one_piece",
+    "overalls": "one_piece", "shirt jacket": "outer", "shacket": "outer", "half-zip jacket": "outer",
+    "windbreaker": "outer", "poncho": "outer", "cape": "outer", "puffer vest": "mid",
+    "waistcoat": "mid", "fleece pullover": "mid", "quarter-zip": "mid", "button-down": "base",
+    "tie-dye shirt": "base", "tie-front blouse": "base", "corset": "base", "satchel": "accessory",
+    "belt bag": "accessory", "tie": "accessory", "bow tie": "accessory", "boot socks": "accessory",
+    "signet ring": "accessory", "hoop earrings": "accessory", "necklace": "accessory", "eyeglasses": "accessory",
+    "wallet": "accessory", "beret": "accessory", "tie-dye": null, "drawstring": null,
+    "clogs": null, "suit": null,
+  };
+  for (const [label, role] of Object.entries(cases)) assert.equal(inferLayeringRole(null, label), role, label);
+});

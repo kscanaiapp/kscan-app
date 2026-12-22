@@ -236,6 +236,10 @@ const MAX_MEMORY_CHARS     = 500;
 // Six user/assistant exchanges. Three was short enough that a customer's budget,
 // occasion or rejected suggestion fell out of the conversation while still relevant.
 const MAX_RECENT_MESSAGES        = 12;
+// Only the newest three exchanges are sent whole. Older replies are shortened; what
+// the customer said is not. See selectRecentModelContextMessages.
+const FULL_RECENT_MESSAGES       = 6;
+const OLDER_REPLY_CHARS          = 240;
 const GREETING_HISTORY_BUFFER    = 3;
 const GEMINI_TIMEOUT_MS          = 12_000;
 const GEMINI_API_BASE      = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -2234,6 +2238,7 @@ Deno.serve(async (req) => {
   const historyMessages = selectRecentModelContextMessages(
     (recentMsgs ?? []) as ContextMessageRow[],
     MAX_RECENT_MESSAGES,
+    { fullCount: FULL_RECENT_MESSAGES, olderReplyChars: OLDER_REPLY_CHARS },
   );
 
   const items     = itemsResult.status     === 'fulfilled' ? (itemsResult.value.data     ?? []) : [];
