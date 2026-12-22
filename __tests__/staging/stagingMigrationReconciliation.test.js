@@ -525,7 +525,7 @@ test('production carries only explicit governed reconciliation authority', async
 
   const staging = loadLedgerReconciliation(STAGING_REF);
   assert.ok(staging.reconciled.length > 0, 'staging authority must be populated');
-  assert.deepEqual(staging.knownPending.map((entry) => entry.localVersion), ['20261015214749', '20261016001500', '20261123183230', '20261029125521', '20261029184000', '20261031162813', '20261102125053', '20261103011431', '20261103030000', '20261104193023', '20261104220528', '20261104233754', '20261202052900', '20261202052906', '20261221190000', '20261221190500'], 'Staging must declare only the explicit pending migration identities');
+  assert.deepEqual(staging.knownPending.map((entry) => entry.localVersion), ['20261015214749', '20261016001500', '20261029125521', '20261029184000', '20261031162813', '20261102125053', '20261103011431', '20261103030000', '20261104193023', '20261104220528', '20261104233754', '20261202052900', '20261202052906', '20261221190000', '20261221190500'], 'Staging must declare only the explicit pending migration identities');
 });
 
 test('production still fails closed on anything outside its declared authority', async () => {
@@ -637,7 +637,23 @@ test('staging declares no genuinely unapplied migration, and the RP-106 version 
     fs.readFileSync(path.join(ROOT, 'config', 'migration-authority-manifest.json'), 'utf8'),
   );
   const applied = manifest.ledgerReconciliation.environments[STAGING_REF].appliedSinceReconciliation;
-  assert.deepEqual(applied.map((entry) => entry.localVersion), ['20260902150000', '20261011222213']);
+  assert.deepEqual(applied.map((entry) => entry.localVersion), ['20260902150000', '20261011222213', '20261123183230']);
+
+  // B42-REM-01B: Package A applied the replay fence on Staging under its own
+  // version. It must be recorded as applied (verified read-back, not a paid
+  // certification), never also pending, and never as a renumber.
+  const fence = applied[2];
+  assert.equal(fence.logicalName, 'vto_fence_accepted_task_replay');
+  assert.equal(fence.classification, 'APPLIED_AND_VERIFIED');
+  assert.equal(fence.appliedConfirmedOn, '2026-12-21');
+  assert.match(fence.evidence, /86acbd542216efbca70b76e390737fa346c45ab5d9ae1f62de8f4e2d67c91946/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'supabase', 'migrations', `${fence.localVersion}_${fence.logicalName}.sql`)));
+  assert.equal(reconciled.some((entry) => entry.localVersion === fence.localVersion), false);
+  assert.equal(
+    manifest.ledgerReconciliation.environments[STAGING_REF].knownPending.some((entry) => entry.localVersion === fence.localVersion),
+    false,
+    'an applied migration must not remain declared pending',
+  );
   assert.equal(applied[0].localVersion, '20260902150000');
   assert.equal(applied[0].logicalName, 'vto_non_billable_attempt_release');
   assert.equal(applied[0].classification, 'APPLIED_AND_CERTIFIED');
