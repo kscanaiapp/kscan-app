@@ -104,3 +104,24 @@ Deno.test('DEF-CON-002: pre-existing classifications are unchanged, except sweat
     assert.equal(inferLayeringRole(token, null), role, `${token} must still resolve to ${role}`);
   }
 });
+
+// Build 42. Labels the Scanner really produces, with the slot each garment fills.
+Deno.test('the garment a label names decides its role, not the first word that looks like one', () => {
+  const cases: Array<[string | null, string | null, string | null]> = [
+    ['footwear', 'low-top sneaker', 'shoe'], ['footwear', 'low-top sneakers', 'shoe'],
+    ['footwear', 'high-top sneakers', 'shoe'], ['footwear', 'sneaker', 'shoe'], ['footwear', null, 'shoe'],
+    ['shoes', 'high tops', 'shoe'], ['footwear', 'ankle boot', 'shoe'], ['dress shoes', null, 'shoe'],
+    ['dress', 'high-waisted denim skirt', 'bottom'], ['dress pants', null, 'bottom'],
+    ['shirt dress', null, 'one_piece'], ['sweater dress', null, 'one_piece'], ['dress', 'tunic dress', 'one_piece'],
+    ['top', 'zip-up hoodie', 'mid'], ['tops', 'turtleneck sweater', 'mid'], ['tops', 'crew neck', 'base'],
+    ['dress shirt', null, 'base'], ['tunic', 'printed tunic', 'base'], ['bodysuit', 'scoop neck bodysuit', 'base'],
+    ['laptop bag', null, 'accessory'], ['top handle bag', null, 'accessory'], ['cap', 'baseball cap', 'accessory'],
+    ['scarves', 'embroidered scarf', 'accessory'], ['scarves', null, 'accessory'], ['eyewear', null, 'accessory'],
+    ['outerwear', null, 'outer'], ['bottoms', null, 'bottom'],
+    ['jacket with belt', null, 'outer'], ['dress in watch plaid', null, 'one_piece'], ['cape dress', null, 'one_piece'],
+    ['swim trunks', null, null], ['unknown', 'unknown', null],
+  ];
+  for (const [category, subtype, role] of cases) {
+    assert.equal(inferLayeringRole(category, subtype), role, `${category} / ${subtype}`);
+  }
+});

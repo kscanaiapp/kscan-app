@@ -3116,7 +3116,8 @@ Deno.serve(async (req) => {
   try {
     const initial = await callGeminiWithOptionalRetry(geminiBody, 'initial');
     assistantText = initial.text;
-    ciV2Origin = providerRetryCount > 0 ? 'primary_provider_retry' : 'primary_initial';
+    ciV2Origin = providerRetryCount === 0 ? 'primary_initial'
+      : servedModel === modelName ? 'primary_provider_retry' : 'fallback_model';
     ciV2FinishReason = initial.finishReason;
     ciV2RecordUsage(initial.usage);
     tokenEstimate = initial.tokenEstimate;
