@@ -223,9 +223,10 @@ const IMAGE_MAX_OUTPUT_TOKENS = 4096;
 // Provider call timeout. Target is ~5s; a 14s hard cap absorbs cold starts / free
 // tier latency without hanging. Operator-tunable via SCAN_GEMINI_TIMEOUT_MS.
 const DEFAULT_GEMINI_TIMEOUT_MS = 14_000;
-// A photo's second attempt always gets at least this long, so a first attempt that ran
-// out of time can still be recovered inside the app's 32 s limit.
-const IMAGE_RECOVERY_TIMEOUT_MS = 8_000;
+// The app stops waiting for a photo after 20 s. All attempts together end by this point,
+// counted from the start of the request, and the last part is kept for the second one.
+const IMAGE_ATTEMPTS_DEADLINE_MS = 17_000;
+const IMAGE_RECOVERY_RESERVE_MS = 3_000;
 const SCAN_INTELLIGENCE_TIMEOUT_MS = 500;
 const SIMILARITY_TIMEOUT_MS = 300;
 // Outer commerce budgets must stay ABOVE shoppingProvider's PROVIDER_TIMEOUT_MS
@@ -3051,8 +3052,12 @@ Deno.serve(async (req) => {
     mode,
     source,
   );
+  const imageTimeLeft = () => IMAGE_ATTEMPTS_DEADLINE_MS - (Date.now() - requestStartedAt);
   let controller = new AbortController();
-  let timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timer = setTimeout(
+    () => controller.abort(),
+    mode === 'image' ? Math.min(timeoutMs, imageTimeLeft() - IMAGE_RECOVERY_RESERVE_MS) : timeoutMs,
+  );
   const startedAt = Date.now();
 
   const safeFailed = mode === 'text' ? SAFE_TEXT_FAILED_MESSAGE : SAFE_FAILED_MESSAGE;
@@ -3078,10 +3083,7 @@ Deno.serve(async (req) => {
       if (mode === 'image' && attempt > 1) {
         clearTimeout(timer);
         controller = new AbortController();
-        timer = setTimeout(
-          () => controller.abort(),
-          Math.max(timeoutMs - (Date.now() - startedAt), IMAGE_RECOVERY_TIMEOUT_MS),
-        );
+        timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, imageTimeLeft()));
       }
       const canRecover = mode === 'image' && nextAttemptModel(routePlan, attempt + 1) !== null;
 

@@ -10,7 +10,7 @@
       },
       {
         "path": "supabase/functions/scan-identify/index.ts",
-        "sha256": "2ea4e7315492559bfd3fec330c172388ab69f0e36d408f591489d5e50a6dd848"
+        "sha256": "68017c8321d81ecff87e09504a388bbd07ca06c923874a9eb4258acd1ca2a9f5"
       },
       {
         "path": "supabase/functions/scan-identify/v2Activation.ts",
@@ -22,7 +22,7 @@
       },
       {
         "path": "supabase/functions/stylechat-generate/index.ts",
-        "sha256": "af4ffb6b65bcf84ddf65b2ccf9b5b39ee23ebe55d31b6d1c55974932eecf8bcf"
+        "sha256": "84ab6290695887e6cf4cfdf5c0b69e1dbdc0b3099f355f5b6858670706308e75"
       }
     ],
     "contract": [

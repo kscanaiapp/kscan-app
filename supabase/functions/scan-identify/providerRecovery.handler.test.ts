@@ -152,3 +152,37 @@ Deno.test({ name: 'text search keeps its own model, token limit and single time 
   assert.deepEqual(models(), [FALLBACK]);
   assert.equal(sent[0].maxOutputTokens, 2048);
 } });
+
+/** Runs `work` with the clock 40 times faster, so real limits can be tested at their real values. */
+async function onFastClock<T>(work: () => Promise<T>): Promise<{ result: T; elapsedMs: number }> {
+  const { setTimeout: realSetTimeout } = globalThis;
+  const realNow = Date.now;
+  const start = realNow();
+  Date.now = () => start + (realNow() - start) * 40;
+  globalThis.setTimeout = ((fn: () => void, ms = 0) => realSetTimeout(fn, ms / 40)) as typeof setTimeout;
+  try {
+    const result = await work();
+    return { result, elapsedMs: Date.now() - start };
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    Date.now = realNow;
+  }
+}
+
+Deno.test({ name: 'both attempts together end before the app stops waiting at 20 seconds', sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  await boot();
+  const configured = Deno.env.get('SCAN_GEMINI_TIMEOUT_MS')!;
+  try {
+    for (const timeout of ['14000', '20000']) {
+      Deno.env.set('SCAN_GEMINI_TIMEOUT_MS', timeout);
+      const { result, elapsedMs } = await onFastClock(() => scan([{ hangs: true }, { hangs: true }, { text: COMPLETE }]));
+      assert.equal(result.status, 'failed');
+      assert.deepEqual(models(), [PRIMARY, FALLBACK]);
+      assert.ok(elapsedMs < 19_000, `${timeout}: answered after ${Math.round(elapsedMs)} ms`);
+      const recovered = await onFastClock(() => scan([{ hangs: true }, { text: COMPLETE }]));
+      assert.equal(recovered.result.status, 'completed', `${timeout}: recovery must still work`);
+    }
+  } finally {
+    Deno.env.set('SCAN_GEMINI_TIMEOUT_MS', configured);
+  }
+} });

@@ -538,14 +538,23 @@ export function enforceOwnershipProseSafety(input: {
   const kept: string[] = [];
   const conflictCodes = new Set<string>();
   let lastNamed: string[] = [];
+  let lastNamedIn = '';
+  const seen = [
+    ...input.shortlist.map(({ candidate }) => candidate),
+    ...(input.focus?.candidate ? [input.focus.candidate] : []),
+    ...(input.focus?.ambiguousCandidates ?? []),
+  ];
+  const owned = seen.filter((candidate) => candidate.actorRelationship === 'owned');
+  const unowned = seen.filter((candidate) => candidate.actorRelationship !== 'owned');
 
   for (const sentence of sentences) {
     // Matched against the apostrophe-folded copy; `sentence` itself is what is
     // kept or dropped, never a rewritten version of it.
     const probe = foldApostrophes(sentence);
     const before = lastNamed;
+    const previous = lastNamedIn;
     const namedHere = garmentsNamedIn(sentence);
-    if (namedHere.length) lastNamed = namedHere;
+    if (namedHere.length) [lastNamed, lastNamedIn] = [namedHere, sentence];
     const assertsOwnership = OWNERSHIP_ASSERTIONS.some((pattern) => pattern.test(probe));
     if (!assertsOwnership) {
       const possessed = input.possessiveClaims ? possessedGarmentsIn(probe) : [];
@@ -572,7 +581,12 @@ export function enforceOwnershipProseSafety(input: {
       continue;
     }
 
-    const unsupported = namedGarments.filter((garment) => !vocabulary.has(garment));
+    // Owning black loafers does not make a saved pair of tan loafers theirs.
+    const claimText = ownNames.length ? sentence : previous;
+    const namesOnlyUnowned = new Set(namedGarments).size === 1 &&
+      unowned.some((candidate) => namesCandidate(claimText, candidate)) &&
+      !owned.some((candidate) => namesCandidate(claimText, candidate));
+    const unsupported = namesOnlyUnowned ? namedGarments : namedGarments.filter((garment) => !vocabulary.has(garment));
     if (!unsupported.length) {
       kept.push(sentence);
       continue;
@@ -690,23 +704,67 @@ export function enforceClosetAbsenceProseSafety(input: {
   };
 }
 
+const PHRASE_START = /^(?:a|an|the|your|my|this|that|these|those|some|with|and|or|in|for|to|of|own|have)$/;
+
 /**
- * Did the server load, from this customer's own Closet, the garment "it" can refer to?
+ * Does the text name a garment this candidate could be? Every word describing the
+ * garment must fit the item: "navy blazer" is the "Navy wool blazer", while "tan suede
+ * loafers" are not the "Black leather loafers".
+ */
+function namesCandidate(text: string, candidate: EliseWardrobeCandidate): boolean {
+  const known = new Set(
+    [candidate.title, candidate.category, candidate.subcategory, ...candidate.colors, ...candidate.materials]
+      .flatMap((value) => (value ?? '').split(/[^A-Za-z0-9]+/)).flatMap(wordVariants),
+  );
+  const fits = (word: string) => wordVariants(word).some((variant) => known.has(variant));
+  const words = [...text.matchAll(/[A-Za-z0-9]+/g)].map((match) => match[0]);
+  return words.some((word, index) => {
+    if (!garmentClassOf(word) || (words[index + 1] && garmentClassOf(words[index + 1]))) return false;
+    let start = index;
+    while (start > 0 && !PHRASE_START.test(words[start - 1].toLowerCase())) start -= 1;
+    return words.slice(start, index + 1).every(fits);
+  });
+}
+
+const CLOSET_PRONOUN_CLAIM = /\b(?:it|they)(?:'s|'re|\s+is|\s+are)\s+(?:already\s+in\s+your\s+closet|in\s+your\s+closet\s+already)\b/gi;
+/** Joins a second item to the first, so "it" could mean either. */
+const JOINS_ANOTHER_ITEM = /\b(?:with|and|or|plus|over|under|alongside|beside|instead)\b/i;
+/** Introduces an item, so "it" is that item and no longer the one in focus. */
+const INTRODUCES_ITEM = /\b(?:try|buy|buying|purchase|order|shop|get|grab|add|consider|choose|pick|wear|pair|swap|recommend|suggest|go for|opt for)\b/i;
+
+/**
+ * Is "it is already in your closet" about a garment the server loaded from this
+ * customer's own Closet?
  *
- * With an item in focus, "it" is that item, so only an owned focus counts. Without
- * one, "it" is something Elise recommends, so an owned Closet candidate counts. An
- * item the customer attached but does not own never borrows evidence from the Closet,
- * including when it could not be resolved to a focus.
+ * Owning something is not enough: the answer must NAME the owned garment right before
+ * "it". Only an owned item in focus may go unnamed, and only until the answer introduces
+ * another one. An item the customer attached but does not own never borrows evidence.
+ * Anything unclear is no evidence, and every such claim in the answer must pass.
  */
 export function hasOwnedClosetEvidence(input: {
+  texts: string[];
   focus: EliseFocusedItem | null | undefined;
   shortlist: EliseScoredCandidate[];
   itemAttached: boolean;
 }): boolean {
-  if (input.focus?.candidate) return input.focus.candidate.actorRelationship === 'owned';
-  if (input.itemAttached) return false;
-  if (input.focus?.ambiguousCandidates?.length) return true;
-  return input.shortlist.some(({ candidate }) =>
-    candidate.actorRelationship === 'owned' && candidate.sourceType === 'closet'
-  );
+  const focused = input.focus?.candidate ?? null;
+  if (focused ? focused.actorRelationship !== 'owned' : input.itemAttached) return false;
+  const seen = (focused ? [focused] : input.focus?.ambiguousCandidates ?? [])
+    .concat(input.shortlist.map(({ candidate }) => candidate));
+  const isOwned = ({ actorRelationship, sourceType }: EliseWardrobeCandidate) =>
+    actorRelationship === 'owned' && sourceType === 'closet';
+
+  return input.texts.every((raw) => {
+    const text = foldApostrophes(raw);
+    return [...text.matchAll(CLOSET_PRONOUN_CLAIM)].every((claim) => {
+      const sentences = splitSentences(text.slice(0, claim.index));
+      const opensSentence = /(?:^|[.!?]\s+)(?:(?:since|because|as|and|plus)\s+)?$/i.test(text.slice(0, claim.index));
+      // "Since it's already..." opens its sentence: the item is in the one before.
+      const own = opensSentence && /[.!?]$/.test(sentences.at(-1) ?? '.') ? sentences.at(-1) : sentences.at(opensSentence ? -2 : -1);
+      const before = (own ?? '').replace(/,?\s*(?:since|because|as|and|but)\s*$/i, '');
+      const named = seen.filter((candidate) => namesCandidate(before, candidate));
+      if (named.length) return named.every(isOwned) && !JOINS_ANOTHER_ITEM.test(before);
+      return focused !== null && !INTRODUCES_ITEM.test(before) && !garmentsNamedIn(before).length;
+    });
+  });
 }

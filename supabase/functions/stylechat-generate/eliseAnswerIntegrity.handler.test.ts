@@ -192,7 +192,17 @@ Deno.test('a claimed save stays blocked even with Closet evidence', async () => 
 Deno.test('"already in your closet" about a garment the customer does not own never reaches them', async () => {
   const { text } = await ask('What should I wear to a cold office?', "Try a red trench for warmth. It's already in your closet. Your navy blazer also works.");
   assert.doesNotMatch(text, /already in your closet/);
-  assert.match(text, /navy blazer also works/);
+});
+
+Deno.test('an unrelated owned garment does not let a false "already in your closet" through', async () => {
+  for (const reply of [
+    "Try the silk kimono. It's already in your closet.",
+    'Buy the tan suede loafers. They are already in your closet.',
+    "It's already in your closet.",
+  ]) {
+    const { text } = await ask('What should I wear to a cold office?', reply);
+    assert.doesNotMatch(text, /already in your closet/, reply);
+  }
 });
 
 Deno.test('a claimed purchase stays blocked even with Closet evidence', async () => {

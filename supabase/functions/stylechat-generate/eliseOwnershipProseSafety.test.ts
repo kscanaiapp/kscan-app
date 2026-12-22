@@ -612,23 +612,85 @@ Deno.test('REF-02 matrix: several garments in one sentence are each checked', ()
   assert.deepEqual(oneNot.conflictCodes, ['unsupported_owned_coat']);
 });
 
-Deno.test('REF-02 matrix: only an owned Closet garment is evidence for "it is already in your closet"', () => {
-  const evidence = (
-    focus: EliseWardrobeCandidate | null,
-    shortlist: EliseWardrobeCandidate[],
-    itemAttached = false,
-  ) => hasOwnedClosetEvidence({
-    focus: focus && ({ evidenceId: 'e', actorRelationship: focus.actorRelationship, candidate: focus, resolution: 'explicit_focus' } as never),
-    shortlist: shortlist.map(scored),
-    itemAttached,
+/** Evidence for "it is already in your closet", judged on what the answer says before it. */
+function evidence(input: {
+  text: string;
+  focus?: EliseWardrobeCandidate | null;
+  ambiguous?: EliseWardrobeCandidate[];
+  shortlist?: EliseWardrobeCandidate[];
+  itemAttached?: boolean;
+}): boolean {
+  const focus = input.focus
+    ? { evidenceId: 'e', actorRelationship: input.focus.actorRelationship, candidate: input.focus, resolution: 'focused_evidence' }
+    : input.ambiguous
+    ? { evidenceId: null, actorRelationship: 'unknown', candidate: null, resolution: 'ambiguous', ambiguousCandidates: input.ambiguous }
+    : null;
+  return hasOwnedClosetEvidence({
+    texts: [input.text],
+    focus: focus as never,
+    shortlist: (input.shortlist ?? []).map(scored),
+    itemAttached: input.itemAttached === true,
   });
-  assert.equal(evidence(SHIRT_JEANS_TROUSERS[0], []), true);
-  assert.equal(evidence(null, SHIRT_JEANS_TROUSERS), true);
-  assert.equal(evidence(null, []), false);
-  assert.equal(evidence(null, SHIRT_JEANS_TROUSERS, true), false, 'an unresolved attachment never borrows Closet evidence');
+}
+const BLACK_LOAFERS = ownedCandidate({ id: 'l1', title: 'Black loafers', category: 'shoes' });
+const BROWN_LOAFERS = ownedCandidate({ id: 'l2', title: 'Brown loafers', category: 'shoes' });
+const BLAZER = ownedCandidate({ id: 'b1', title: 'Navy blazer', category: 'outerwear' });
+const TAN_LOAFERS_SAVED = normalizeWardrobeCandidate({
+  candidateId: 'saved_product:l3', sourceType: 'saved_product', actorRelationship: 'saved',
+  row: { id: 'l3', title: 'Tan suede loafers', category: 'shoes', color: [] }, canonicalResourceIds: { itemId: 'l3' },
+});
+const CLAIM = 'It is already in your closet.';
+
+Deno.test('REF-02 review: a named owned garment, or the owned item in focus, is evidence', () => {
+  assert.equal(evidence({ text: `Wear the navy blazer. ${CLAIM}`, shortlist: [BLAZER, BLACK_LOAFERS] }), true);
+  assert.equal(evidence({ text: "I recommend your navy blazer. Since it's already in your closet, wear it.", shortlist: [BLAZER] }), true);
+  assert.equal(evidence({ text: 'The navy blazer works, and it is already in your closet.', shortlist: [BLAZER] }), true);
+  assert.equal(evidence({ text: CLAIM, focus: BLAZER }), true);
+  assert.equal(evidence({ text: `Great choice for dinner. ${CLAIM}`, focus: BLAZER }), true);
+});
+
+Deno.test('REF-02 review: several owned matches are evidence only for the one the answer names', () => {
+  const ambiguous = [BLACK_LOAFERS, BROWN_LOAFERS];
+  assert.equal(evidence({ text: `Wear the brown loafers. ${CLAIM}`, ambiguous }), true);
+  assert.equal(evidence({ text: CLAIM, ambiguous }), false);
+  assert.equal(evidence({ text: `Try the tan suede loafers. ${CLAIM}`, ambiguous }), false);
+  // Retrieval only puts owned rows here. If that ever changed, the row still decides.
+  assert.equal(evidence({ text: `Try the tan suede loafers. ${CLAIM}`, ambiguous: [BLACK_LOAFERS, TAN_LOAFERS_SAVED] }), false);
+});
+
+Deno.test('REF-02 review: an unrelated owned garment never vouches for another one', () => {
+  for (const text of [
+    CLAIM, // nothing named
+    `Try the silk kimono. ${CLAIM}`, // a garment word the guard does not know
+    `Buy the red trench. ${CLAIM}`, // a recommended purchase
+    `Buy the tan suede loafers. They are already in your closet.`, // same kind, different owner
+    `Pair the navy blazer with a silk kimono. ${CLAIM}`, // two items, unclear which
+    `Wear the navy blazer. ${CLAIM} Add the silk kimono. ${CLAIM}`, // one true, one not
+  ]) {
+    assert.equal(evidence({ text, shortlist: [BLAZER, BLACK_LOAFERS, TAN_LOAFERS_SAVED] }), false, text);
+  }
+  for (const text of [`Try the silk kimono. ${CLAIM}`, `Buy the red trench. ${CLAIM}`]) {
+    assert.equal(evidence({ text, focus: BLAZER }), false, `owned focus: ${text}`);
+  }
+});
+
+Deno.test('REF-02 review: an item the customer does not own never borrows evidence', () => {
+  const named = `Wear the navy blazer. ${CLAIM}`;
+  assert.equal(evidence({ text: named, shortlist: [BLAZER], itemAttached: true }), false, 'unresolved attachment');
   for (const [relationship, sourceType] of NOT_OWNED) {
     const other = relatedCandidate(relationship, sourceType);
-    assert.equal(evidence(other, SHIRT_JEANS_TROUSERS), false, `${relationship} in focus`);
-    assert.equal(evidence(null, [other]), false, `${relationship} in the shortlist`);
+    assert.equal(evidence({ text: CLAIM, focus: other, shortlist: [BLAZER] }), false, `${relationship} in focus`);
+    assert.equal(evidence({ text: `Wear the red trench. ${CLAIM}`, shortlist: [other, BLAZER] }), false, `${relationship} in the shortlist`);
+  }
+});
+
+Deno.test('REF-02 review: owning one pair does not support a claim about a saved pair of the same kind', () => {
+  const candidates = [BLACK_LOAFERS, TAN_LOAFERS_SAVED];
+  for (const claim of ['You already own the tan suede loafers.', 'The tan suede loafers are already in your closet.']) {
+    assert.equal(verdict(`${claim} Wear them tonight.`, candidates).safeText, 'Wear them tonight.', claim);
+  }
+  assert.equal(verdict('Buy the tan suede loafers. They are already in your closet.', candidates).safeText, 'Buy the tan suede loafers.');
+  for (const honest of ['You already own the black loafers.', 'You already own loafers.', 'The tan suede loafers would suit the navy blazer you already own.']) {
+    assert.equal(verdict(honest, [...candidates, BLAZER]).safeText, honest);
   }
 });

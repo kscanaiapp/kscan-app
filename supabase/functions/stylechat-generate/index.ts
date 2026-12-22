@@ -3053,6 +3053,7 @@ Deno.serve(async (req) => {
       registry: ciV2Registry,
       now: new Date(),
       ownedClosetEvidence: hasOwnedClosetEvidence({
+        texts: [displayedText, preSanitizer ?? '', whyThisWorks ?? ''],
         focus: adviceFocusForProseSafety,
         shortlist: adviceShortlistForProseSafety,
         itemAttached: Boolean(activeContext) || resolvedAttachments.length > 0,
