@@ -48,7 +48,12 @@ const PHASE_FIXTURES = {
   P6: ['A'],
   P7: ['D', 'N', 'O'],
   R1: [],
+  E1: [],
 };
+
+/** Approved separately from the certification campaign, with its own persistent allowance. */
+const SHOPPING_EVALUATION = require('./shopping-evaluation.json');
+const isShoppingEvaluation = (phase) => phase === 'E1';
 
 class RunnerError extends Error {
   constructor(message, code) {
@@ -185,6 +190,9 @@ async function runPhase(ctx, phase, results = []) {
     ctx.phaseRef.name = 'R1';
     const source = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'build35', 'scanner', 'evidence', 'P1-report.json'), 'utf8'));
     results.push(await phases.runCommerceReplay(ctx, source));
+  } else if (isShoppingEvaluation(phase)) {
+    ctx.phaseRef.name = 'E1';
+    results.push(await phases.runShoppingEvaluation(ctx, SHOPPING_EVALUATION));
   } else if (phase === 'P6') {
     for (const id of PHASE_FIXTURES.P6) {
       ctx.phaseRef.name = `P6:${id}`;
@@ -207,6 +215,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
   const corpus = loadCorpus();
   const startedAt = new Date();
   const today = startedAt.toISOString().slice(0, 10);
+  const evaluation = isShoppingEvaluation(args.phase) ? SHOPPING_EVALUATION.budget : null;
   const recorder = createRecorder();
   const phaseRef = { name: 'setup' };
   const { prepared, info } = prepareAll(corpus, PHASE_FIXTURES[args.phase]);
@@ -262,7 +271,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       console.error(maskLine(env.SUPABASE_ACCESS_TOKEN));
       ledger = await readLedger({
         projectRef: env.SUPABASE_STAGING_PROJECT_REF, managementToken: env.SUPABASE_ACCESS_TOKEN,
-        subsByActor: subs, sinceDate: env.CAMPAIGN_SINCE || '2026-10-09', today,
+        subsByActor: subs, sinceDate: evaluation?.since ?? (env.CAMPAIGN_SINCE || '2026-10-09'), today,
       }).catch(() => ({ ok: false }));
     }
     if (!explicit && !ledger.ok) {
@@ -274,8 +283,14 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     ledgerBefore = ledger.ok ? ledger : null;
   }
 
+  // The evaluation's running total comes from the server ledger; without it a run cannot start.
+  if (evaluation && !args.dryLocal && !ledgerBefore) throw new RunnerError('the shopping evaluation needs the quota ledger; refusing to spend', 'LEDGER');
   const budget = createBudget({
-    limits: {
+    limits: evaluation ? {
+      imageModeTotal: evaluation.imageModeRequestsTotal,
+      commerceOnlyTotal: Math.min(evaluation.commerceOnlyRequestsTotal, prior.commerceOnly + evaluation.commerceOnlyRequestsPerRun),
+      imageModePerActorPerUtcDay: 0,
+    } : {
       imageModeTotal: corpus.budget.imageModeRequestsTotal,
       commerceOnlyTotal: corpus.budget.commerceOnlyRequestsTotal,
       imageModePerActorPerUtcDay: corpus.budget.imageModeRequestsPerActorPerUtcDay,
@@ -305,7 +320,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     await new Promise((resolve) => setTimeout(resolve, 2500));
     const after = await readLedger({
       projectRef: env.SUPABASE_STAGING_PROJECT_REF, managementToken: env.SUPABASE_ACCESS_TOKEN,
-      subsByActor: subs, sinceDate: env.CAMPAIGN_SINCE || '2026-10-09', today,
+      subsByActor: subs, sinceDate: evaluation?.since ?? (env.CAMPAIGN_SINCE || '2026-10-09'), today,
     }).catch(() => ({ ok: false }));
     if (after.ok) {
       const snap = budget.snapshot();

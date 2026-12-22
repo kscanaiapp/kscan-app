@@ -411,7 +411,8 @@ test('the replay phase re-sends MODE B only for first-attempt timeouts recorded 
 test('the planned phases fit the approved caps and the per-day ceiling', { timeout: 240_000 }, async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-live-dry-'));
   const results = {};
-  for (const phase of Object.keys(runner.PHASE_FIXTURES)) {
+  // E1 has its own separately approved allowance, tested below.
+  for (const phase of Object.keys(runner.PHASE_FIXTURES).filter((p) => p !== 'E1')) {
     const argv = ['--phase', phase, '--dry-local', '--out', path.join(out, `${phase}.json`), ...(phase === 'P5' ? ['--mock-funnel-off'] : [])];
     const { report: r } = await runner.main(argv, {});
     assert.equal(r.runMode, 'DRY_LOCAL_MOCK_NOT_EVIDENCE');
@@ -432,5 +433,30 @@ test('the planned phases fit the approved caps and the per-day ceiling', { timeo
     Object.fromEntries(Object.entries(results).map(([k, v]) => [k, [v.imageMode, v.commerceOnly]])),
     { P1: [20, 12], P2: [4, 2], P3: [10, 5], P4: [7, 2], P5: [4, 0], P6: [3, 2], P7: [4, 1], R1: [0, 4] },
   );
+  fs.rmSync(out, { recursive: true, force: true });
+});
+
+test('the shopping evaluation sends 24 fixed garments, no AI call, inside its own 56-lookup allowance', { timeout: 120_000 }, async () => {
+  const evaluation = require(path.join(KIT, 'shopping-evaluation.json'));
+  assert.equal(evaluation.garments.length, 24);
+  assert.equal(new Set(evaluation.garments.map((g) => g.id)).size, 24);
+  assert.equal(evaluation.budget.commerceOnlyRequestsTotal, 56);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-live-shopping-'));
+  const { report: r } = await runner.main(['--phase', 'E1', '--dry-local', '--out', path.join(out, 'E1.json')], {});
+  assert.equal(r.aborted, null);
+  assert.equal(r.summary.requests.imageMode, 0);
+  assert.equal(r.summary.requests.commerceOnly, 24);
+  assert.equal(r.budget.limits.imageModeTotal, 0);
+  assert.equal(r.budget.limits.commerceOnlyTotal, 28, 'one run can never use the whole allowance');
+  assert.equal(r.results[0].shelves.length, 24);
+  assert.ok(r.results[0].shelves.every((x) => x.offers.length > 0 && x.offers[0].productUrl.startsWith('https://')));
+  fs.rmSync(out, { recursive: true, force: true });
+});
+
+test('the shopping evaluation stops at its per-run cap when every lookup times out', { timeout: 240_000 }, async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-live-shopping-cap-'));
+  const { report: r } = await runner.main(['--phase', 'E1', '--dry-local', '--mock-timeout-first', '99', '--out', path.join(out, 'E1.json')], {});
+  assert.equal(r.summary.requests.commerceOnly, 28);
+  assert.ok(r.summary.requests.budgetRefused >= 1);
   fs.rmSync(out, { recursive: true, force: true });
 });

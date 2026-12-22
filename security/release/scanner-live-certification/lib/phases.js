@@ -15,7 +15,7 @@ const { COMMERCE_ONLY } = require('./budget');
 const { createLiveEdge } = require('./liveEdge');
 const kit = require('./kit');
 const scoring = require('./scoring');
-const { hashShort, sanitizeOffer, str } = require('./report');
+const { assertEvidencePrivacy, hashShort, sanitizeOffer, str } = require('./report');
 
 const ACTOR_ID = { A: 'actor-a', B: 'actor-b' };
 const SELECTED = 'selected_item';
@@ -657,7 +657,43 @@ async function runCommerceReplay(ctx, report, { actor = 'A', label = 'R1-commerc
   return out;
 }
 
+/**
+ * Fixed-garment shopping evaluation (E1). Sends the same frozen descriptions through the real
+ * client request builder, so two deployments can be compared on identical input. MODE B only:
+ * no photo and no AI call. Listing links and pictures are public retail data, kept so a person
+ * can grade the shelf.
+ */
+async function runShoppingEvaluation(ctx, evaluation, { actor = 'A', label = 'E1-shopping-evaluation' } = {}) {
+  const s = newSession(ctx, { actor });
+  const out = { label, path: 'shopping_evaluation', shelves: [], findings: [] };
+  const publicUrl = (value) => {
+    if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.length > 1500) return null;
+    try { assertEvidencePrivacy(value); return value; } catch { return null; }
+  };
+  for (const g of evaluation.garments) {
+    const sinceSeq = ctx.recorder.entries.length;
+    const result = await s.commerceClient.fetchDeferredCommerce({ identification: g.identification, candidateId: g.id });
+    const attempts = ctx.recorder.entries.slice(sinceSeq).filter((r) => r.kind === COMMERCE_ONLY);
+    const sent = attempts.filter((r) => r.outcome !== 'budget_refused');
+    const last = sent[sent.length - 1] ?? null;
+    out.shelves.push({
+      id: g.id, group: g.group, expected: g.expected,
+      outcome: result.status, errorType: result.errorType ?? null,
+      requests: sent.length, latencyMs: sent.map((r) => r.latencyMs ?? null),
+      cacheHit: last?.response?.funnelCacheHit ?? null,
+      providers: last?.response?.commerce?.providersTried ?? null,
+      offers: result.purchaseOptions.slice(0, 10).map((o, i) => {
+        const offer = sanitizeOffer(o, i + 1);
+        return offer && { ...offer, productUrl: publicUrl(o.productUrl ?? o.url), imageUrl: publicUrl(o.imageUrl ?? o.image) };
+      }).filter(Boolean),
+    });
+    if (ctx.budget.tripped) break;
+  }
+  return out;
+}
+
 module.exports = {
+  runShoppingEvaluation,
   replayEvidenceFromReport,
   runCommerceReplay,
   ACTOR_ID,

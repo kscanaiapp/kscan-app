@@ -1,0 +1,469 @@
+{
+  "schema": "scanner-shopping-evaluation-1",
+  "note": "Fixed synthetic garment descriptions. No photos, customers or brands. Frozen before the first run.",
+  "budget": {
+    "commerceOnlyRequestsTotal": 56,
+    "commerceOnlyRequestsPerRun": 28,
+    "imageModeRequestsTotal": 0,
+    "since": "2026-12-22",
+    "approvedBy": "management approval, 2026-12-22"
+  },
+  "garments": [
+    {
+      "id": "G01",
+      "group": "tops",
+      "identification": {
+        "item_type": "top",
+        "subtype": "turtleneck",
+        "primary_color": "black",
+        "material_estimate": "knit",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "turtleneck",
+        "color": "black",
+        "material": "knit",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G02",
+      "group": "tops",
+      "identification": {
+        "item_type": "top",
+        "subtype": "dress shirt",
+        "primary_color": "light blue",
+        "material_estimate": "cotton",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "dress shirt",
+        "color": "light blue",
+        "material": "cotton",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G03",
+      "group": "tops",
+      "identification": {
+        "item_type": "tops",
+        "subtype": "pullover hoodie",
+        "primary_color": "gray",
+        "material_estimate": "cotton fleece",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "pullover hoodie",
+        "color": "gray",
+        "material": "cotton fleece",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G04",
+      "group": "tops",
+      "identification": {
+        "item_type": "top",
+        "subtype": "short-sleeve button-up shirt",
+        "primary_color": "white",
+        "material_estimate": "linen",
+        "pattern": "floral",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "short-sleeve button-up shirt",
+        "color": "white",
+        "material": "linen",
+        "pattern": "floral"
+      }
+    },
+    {
+      "id": "G05",
+      "group": "bottoms",
+      "identification": {
+        "item_type": "pants",
+        "subtype": "straight-leg jeans",
+        "primary_color": "blue",
+        "material_estimate": "denim",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "straight-leg jeans",
+        "color": "blue",
+        "material": "denim",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G06",
+      "group": "bottoms",
+      "identification": {
+        "item_type": "skirt",
+        "subtype": "pleated midi skirt",
+        "primary_color": "green",
+        "material_estimate": "satin",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "pleated midi skirt",
+        "color": "green",
+        "material": "satin",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G07",
+      "group": "bottoms",
+      "identification": {
+        "item_type": "pants",
+        "subtype": "dress pants",
+        "primary_color": "charcoal",
+        "material_estimate": "wool",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "dress pants",
+        "color": "charcoal",
+        "material": "wool",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G08",
+      "group": "bottoms",
+      "identification": {
+        "item_type": "pants",
+        "subtype": "cargo pants",
+        "primary_color": "olive",
+        "material_estimate": "cotton",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "cargo pants",
+        "color": "olive",
+        "material": "cotton",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G09",
+      "group": "footwear",
+      "identification": {
+        "item_type": "footwear",
+        "subtype": "low-top sneakers",
+        "primary_color": "white",
+        "material_estimate": "leather",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "low-top sneakers",
+        "color": "white",
+        "material": "leather",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G10",
+      "group": "footwear",
+      "identification": {
+        "item_type": "footwear",
+        "subtype": "dress shoes",
+        "primary_color": "brown",
+        "material_estimate": "leather",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "dress shoes",
+        "color": "brown",
+        "material": "leather",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G11",
+      "group": "footwear",
+      "identification": {
+        "item_type": "footwear",
+        "subtype": "ankle boots",
+        "primary_color": "black",
+        "material_estimate": "suede",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "ankle boots",
+        "color": "black",
+        "material": "suede",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G12",
+      "group": "footwear",
+      "identification": {
+        "item_type": "footwear",
+        "subtype": "loafers",
+        "primary_color": "tan",
+        "material_estimate": "suede",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "loafers",
+        "color": "tan",
+        "material": "suede",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G13",
+      "group": "dresses",
+      "identification": {
+        "item_type": "dress",
+        "subtype": "wrap dress",
+        "primary_color": "red",
+        "material_estimate": "jersey",
+        "pattern": "floral",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "wrap dress",
+        "color": "red",
+        "material": "jersey",
+        "pattern": "floral"
+      }
+    },
+    {
+      "id": "G14",
+      "group": "dresses",
+      "identification": {
+        "item_type": "dress",
+        "subtype": "blazer dress",
+        "primary_color": "black",
+        "material_estimate": "wool",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "blazer dress",
+        "color": "black",
+        "material": "wool",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G15",
+      "group": "dresses",
+      "identification": {
+        "item_type": "dress",
+        "subtype": "slip dress",
+        "primary_color": "champagne",
+        "material_estimate": "satin",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "slip dress",
+        "color": "champagne",
+        "material": "satin",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G16",
+      "group": "outerwear",
+      "identification": {
+        "item_type": "outerwear",
+        "subtype": "leather moto jacket",
+        "primary_color": "black",
+        "material_estimate": "leather",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "leather moto jacket",
+        "color": "black",
+        "material": "leather",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G17",
+      "group": "outerwear",
+      "identification": {
+        "item_type": "jacket",
+        "subtype": "trench coat",
+        "primary_color": "beige",
+        "material_estimate": "cotton",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "trench coat",
+        "color": "beige",
+        "material": "cotton",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G18",
+      "group": "outerwear",
+      "identification": {
+        "item_type": "blazer",
+        "subtype": "double-breasted blazer",
+        "primary_color": "navy",
+        "material_estimate": "wool",
+        "pattern": "pinstripe",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "double-breasted blazer",
+        "color": "navy",
+        "material": "wool",
+        "pattern": "pinstripe"
+      }
+    },
+    {
+      "id": "G19",
+      "group": "bags",
+      "identification": {
+        "item_type": "bags",
+        "subtype": "top handle bag",
+        "primary_color": "burgundy",
+        "material_estimate": "leather",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "top handle bag",
+        "color": "burgundy",
+        "material": "leather",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G20",
+      "group": "bags",
+      "identification": {
+        "item_type": "bag",
+        "subtype": "canvas tote bag",
+        "primary_color": "natural",
+        "material_estimate": "canvas",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "canvas tote bag",
+        "color": "natural",
+        "material": "canvas",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G21",
+      "group": "bags",
+      "identification": {
+        "item_type": "bag",
+        "subtype": "crossbody bag",
+        "primary_color": "black",
+        "material_estimate": "leather",
+        "pattern": "quilted",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "crossbody bag",
+        "color": "black",
+        "material": "leather",
+        "pattern": "quilted"
+      }
+    },
+    {
+      "id": "G22",
+      "group": "accessories",
+      "identification": {
+        "item_type": "accessories",
+        "subtype": "aviator sunglasses",
+        "primary_color": "gold",
+        "material_estimate": "metal",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "aviator sunglasses",
+        "color": "gold",
+        "material": "metal",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G23",
+      "group": "accessories",
+      "identification": {
+        "item_type": "accessory",
+        "subtype": "hoop earrings",
+        "primary_color": "silver",
+        "material_estimate": "metal",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "hoop earrings",
+        "color": "silver",
+        "material": "metal",
+        "pattern": "solid"
+      }
+    },
+    {
+      "id": "G24",
+      "group": "accessories",
+      "identification": {
+        "item_type": "accessories",
+        "subtype": "baseball cap",
+        "primary_color": "navy",
+        "material_estimate": "cotton",
+        "pattern": "solid",
+        "confidence_score": 0.92,
+        "brand_guess": null
+      },
+      "expected": {
+        "garment": "baseball cap",
+        "color": "navy",
+        "material": "cotton",
+        "pattern": "solid"
+      }
+    }
+  ]
+}
