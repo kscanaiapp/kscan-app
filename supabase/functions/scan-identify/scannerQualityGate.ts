@@ -463,6 +463,26 @@ function meaningfulWordCount(s: string): number {
 }
 
 /**
+ * Take out of a describing phrase what the garment name already says, so a label
+ * reads "Black Distressed Leather Jacket" and not "… Leather Leather Jacket".
+ * A closing garment word is dropped as well ("fitted jacket" → "fitted"): the
+ * garment name follows it.
+ */
+function withoutGarmentWords(phrase: string, garment: string): string {
+  const singular = (w: string) => w.toLowerCase().replace(/s$/, '');
+  const named = new Set(collapseSpaces(garment).split(' ').map(singular));
+  const words = collapseSpaces(phrase).split(' ').filter((w) => w && !named.has(singular(w)));
+  const last = words[words.length - 1]?.toLowerCase();
+  if (last && garment && !last.includes('-') && normalizeCategory(last) !== last) words.pop();
+  return words.join(' ');
+}
+
+/** "canvas upper, rubber sole" and "canvas with leather trim" are both canvas. */
+function leadingMaterial(material: string): string {
+  return collapseSpaces(material.split(/,|;|\bwith\b|\bupper\b/i)[0]!);
+}
+
+/**
  * Build a concise result label (≈8 meaningful words max).
  */
 export function buildQualityResultLabel(
@@ -472,15 +492,19 @@ export function buildQualityResultLabel(
   const color = usable(id.primary_color);
   const subtype = usable(id.subtype);
   const category = usable(id.item_type);
-  const material = band === 'high' ? usable(id.material_estimate) : '';
-  const silhouette = band === 'high' ? usable(id.silhouette) : band === 'moderate' ? '' : '';
-  const silMod = band === 'moderate' ? usable(id.silhouette) : silhouette;
+  let garment = subtype || category;
+  let material = band === 'high' ? leadingMaterial(usable(id.material_estimate)) : '';
+  // A look is not the material: "leather-look" + "leather jacket" is a leather-look jacket.
+  const lookOf = material.match(/\b(leather|suede|denim)[-\s](?:look|like)\b/i)?.[1];
+  if (lookOf) garment = collapseSpaces(garment.replace(new RegExp(`\\b${lookOf}\\b`, 'i'), '')) || garment;
+  material = withoutGarmentWords(material, garment);
+  const silMod = band === 'low' ? '' : withoutGarmentWords(usable(id.silhouette), garment);
 
   let parts: string[] = [];
   if (band === 'high') {
-    parts = [silMod, color, material, subtype || category].filter(Boolean) as string[];
+    parts = [silMod, color, material, garment].filter(Boolean) as string[];
   } else if (band === 'moderate') {
-    parts = [color, subtype || category].filter(Boolean) as string[];
+    parts = [color, garment].filter(Boolean) as string[];
     if (silMod && meaningfulWordCount(parts.join(' ')) < 6) parts = [silMod, ...parts];
   } else {
     parts = [color, category || (subtype && subtypeCompatible(String(category || ''), subtype) ? subtype : category)]

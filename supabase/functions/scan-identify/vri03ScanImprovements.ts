@@ -137,6 +137,7 @@ export const VRI03_GARMENT_SYNONYMS: readonly (readonly [string, string])[] = Ob
   ['trainers', 'sneakers'],
   ['trainer', 'sneaker'],
   ['sneakers', 'trainers'],
+  ['sneaker', 'trainer'],
   ['jumper', 'sweater'],
   ['pullover', 'sweater'],
   ['trousers', 'pants'],

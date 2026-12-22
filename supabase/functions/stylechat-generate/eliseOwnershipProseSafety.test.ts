@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import {
   enforceClosetAbsenceProseSafety,
   enforceOwnershipProseSafety,
+  hasOwnedClosetEvidence,
 } from './eliseOwnershipProseSafety.ts';
 import { normalizeWardrobeCandidate } from './eliseFashionFeatures.ts';
 import type { EliseScoredCandidate, EliseWardrobeCandidate } from './eliseAdviceTypes.ts';
@@ -469,4 +470,227 @@ Deno.test('CON-ABSENCE-006: census authority still decides, in both directions',
   const refused = absence('Your wardrobe is currently missing outerwear.', HAS_OUTERWEAR_CENSUS);
   assert.equal(refused.conflictDetected, true);
   assert.doesNotMatch(refused.safeText, /currently missing outerwear/i);
+});
+
+// ── B42-REF-02: the item the customer scanned is not part of the claim ───────
+
+const SHIRT_JEANS_TROUSERS = [
+  ownedCandidate({ id: 'r1', title: 'White oxford shirt', category: 'top' }),
+  ownedCandidate({ id: 'r2', title: 'Dark straight jeans', category: 'bottom' }),
+  ownedCandidate({ id: 'r3', title: 'Cream wide-leg trousers', category: 'bottom' }),
+];
+
+Deno.test('REF-02: advice that opens with the scanned item keeps its true claim about owned pieces', () => {
+  for (const text of [
+    // Recorded answer: the whole outfit advice was deleted because of "jacket".
+    'To style the brown jacket you scanned, it pairs cleanly with pieces you already own, such as your white oxford shirt and navy jeans.',
+    'For the brown jacket you just scanned, you already have a white oxford shirt and cream trousers.',
+    'With the jacket you’ve scanned, wear the jeans you already own.',
+    'With the jacket you scanned, your existing white oxford shirt works well.',
+    'For the jacket you scanned, wear the jeans from your closet.',
+  ]) {
+    const result = verdict(text, SHIRT_JEANS_TROUSERS);
+    assert.equal(result.safeText, text);
+    assert.equal(result.conflictDetected, false);
+  }
+});
+
+Deno.test('REF-02: a scanned item can still never be claimed as owned', () => {
+  for (const text of [
+    'The jacket you scanned is already in your closet.',
+    'The jacket you scanned is already in your closet next to your jeans.',
+    'You already own the jacket you scanned and a pair of jeans.',
+    'With the jacket you scanned, it is already in your closet, so wear the jeans.',
+    'For the jacket you scanned, you already own it, along with your jeans.',
+    'To style the jacket you scanned, you already have matching loafers and jeans.',
+    'To style the jacket you already own and scanned, pick the jeans.',
+    'For the shoes you scanned, you already have a jacket.',
+    // Claims that reach back to the scanned item without naming it again.
+    'To style the jacket you scanned, which is in your closet, wear your jeans.',
+    'For the jacket you scanned, already in your closet, wear your jeans.',
+    'For the jacket you scanned, your wardrobe already has it, along with your jeans.',
+    'With the jacket you scanned, you already own the same one, so wear the jeans.',
+    'With the jacket you scanned, you already have a similar one plus jeans.',
+    'For the jacket you scanned, it is currently in your closet with your jeans.',
+    'With the jacket you scanned, both it and the jeans are in your closet.',
+    'With the jacket you scanned, both pieces are in your closet, so wear the jeans.',
+    'For the jacket you scanned, you already own the exact piece and your jeans.',
+  ]) {
+    const result = verdict(text, SHIRT_JEANS_TROUSERS);
+    assert.equal(result.conflictDetected, true, text);
+    assert.equal(result.safeText, NEUTRAL, text);
+  }
+});
+
+Deno.test('REF-02: a describing garment word is not a second claim', () => {
+  const owned = [
+    ownedCandidate({ id: 'd1', title: 'White oxford shirt', category: 'top' }),
+    ownedCandidate({ id: 'd2', title: 'White low-top sneakers', category: 'footwear' }),
+    ownedCandidate({ id: 'd3', title: 'Black dress shoes', category: 'footwear' }),
+  ];
+  for (const text of [
+    'You already own a white oxford shirt.',
+    'You already have white low-top sneakers and black dress shoes.',
+  ]) assert.equal(verdict(text, owned).conflictDetected, false, text);
+  for (const text of [
+    'You already own brown oxfords.', // a shirt does not make oxford shoes owned
+    'You already have a black dress.', // nor do dress shoes make a dress owned
+    'You already own a dress, shoes and a shirt.', // a list is separate claims
+    'You already have a shirt dress.',
+    'You already have:\nLoafers\nShirts', // one per line is a list, not a description
+  ]) assert.equal(verdict(text, owned).conflictDetected, true, text);
+});
+
+Deno.test('REF-02: "it is already in your closet" is checked against the garment it refers to', () => {
+  for (const text of [
+    'Go with your jeans. Since it is already in your closet, it costs nothing.',
+    'Wear the white oxford shirt. The collar keeps it sharp. It’s already in your closet.',
+    'It is already in your closet.', // nothing to compare with
+  ]) assert.equal(verdict(text, SHIRT_JEANS_TROUSERS).safeText, text);
+
+  const red = verdict('Try a red trench. It is already in your closet, so it costs nothing. Add the jeans.', SHIRT_JEANS_TROUSERS);
+  assert.equal(red.safeText, 'Try a red trench. Add the jeans.');
+  assert.deepEqual(red.conflictCodes, ['unsupported_owned_trench']);
+  for (const claim of ["They're in your closet already.", 'You already own it.', 'You already have them.', 'It is in your wardrobe.']) {
+    assert.equal(verdict(`Buy the loafers. ${claim}`, SHIRT_JEANS_TROUSERS).safeText, 'Buy the loafers.', claim);
+  }
+  // Two garments: unclear which one is meant, so the unowned one decides.
+  assert.equal(verdict('Pair the jeans with a red trench. It is in your closet already.', SHIRT_JEANS_TROUSERS).safeText, 'Pair the jeans with a red trench.');
+});
+
+// ── B42-REF-02 review matrix: whose garment is it? ───────────────────────────
+
+function relatedCandidate(
+  relationship: EliseWardrobeCandidate['actorRelationship'],
+  sourceType: EliseWardrobeCandidate['sourceType'],
+): EliseWardrobeCandidate {
+  return normalizeWardrobeCandidate({
+    candidateId: `${sourceType}:x1`,
+    sourceType,
+    actorRelationship: relationship,
+    row: { id: 'x1', title: 'Red trench', category: 'trench', color: [] },
+    canonicalResourceIds: { itemId: 'x1' },
+  });
+}
+
+const NOT_OWNED = [
+  ['scanned', 'saved_scan'],
+  ['shared', 'shared_room'], // another customer's garment, seen in a shared room
+  ['saved', 'inspiration'],
+  ['discovered', 'commerce_product'], // a recommended purchase
+  ['unverified', 'closet'],
+  ['unknown', 'closet'],
+] as const;
+
+Deno.test('REF-02 matrix: only an owned relationship supports an ownership claim', () => {
+  for (const [relationship, sourceType] of NOT_OWNED) {
+    const candidates = [...SHIRT_JEANS_TROUSERS, relatedCandidate(relationship, sourceType)];
+    for (const claim of [
+      'You already own a red trench.',
+      'The red trench is already in your closet.',
+      'Your wardrobe already has a red trench.',
+      'You already have the jeans and a red trench.',
+    ]) {
+      const result = verdict(`${claim} Add the white oxford shirt.`, candidates);
+      assert.equal(result.safeText, 'Add the white oxford shirt.', `${relationship}: ${claim}`);
+    }
+    for (const claim of ['It is already in your closet.', 'You already own it.']) {
+      assert.equal(verdict(`Try the red trench. ${claim}`, candidates).safeText, 'Try the red trench.', `${relationship}: ${claim}`);
+    }
+    // Naming where it really comes from is honest and stays.
+    const honest = 'The red trench is one to consider with the jeans you already own.';
+    assert.equal(verdict('Consider the red trench.', candidates).conflictDetected, false);
+    assert.equal(verdict(honest, [...candidates, ownedCandidate({ id: 'o1', title: 'Red trench', category: 'trench' })]).safeText, honest);
+  }
+});
+
+Deno.test('REF-02 matrix: several garments in one sentence are each checked', () => {
+  const allOwned = 'You already own the white oxford shirt, the jeans and the cream trousers.';
+  assert.equal(verdict(allOwned, SHIRT_JEANS_TROUSERS).safeText, allOwned);
+  const oneNot = verdict('You already own the white oxford shirt, the jeans and a camel coat.', SHIRT_JEANS_TROUSERS);
+  assert.equal(oneNot.safeText, NEUTRAL);
+  assert.deepEqual(oneNot.conflictCodes, ['unsupported_owned_coat']);
+});
+
+/** Evidence for "it is already in your closet", judged on what the answer says before it. */
+function evidence(input: {
+  text: string;
+  focus?: EliseWardrobeCandidate | null;
+  ambiguous?: EliseWardrobeCandidate[];
+  shortlist?: EliseWardrobeCandidate[];
+  itemAttached?: boolean;
+}): boolean {
+  const focus = input.focus
+    ? { evidenceId: 'e', actorRelationship: input.focus.actorRelationship, candidate: input.focus, resolution: 'focused_evidence' }
+    : input.ambiguous
+    ? { evidenceId: null, actorRelationship: 'unknown', candidate: null, resolution: 'ambiguous', ambiguousCandidates: input.ambiguous }
+    : null;
+  return hasOwnedClosetEvidence({
+    texts: [input.text],
+    focus: focus as never,
+    shortlist: (input.shortlist ?? []).map(scored),
+    itemAttached: input.itemAttached === true,
+  });
+}
+const BLACK_LOAFERS = ownedCandidate({ id: 'l1', title: 'Black loafers', category: 'shoes' });
+const BROWN_LOAFERS = ownedCandidate({ id: 'l2', title: 'Brown loafers', category: 'shoes' });
+const BLAZER = ownedCandidate({ id: 'b1', title: 'Navy blazer', category: 'outerwear' });
+const TAN_LOAFERS_SAVED = normalizeWardrobeCandidate({
+  candidateId: 'saved_product:l3', sourceType: 'saved_product', actorRelationship: 'saved',
+  row: { id: 'l3', title: 'Tan suede loafers', category: 'shoes', color: [] }, canonicalResourceIds: { itemId: 'l3' },
+});
+const CLAIM = 'It is already in your closet.';
+
+Deno.test('REF-02 review: a named owned garment, or the owned item in focus, is evidence', () => {
+  assert.equal(evidence({ text: `Wear the navy blazer. ${CLAIM}`, shortlist: [BLAZER, BLACK_LOAFERS] }), true);
+  assert.equal(evidence({ text: "I recommend your navy blazer. Since it's already in your closet, wear it.", shortlist: [BLAZER] }), true);
+  assert.equal(evidence({ text: 'The navy blazer works, and it is already in your closet.', shortlist: [BLAZER] }), true);
+  assert.equal(evidence({ text: CLAIM, focus: BLAZER }), true);
+  assert.equal(evidence({ text: `Great choice for dinner. ${CLAIM}`, focus: BLAZER }), true);
+});
+
+Deno.test('REF-02 review: several owned matches are evidence only for the one the answer names', () => {
+  const ambiguous = [BLACK_LOAFERS, BROWN_LOAFERS];
+  assert.equal(evidence({ text: `Wear the brown loafers. ${CLAIM}`, ambiguous }), true);
+  assert.equal(evidence({ text: CLAIM, ambiguous }), false);
+  assert.equal(evidence({ text: `Try the tan suede loafers. ${CLAIM}`, ambiguous }), false);
+  // Retrieval only puts owned rows here. If that ever changed, the row still decides.
+  assert.equal(evidence({ text: `Try the tan suede loafers. ${CLAIM}`, ambiguous: [BLACK_LOAFERS, TAN_LOAFERS_SAVED] }), false);
+});
+
+Deno.test('REF-02 review: an unrelated owned garment never vouches for another one', () => {
+  for (const text of [
+    CLAIM, // nothing named
+    `Try the silk kimono. ${CLAIM}`, // a garment word the guard does not know
+    `Buy the red trench. ${CLAIM}`, // a recommended purchase
+    `Buy the tan suede loafers. They are already in your closet.`, // same kind, different owner
+    `Pair the navy blazer with a silk kimono. ${CLAIM}`, // two items, unclear which
+    `Wear the navy blazer. ${CLAIM} Add the silk kimono. ${CLAIM}`, // one true, one not
+  ]) {
+    assert.equal(evidence({ text, shortlist: [BLAZER, BLACK_LOAFERS, TAN_LOAFERS_SAVED] }), false, text);
+  }
+  for (const text of [`Try the silk kimono. ${CLAIM}`, `Buy the red trench. ${CLAIM}`]) {
+    assert.equal(evidence({ text, focus: BLAZER }), false, `owned focus: ${text}`);
+  }
+});
+
+Deno.test('REF-02 review: an item the customer does not own never borrows evidence', () => {
+  const named = `Wear the navy blazer. ${CLAIM}`;
+  assert.equal(evidence({ text: named, shortlist: [BLAZER], itemAttached: true }), false, 'unresolved attachment');
+  for (const [relationship, sourceType] of NOT_OWNED) {
+    const other = relatedCandidate(relationship, sourceType);
+    assert.equal(evidence({ text: CLAIM, focus: other, shortlist: [BLAZER] }), false, `${relationship} in focus`);
+    assert.equal(evidence({ text: `Wear the red trench. ${CLAIM}`, shortlist: [other, BLAZER] }), false, `${relationship} in the shortlist`);
+  }
+});
+
+Deno.test('REF-02 review: owning one pair does not support a claim about a saved pair of the same kind', () => {
+  const candidates = [BLACK_LOAFERS, TAN_LOAFERS_SAVED];
+  for (const claim of ['You already own the tan suede loafers.', 'The tan suede loafers are already in your closet.']) {
+    assert.equal(verdict(`${claim} Wear them tonight.`, candidates).safeText, 'Wear them tonight.', claim);
+  }
+  assert.equal(verdict('Buy the tan suede loafers. They are already in your closet.', candidates).safeText, 'Buy the tan suede loafers.');
+  for (const honest of ['You already own the black loafers.', 'You already own loafers.', 'The tan suede loafers would suit the navy blazer you already own.']) {
+    assert.equal(verdict(honest, [...candidates, BLAZER]).safeText, honest);
+  }
 });

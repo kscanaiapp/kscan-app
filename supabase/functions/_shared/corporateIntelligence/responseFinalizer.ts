@@ -42,6 +42,8 @@ export interface FinalizeInput {
   outcome: GenerationOutcome;
   registry: MerchantNameRegistry;
   now: Date;
+  /** See ValidateOutputInput.ownedClosetEvidence. Omitted means none. */
+  ownedClosetEvidence?: boolean;
 }
 
 /**
@@ -166,7 +168,7 @@ export function finalizeCorporateResponse(input: FinalizeInput): FinalResponse {
       return deterministic(task, trace, 'provider_or_validation_failure', null);
     }
 
-    const v = validateCorporateOutput({ task, candidate: input.outcome.candidate, registry: input.registry, origin: input.origin, now: input.now });
+    const v = validateCorporateOutput({ task, candidate: input.outcome.candidate, registry: input.registry, origin: input.origin, now: input.now, ownedClosetEvidence: input.ownedClosetEvidence === true });
     trace = withValidation(trace, v);
 
     // The neutral empty state is always the frozen copy, whatever the model said (the trace still records the verdict).

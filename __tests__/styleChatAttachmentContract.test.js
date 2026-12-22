@@ -45,6 +45,7 @@ const attachmentProvenance = loadTsModule(path.join(FN, 'attachmentProvenance.ts
 const context = loadTsModule(path.join(FN, 'attachmentContext.ts'), {
   './attachments.ts': attachments,
   './attachmentProvenance.ts': attachmentProvenance,
+  '../style-outfit-generate/reasoningContract.ts': loadTsModule('supabase/functions/style-outfit-generate/reasoningContract.ts'),
 });
 const actions = loadTsModule(path.join(FN, 'actions.ts'), {
   './attachmentContext.ts': context,

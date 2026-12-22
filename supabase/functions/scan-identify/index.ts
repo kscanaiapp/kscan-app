@@ -217,9 +217,16 @@ const CORS_HEADERS = {
 const MAX_IMAGE_BASE64_BYTES = 2 * 1024 * 1024;
 const MAX_TEXT_QUERY_LEN = 500;
 const MAX_OUTPUT_TOKENS = 2048;
+// The model's reasoning is billed to the same limit as its answer. A photo with four
+// garments spent 1,964 of 2,048 tokens reasoning and the JSON was cut off.
+const IMAGE_MAX_OUTPUT_TOKENS = 4096;
 // Provider call timeout. Target is ~5s; a 14s hard cap absorbs cold starts / free
 // tier latency without hanging. Operator-tunable via SCAN_GEMINI_TIMEOUT_MS.
 const DEFAULT_GEMINI_TIMEOUT_MS = 14_000;
+// The app stops waiting for a photo after 20 s. All attempts together end by this point,
+// counted from the start of the request, and the last part is kept for the second one.
+const IMAGE_ATTEMPTS_DEADLINE_MS = 17_000;
+const IMAGE_RECOVERY_RESERVE_MS = 3_000;
 const SCAN_INTELLIGENCE_TIMEOUT_MS = 500;
 const SIMILARITY_TIMEOUT_MS = 300;
 // Outer commerce budgets must stay ABOVE shoppingProvider's PROVIDER_TIMEOUT_MS
@@ -1782,6 +1789,18 @@ function extractGeminiText(data: GeminiResponse): string {
     .trim();
 }
 
+/** The provider stopped at the output limit and what it sent is not a usable answer. */
+function isTruncatedAnswer(raw: string): boolean {
+  try {
+    const data = JSON.parse(raw) as GeminiResponse;
+    if (data.candidates?.[0]?.finishReason !== 'MAX_TOKENS') return false;
+    const text = extractGeminiText(data);
+    return !text || parseModelJson(text) === null;
+  } catch {
+    return false;
+  }
+}
+
 function validateTextQuery(value: unknown): string | undefined {
   if (typeof value !== 'string') return 'Invalid query format';
   const trimmed = value.trim();
@@ -3006,7 +3025,7 @@ Deno.serve(async (req) => {
         ],
         generationConfig: {
           temperature: useMultiItemDetectionProvider || useSelectedItemProvider ? 0 : 0.2,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          maxOutputTokens: IMAGE_MAX_OUTPUT_TOKENS,
           responseMimeType: 'application/json',
           ...(useMultiItemDetectionProvider
             ? { responseSchema: withScannerMultiItemBrandSchema(MULTI_ITEM_RESPONSE_SCHEMA, scannerBrandEvidenceEnabled) }
@@ -3033,8 +3052,12 @@ Deno.serve(async (req) => {
     mode,
     source,
   );
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const imageTimeLeft = () => IMAGE_ATTEMPTS_DEADLINE_MS - (Date.now() - requestStartedAt);
+  let controller = new AbortController();
+  let timer = setTimeout(
+    () => controller.abort(),
+    mode === 'image' ? Math.min(timeoutMs, imageTimeLeft() - IMAGE_RECOVERY_RESERVE_MS) : timeoutMs,
+  );
   const startedAt = Date.now();
 
   const safeFailed = mode === 'text' ? SAFE_TEXT_FAILED_MESSAGE : SAFE_FAILED_MESSAGE;
@@ -3057,13 +3080,41 @@ Deno.serve(async (req) => {
       if (!attemptModel) break;
       servedModel = attemptModel;
 
-      res = await fetch(buildGeminiUrl(attemptModel), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),
-        signal: controller.signal,
-      });
-      raw = await res.text().catch(() => '');
+      if (mode === 'image' && attempt > 1) {
+        clearTimeout(timer);
+        controller = new AbortController();
+        timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, imageTimeLeft()));
+      }
+      const canRecover = mode === 'image' && nextAttemptModel(routePlan, attempt + 1) !== null;
+
+      let recoverable: 'timeout' | 'network' | 'truncated' | null = null;
+      try {
+        res = await fetch(buildGeminiUrl(attemptModel), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),
+          signal: controller.signal,
+        });
+        raw = await res.text().catch(() => '');
+        if (res.ok && isTruncatedAnswer(raw)) recoverable = 'truncated';
+        // The headers arrived but the time ran out while the answer was being read.
+        else if (res.ok && !raw && controller.signal.aborted) recoverable = 'timeout';
+      } catch (err) {
+        if (!canRecover) throw err;
+        recoverable = controller.signal.aborted ? 'timeout' : 'network';
+      }
+
+      if (recoverable && canRecover) {
+        console.warn(
+          '[scan-identify] gemini_attempt_unusable uid=%s surface=%s attempt=%d model=%s kind=%s retrying=true',
+          logUserId,
+          routePlan.surface,
+          attempt,
+          attemptModel,
+          recoverable,
+        );
+        continue;
+      }
 
       if (res.ok) break;
 

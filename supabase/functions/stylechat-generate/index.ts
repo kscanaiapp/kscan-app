@@ -171,6 +171,7 @@ import {
 import {
   enforceClosetAbsenceProseSafety,
   enforceOwnershipProseSafety,
+  hasOwnedClosetEvidence,
 } from './eliseOwnershipProseSafety.ts';
 import type {
   EliseClosetCensus,
@@ -612,10 +613,10 @@ function parseStyleChatOutput(rawText: string): { content: string; whyThisWorks?
     ? (rawWhy.length > WHY_THIS_WORKS_MAX_CHARS ? rawWhy.slice(0, WHY_THIS_WORKS_MAX_CHARS).trim() : rawWhy)
     : undefined;
 
-  const contentMatch = text.match(/<content>([\s\S]*?)<\/content>/i);
-  let content = contentMatch
-    ? contentMatch[1]
-    : text.replace(/<why_this_works>[\s\S]*?<\/why_this_works>/gi, ' ');
+  // The model sometimes answers the question in plain text and wraps only the outfit
+  // in <content>. Everything except the explanation is part of the reply, so removing
+  // the tags must never remove the words around them.
+  let content = text.replace(/<why_this_works>[\s\S]*?<\/why_this_works>/gi, ' ');
 
   // Drop any stray/orphan tags (e.g. a block left unterminated by MAX_TOKENS truncation).
   content = content.replace(/<\/?(?:content|why_this_works)>/gi, ' ').trim();
@@ -3051,6 +3052,12 @@ Deno.serve(async (req) => {
       failureClass: stableErrorClass,
       registry: ciV2Registry,
       now: new Date(),
+      ownedClosetEvidence: hasOwnedClosetEvidence({
+        texts: [displayedText, preSanitizer ?? '', whyThisWorks ?? ''],
+        focus: adviceFocusForProseSafety,
+        shortlist: adviceShortlistForProseSafety,
+        itemAttached: Boolean(activeContext) || resolvedAttachments.length > 0,
+      }),
     });
     ciV2Finalized = result;
     console.log('[stylechat-generate] ci_v2 %s', JSON.stringify(corporateTelemetry({

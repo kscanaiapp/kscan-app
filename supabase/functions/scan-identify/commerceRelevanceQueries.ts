@@ -78,6 +78,9 @@ const APPAREL_ONLY_ATTRS: ReadonlySet<string> = new Set([
   'fit', 'neckline', 'neckline_or_lapel', 'sleeve', 'sleeve_length', 'waist', 'waist_treatment',
 ]);
 
+/** Words that mean nothing on their own once the word before them is already in the query. */
+const DANGLING_WORDS: ReadonlySet<string> = new Set(['tone', 'tones', 'finish', 'trim', 'blend']);
+
 function collapseSpaces(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -140,7 +143,8 @@ function finalizeQuery(parts: string[], maxTerms = TARGET_QUERY_KEY_TERMS_MAX, b
     // An earlier, already-selected phrase is never edited; only a later,
     // overlapping one is trimmed to the tokens it newly contributes.
     const residual = tokens.filter((t) => !seen.has(t.toLowerCase()));
-    if (!residual.length) continue;
+    // "gold tone" after "gold" would leave a lone "tone": the phrase adds nothing.
+    if (residual.every((t) => DANGLING_WORDS.has(t.toLowerCase()))) continue;
     for (const t of residual) seen.add(t.toLowerCase());
     phrases.push(residual.join(' '));
   }
