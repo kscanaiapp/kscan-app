@@ -265,7 +265,9 @@ test('only explicitly governed Edge Functions exist; retained-media sweep stays 
   // Now 32: black-owned-catalog-sync, its scheduled catalog worker, is likewise unrelated.
   // Now 33: option-c-confirmation (Build 42 governed Option C confirmation); it
   // holds no media and its rows cascade from auth.users, so it is unrelated too.
-  assert.equal(dirs.length, 33, 'no unexplained Edge Function has appeared');
+  // Now 34: vto-reconcile (FIN-02) settles unresolved paid try-on attempts; it
+  // touches no media and no deletion state.
+  assert.equal(dirs.length, 34, 'no unexplained Edge Function has appeared');
   assert.ok(dirs.includes('option-c-confirmation'));
   assert.ok(dirs.includes('black-owned-discovery'));
   assert.ok(dirs.includes('black-owned-catalog-sync'));

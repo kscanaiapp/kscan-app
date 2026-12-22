@@ -40,9 +40,13 @@ const CHECKER = 'scripts/check-edge-function-parity.js';
 const GENERATOR = 'scripts/generate-edge-function-manifest.js';
 const DEPLOYER = 'scripts/deploy-edge-functions.js';
 const C011_VTO_BUILTINS = new Set(['node:dns', 'node:https', 'node:net', 'node:stream']);
+// vto-reconcile polls the same provider through the same guarded media fetch, so
+// its closure carries exactly the same built-ins and nothing more.
+const C011_VTO_FUNCTIONS = new Set(['vto-generate', 'vto-reconcile']);
+
 function approvedDependencySpecifier(name, specifier) {
   return /^(npm:|jsr:|https:)/.test(specifier) ||
-    (name === 'vto-generate' && C011_VTO_BUILTINS.has(specifier));
+    (C011_VTO_FUNCTIONS.has(name) && C011_VTO_BUILTINS.has(specifier));
 }
 
 function runNode(repoRoot, scriptRelativePath, args = []) {
@@ -196,6 +200,7 @@ test('committed manifest governs every governed function and the approved projec
     'stylist-speech',
     'tryon-clothes-pro',
     'vto-generate',
+    'vto-reconcile',
   ]);
   assert.equal(manifest.parity.approvedProjectRef, APPROVED_PROJECT_REF);
 
@@ -257,16 +262,18 @@ test('the deployable bundle pulls in the required shared modules', () => {
 test('C011 built-in capability approval is exact and confined to the VTO closure', () => {
   for (const name of GOVERNED_FUNCTIONS) {
     for (const specifier of C011_VTO_BUILTINS) {
-      assert.equal(approvedDependencySpecifier(name, specifier), name === 'vto-generate');
+      assert.equal(approvedDependencySpecifier(name, specifier), name === 'vto-generate' || name === 'vto-reconcile');
     }
   }
   for (const specifier of ['node:fs', 'node:child_process', 'node:process', 'node:tls', 'file:///etc/passwd', 'http://unapproved.example']) {
     assert.equal(approvedDependencySpecifier('vto-generate', specifier), false, specifier);
   }
-  assert.deepEqual(
-    buildParity(REPO_ROOT, ['vto-generate']).functions[0].remoteSpecifiers.filter(s => s.startsWith('node:')),
-    [...C011_VTO_BUILTINS].sort(),
-  );
+  for (const name of C011_VTO_FUNCTIONS) {
+    assert.deepEqual(
+      buildParity(REPO_ROOT, [name]).functions[0].remoteSpecifiers.filter(s => s.startsWith('node:')),
+      [...C011_VTO_BUILTINS].sort(),
+    );
+  }
 });
 
 // ── Specifier extraction does not misread prose or TypeScript type syntax ───
