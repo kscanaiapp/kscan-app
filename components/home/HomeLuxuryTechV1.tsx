@@ -428,7 +428,7 @@ export default function HomeLuxuryTechV1() {
         <FeatureChip
           icon={<KScanIcon name="visual-search" size={24} variant="standard" />}
           title="VISUAL SEARCH"
-          body="Scan anything. Find it instantly."
+          body="Use a photo or a screenshot."
           onPress={() => router.push('/scan')}
           testID="home-luxury-feature-scan"
           accessibilityLabel="Open Visual Search"

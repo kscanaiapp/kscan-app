@@ -92,11 +92,16 @@ test('Ask Elise carries the garment the Scanner named, and falls back to its bro
   assert.equal(category({}), null);
 });
 
-test('local outfits and dressing rooms sort a garment by the item it names', () => {
+const loadOutfitGenerator = () => {
   const mod = { exports: {} };
   vm.runInNewContext(ts.transpileModule(read('services/free-tier/outfitGenerator.ts'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText, { module: mod, exports: mod.exports, require: () => ({}) });
+  return mod.exports;
+};
+
+test('local outfits and dressing rooms sort a garment by the item it names', () => {
+  const { bucketForCategory } = loadOutfitGenerator();
   const cases = {
     'low-top sneakers': 'footwear', 'high tops': 'footwear', 'dress shoes': 'footwear', 'cap toe boots': 'footwear',
     'dress shirt': 'top', 't-shirt': 'top', 'printed tunic': 'top', 'short-sleeve polo shirt': 'top', 'tank top': 'top',
@@ -105,5 +110,26 @@ test('local outfits and dressing rooms sort a garment by the item it names', () 
     'laptop bag': 'bag', 'top handle bag': 'bag', scarves: 'accessory', 'cuffed beanie': 'accessory', eyewear: 'accessory',
     unknown: 'other', 'swim trunks': 'other',
   };
-  for (const [label, bucket] of Object.entries(cases)) assert.equal(mod.exports.bucketForCategory(label), bucket, label);
+  for (const [label, bucket] of Object.entries(cases)) assert.equal(bucketForCategory(label), bucket, label);
+});
+
+// The app and the backend are tested on the same labels, so a garment cannot fill one
+// slot in Closet and another in Elise. Unclear labels stay unsorted, never guessed.
+test('misleading, layered, accessory and ambiguous labels (shared with the backend test)', () => {
+  const { bucketForCategory } = loadOutfitGenerator();
+  const cases = {
+    "sock boots": "footwear", "dress boots": "footwear", "slip-on mules": "footwear", "ballet flats": "footwear",
+    "espadrilles": "footwear", "slippers": "footwear", "stilettos": "footwear", "pleated midi skirt": "bottom",
+    "skort": "bottom", "boot cut jeans": "bottom", "flat-front pants": "bottom", "tank dress": "dress",
+    "blazer dress": "dress", "button-down dress": "dress", "jersey dress": "dress", "playsuit": "dress",
+    "overalls": "dress", "shirt jacket": "outerwear", "shacket": "outerwear", "half-zip jacket": "outerwear",
+    "windbreaker": "outerwear", "poncho": "outerwear", "cape": "outerwear", "puffer vest": "outerwear",
+    "waistcoat": "outerwear", "fleece pullover": "top", "quarter-zip": "top", "button-down": "top",
+    "tie-dye shirt": "top", "tie-front blouse": "top", "corset": "top", "satchel": "bag",
+    "belt bag": "bag", "tie": "accessory", "bow tie": "accessory", "boot socks": "accessory",
+    "signet ring": "accessory", "hoop earrings": "accessory", "necklace": "accessory", "eyeglasses": "accessory",
+    "wallet": "accessory", "beret": "accessory", "tie-dye": "other", "drawstring": "other",
+    "clogs": "other", "suit": "other",
+  };
+  for (const [label, bucket] of Object.entries(cases)) assert.equal(bucketForCategory(label), bucket, label);
 });

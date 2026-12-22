@@ -377,7 +377,7 @@ test('a first-attempt commerce timeout is retried once, without a selected-item 
   fs.rmSync(out, { recursive: true, force: true });
 });
 
-test('only a timeout or an unreached server earns an automatic retry; any other repeat is still a duplicate', () => {
+test('only a timeout the backend reported earns an automatic retry; any other repeat is still a duplicate', () => {
   const { automaticCommerceRetries } = require(path.join(KIT, 'lib', 'phases.js'));
   const count = (attempts, explicitRetries = 0) =>
     automaticCommerceRetries({ requests: attempts.length, attempts: attempts.map((errorType) => ({ errorType })), explicitRetries });

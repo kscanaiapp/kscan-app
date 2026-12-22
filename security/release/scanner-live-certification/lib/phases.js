@@ -233,13 +233,13 @@ async function pumpCommerce({ screen, store, m, edge, expectIds, timeoutMs = 60_
 
 /**
  * How many of a garment's repeat requests are the app's own single automatic
- * retry (services/commerceHydration.ts). Only a request that ran out of time or
- * never reached the server earns one; any other repeat stays a duplicate.
+ * retry (services/commerceHydration.ts). Only a timeout the backend itself
+ * reported earns one; a repeat after an unresolved request is a duplicate.
  */
 function automaticCommerceRetries({ requests, attempts, explicitRetries }) {
   const repeats = Math.max(0, requests - 1 - explicitRetries);
-  const transient = attempts.filter((a) => a.errorType === 'timeout' || a.outcome === 'injected_network_error').length;
-  return Math.min(repeats, transient, 1 + explicitRetries);
+  const reportedTimeouts = attempts.filter((a) => a.errorType === 'timeout').length;
+  return Math.min(repeats, reportedTimeouts, 1 + explicitRetries);
 }
 
 const commerceCalls = (edge) => edge.requests.filter((r) => r.kind === COMMERCE_ONLY

@@ -176,21 +176,39 @@ test('MODE B abort yields a non-retryable error and no crash', async () => {
   assert.equal(INVOKES.length, 0, 'aborted hydration still hit the network');
 });
 
-// Build 42: one quiet repeat after a transient failure. The SDK RETURNS transport
-// failures as FunctionsFetchError; it does not throw them.
+// Build 42: one quiet repeat, only after a timeout the backend itself reported. The SDK
+// RETURNS transport failures as FunctionsFetchError; it does not throw them.
 const FOUND = { data: { status: 'completed', purchaseOptions: [offer('https://a.test/1')], commerce: {} }, error: null };
 const TIMED_OUT = { data: { status: 'completed', purchaseOptions: [], commerce: { errorType: 'timeout' } }, error: null };
 const UNREACHABLE = { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request' } };
 
-test('a shopping timeout or a dropped connection is repeated once and recovers', async () => {
-  for (const failure of [TIMED_OUT, UNREACHABLE]) {
-    reset();
-    RESPONDER = () => (INVOKES.length === 1 ? failure : FOUND);
-    const result = await hydration.fetchDeferredCommerce(EVIDENCE);
-    assert.equal(result.status, 'success');
-    assert.equal(INVOKES.length, 2);
-    assert.deepEqual(INVOKES[1].body, INVOKES[0].body, 'same evidence, nothing rebuilt');
-  }
+test('a shopping timeout the backend reported is repeated once and recovers', async () => {
+  reset();
+  RESPONDER = () => (INVOKES.length === 1 ? TIMED_OUT : FOUND);
+  const result = await hydration.fetchDeferredCommerce(EVIDENCE);
+  assert.equal(result.status, 'success');
+  assert.equal(INVOKES.length, 2);
+  assert.deepEqual(INVOKES[1].body, INVOKES[0].body, 'same evidence, nothing rebuilt');
+});
+
+test('an unresolved request is never overlapped: a lost connection sends nothing more', async () => {
+  reset();
+  RESPONDER = () => UNREACHABLE;
+  const result = await hydration.fetchDeferredCommerce(EVIDENCE);
+  assert.deepEqual([result.errorType, result.retryable, INVOKES.length], ['network_error', true, 1]);
+});
+
+test('an unresolved request is never overlapped: our own deadline sends nothing more', async (t) => {
+  reset();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  RESPONDER = (call) => new Promise((resolve) => {
+    call.signal.addEventListener('abort', () => resolve(UNREACHABLE));
+  });
+  const pending = hydration.fetchDeferredCommerce(EVIDENCE);
+  await Promise.resolve();
+  t.mock.timers.tick(15_000);
+  const result = await pending;
+  assert.deepEqual([result.errorType, result.retryable, INVOKES.length], ['timeout', true, 1]);
 });
 
 test('the repeat is bounded to one and stays manually retryable', async () => {
