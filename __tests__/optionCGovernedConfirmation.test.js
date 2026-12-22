@@ -119,10 +119,10 @@ test("OC final: present renders exactly the bound Watchlist write and approval e
     assert.match(view.executionHash, /^[a-f0-9]{64}$/);
     assert.deepEqual(view.display, {
       title: r.w.listing.title,
-      merchant: "Farfetch",
+      merchant: "KicksCrew",
       price: "120.00",
       currency: "USD",
-      host: "www.farfetch.com",
+      host: "www.kickscrew.com",
       imageUrl: r.w.listing.imageUrl,
       changesCustomerData: true,
       effect: "Adds this item to your Watchlist (just watching, no price alert).",

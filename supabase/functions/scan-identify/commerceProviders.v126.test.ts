@@ -66,9 +66,7 @@ Deno.test('scanCommerceRouter: the retired legacy Farfetch adapter is not import
 
 Deno.test('scanCommerceRouter: new providers are imported and wired', async () => {
   const source = await Deno.readTextFile(new URL('./scanCommerceRouter.ts', import.meta.url));
-  assert.ok(source.includes('./farfetch3Provider.ts'));
   assert.ok(source.includes('./poshmarkProvider.ts'));
-  assert.ok(source.includes('enrichFarfetchProductByUrl'));
   assert.ok(source.includes('enrichKicksCrewProductByUrl'));
   assert.ok(source.includes('searchPoshmarkProducts'));
 });
@@ -82,7 +80,6 @@ Deno.test('scanCommerceRouter: discovery is parallel (Promise.all), not sequenti
 
 Deno.test('scanCommerceRouter: enrichment is bounded, never unbounded fan-out', async () => {
   const source = await Deno.readTextFile(new URL('./scanCommerceRouter.ts', import.meta.url));
-  assert.ok(source.includes('MAX_FARFETCH_ENRICH'));
   assert.ok(source.includes('MAX_KICKSCREW_ENRICH'));
   assert.ok(source.includes('.slice(0, opts.cap)'));
 });

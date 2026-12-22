@@ -321,7 +321,7 @@ test("OC-03 proposed schema denies customer roles, protects immutable evidence a
         const evidence = {
           watchId: fakeWatchId,
           userId: A,
-          source: "farfetch",
+          source: "kickscrew",
           canonicalUrl: URL,
           intent: "just_watching",
           targetPrice: null,
@@ -358,7 +358,7 @@ test("OC-03 proposed schema denies customer roles, protects immutable evidence a
       }
       await assert.rejects(
         w.db.query(
-          "select * from public.create_user_commerce_watch($1,'farfetch',$2,null,'fake',null,120,'USD','just_watching',null)",
+          "select * from public.create_user_commerce_watch($1,'kickscrew',$2,null,'fake',null,120,'USD','just_watching',null)",
           [A, URL],
         ),
         (e) => e.code === "42501",
@@ -430,12 +430,12 @@ test("OC-03 enforces existing Watchlist ceiling, request-key conflicts and durab
   try {
     await w.legacyWatch();
     await w.db.query(
-      "select * from public.create_user_commerce_watch($1,'farfetch',$2,null,'Fixture second',null,120,'USD','just_watching',null)",
-      [A, "https://www.farfetch.com/shopping/men/second-item-54321.aspx"],
+      "select * from public.create_user_commerce_watch($1,'kickscrew',$2,null,'Fixture second',null,120,'USD','just_watching',null)",
+      [A, "https://www.kickscrew.com/products/second-item-54321"],
     );
     const listing = {
       ...w.listing,
-      productUrl: "https://www.farfetch.com/shopping/men/third-item-77777.aspx",
+      productUrl: "https://www.kickscrew.com/products/third-item-77777",
     };
     await w.db.query(
       "update public.fixture_products set listing=$1::jsonb where record_id='record-1'",

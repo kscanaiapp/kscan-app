@@ -49,6 +49,7 @@ import {
 import { projectScannerBrandIdentity, resolveScannerBrandEvidence, SCANNER_BRAND_PROMPT, scopeScannerBrandSchema, shouldUseScannerBrandEvidence, summarizeScannerBrandEvidence } from './brandEvidence.ts';
 import { withScannerMultiItemBrandPrompt, withScannerMultiItemBrandSchema } from './multiItemBrandEvidence.ts';
 import { buildScannerModelEvidence, scannerVisualEvidencePrompt, validateScannerVisualEvidence } from './scannerVisualEvidence.ts';
+import { withThinkingLevel } from '../_shared/geminiThinking.ts';
 import { classifyCommerceMatch } from './matchTier.ts';
 import { annotateMatchConfidence, summarizeMatchConfidence } from './matchConfidence.ts';
 import { isMatchConfidenceEnabled } from './matchConfidenceConfig.ts';
@@ -3059,7 +3060,7 @@ Deno.serve(async (req) => {
       res = await fetch(buildGeminiUrl(attemptModel), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(geminiBody),
+        body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),
         signal: controller.signal,
       });
       raw = await res.text().catch(() => '');
