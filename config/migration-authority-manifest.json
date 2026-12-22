@@ -844,6 +844,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261221190000"],
             "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
+          },
+          {
+            "localVersion": "20261222120000",
+            "logicalName": "orphan_media_path_attribution",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190500"],
+            "evidence": "B42-RECOVERY-02. Read-only listing function only: list_orphan_owner_media also attributes ownerless media older than 30 days to a deleted account by its {userId}/{folder} path, and never lists anything in a live account folder. Same signature and service_role-only grants. Deletes nothing. Source only; same governed Staging-first approval path."
           }
         ]
       },
@@ -1722,6 +1729,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261221190000"],
             "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
+          },
+          {
+            "localVersion": "20261222120000",
+            "logicalName": "orphan_media_path_attribution",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190500"],
+            "evidence": "B42-RECOVERY-02. Read-only listing function only: list_orphan_owner_media also attributes ownerless media older than 30 days to a deleted account by its {userId}/{folder} path, and never lists anything in a live account folder. Same signature and service_role-only grants. Deletes nothing. Source only; same governed Staging-first approval path."
           }
         ],
         "remoteOnly": [
