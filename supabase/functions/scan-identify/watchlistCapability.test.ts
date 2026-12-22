@@ -26,25 +26,23 @@ const KICKSCREW_URL = 'https://www.kickscrew.com/products/some-sneaker';
 const SERPER_URL = 'https://www.somerandomretailer.com/product/123';
 
 Deno.test('unsupported provider (Serper/Brave/Poshmark-shaped URL) is never watchable, regardless of env flags', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true', KICKSCREW_ENABLED: 'true' }, () => {
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
     const cap = deriveWatchCapability({ type: 'retail', productUrl: SERPER_URL });
     assertEquals(cap, 'unsupported');
   });
 });
 
 Deno.test('a "similar" (non-retail) result is never watchable, even on an otherwise-eligible URL', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true' }, () => {
-    const cap = deriveWatchCapability({ type: 'similar', productUrl: FARFETCH_URL });
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
+    const cap = deriveWatchCapability({ type: 'similar', productUrl: KICKSCREW_URL });
     assertEquals(cap, 'unsupported');
   });
 });
 
-Deno.test('Farfetch product URL is watchable only when FARFETCH3_ENABLED=true', () => {
+Deno.test('a Farfetch product URL is never watchable: the direct integration is retired', () => {
   withEnv({ FARFETCH3_ENABLED: 'true' }, () => {
-    assertEquals(deriveWatchCapability({ type: 'retail', productUrl: FARFETCH_URL }), 'refreshable_listing');
-  });
-  withEnv({ FARFETCH3_ENABLED: 'false' }, () => {
     assertEquals(deriveWatchCapability({ type: 'retail', productUrl: FARFETCH_URL }), 'unsupported');
+    assertEquals(watchProviderForUrl(FARFETCH_URL), null);
   });
 });
 
@@ -58,10 +56,10 @@ Deno.test('KicksCrew product URL is watchable only when KICKSCREW_ENABLED=true',
 });
 
 Deno.test('unsafe URLs (non-HTTPS, credentials, private hosts) are never watchable', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true', KICKSCREW_ENABLED: 'true' }, () => {
-    assertEquals(deriveWatchCapability({ type: 'retail', productUrl: 'http://www.farfetch.com/item-item-1.aspx' }), 'unsupported');
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
+    assertEquals(deriveWatchCapability({ type: 'retail', productUrl: 'http://www.kickscrew.com/products/one' }), 'unsupported');
     assertEquals(
-      deriveWatchCapability({ type: 'retail', productUrl: 'https://user:pass@www.farfetch.com/item-item-1.aspx' }),
+      deriveWatchCapability({ type: 'retail', productUrl: 'https://user:pass@www.kickscrew.com/products/one' }),
       'unsupported',
     );
     assertEquals(deriveWatchCapability({ type: 'retail', productUrl: 'https://127.0.0.1/item-item-1.aspx' }), 'unsupported');
@@ -69,29 +67,22 @@ Deno.test('unsafe URLs (non-HTTPS, credentials, private hosts) are never watchab
   });
 });
 
-Deno.test('a listing/search-page Farfetch URL (no -item-<digits>.aspx) is not watchable', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true' }, () => {
-    assertEquals(
-      deriveWatchCapability({ type: 'retail', productUrl: 'https://www.farfetch.com/shopping/items.aspx' }),
-      'unsupported',
-    );
-  });
-});
-
 Deno.test('watchProviderForUrl returns the registry label only for an actually-eligible URL', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true', KICKSCREW_ENABLED: 'false' }, () => {
-    assertEquals(watchProviderForUrl(FARFETCH_URL), 'farfetch');
+  withEnv({ KICKSCREW_ENABLED: 'false' }, () => {
     assertEquals(watchProviderForUrl(KICKSCREW_URL), null);
+  });
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
+    assertEquals(watchProviderForUrl(KICKSCREW_URL), 'kickscrew');
     assertEquals(watchProviderForUrl(SERPER_URL), null);
     assertEquals(watchProviderForUrl(undefined), null);
   });
 });
 
 Deno.test('attachWatchCapability is additive: same length, same order, same existing fields, one extra field', () => {
-  withEnv({ FARFETCH3_ENABLED: 'true' }, () => {
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
     const input = [
       { id: 'a', title: 'A', source: 'Serper', type: 'retail' as const, productUrl: SERPER_URL, price: '$10' },
-      { id: 'b', title: 'B', source: 'Farfetch', type: 'retail' as const, productUrl: FARFETCH_URL, price: '$20' },
+      { id: 'b', title: 'B', source: 'KicksCrew', type: 'retail' as const, productUrl: KICKSCREW_URL, price: '$20' },
     ];
     const out = attachWatchCapability(input);
     assertEquals(out.length, input.length);
@@ -109,7 +100,7 @@ Deno.test('a forged client-supplied watchCapability is irrelevant — only serve
   // Simulates a hostile client echoing 'refreshable_listing' on a listing
   // whose real productUrl/type make it ineligible. deriveWatchCapability
   // never reads a pre-existing `watchCapability` field at all.
-  withEnv({ FARFETCH3_ENABLED: 'true' }, () => {
+  withEnv({ KICKSCREW_ENABLED: 'true' }, () => {
     const forged = { type: 'retail', productUrl: SERPER_URL, watchCapability: 'refreshable_listing' };
     assertEquals(deriveWatchCapability(forged), 'unsupported');
   });

@@ -491,27 +491,29 @@ Deno.test('INVARIANT 7: 3s enrichment does not gate the first commerce shelf', a
   installFetch([
     { match: isSerper, delayMs: 20, body: {
       shopping: [{
-        title: 'Saint Laurent L01 Leather Motorcycle Jacket',
-        productLink: 'https://www.farfetch.com/shopping/women/saint-laurent-l01-jacket-item-12345.aspx',
-        source: 'Farfetch', price: '$4,500',
-        imageUrl: 'https://cdn.farfetch.test/1.jpg',
+        title: 'Nike Dunk Low Sneaker Enrichdefer',
+        productLink: 'https://www.kickscrew.com/products/dunk-low-enrichdefer',
+        source: 'KicksCrew', price: '$140',
+        imageUrl: 'https://cdn.kickscrew.test/1.jpg',
       }],
     } },
     { match: isBrave, delayMs: 20, body: { web: { results: [] } } },
     { match: isPoshmark, delayMs: 20, body: poshmarkBody(2, 'enr') },
     // Enrichment host — deliberately slow. It must not be called on this path.
-    { match: (u) => u.includes('farfetch3'), delayMs: 3_000, body: {} },
+    { match: (u) => u.includes('kickscrew') && u.includes('rapidapi'), delayMs: 3_000, body: {} },
   ]);
   try {
     const started = Date.now();
-    const result = await getFastCommerceResults(fastInput('moto jacket enrichdefer'));
+    const result = await getFastCommerceResults(fastInput('sneakers enrichdefer', {
+      identification: { item_type: 'sneakers', category: 'footwear', subtype: 'sneakers', primary_color: 'black' },
+    }));
     const elapsed = Date.now() - started;
 
     assert.ok(elapsed < FAST_COMMERCE_DEADLINE_MS, `first shelf waited ${elapsed}ms`);
     assert.ok(result.products.length > 0);
     // Enrichment is offered as a candidate, not performed.
     assert.ok(result.enrichmentCandidates.length > 0, 'no enrichment candidate surfaced');
-    assert.deepEqual(result.enrichmentCandidates[0].retailer, 'farfetch');
+    assert.deepEqual(result.enrichmentCandidates[0].retailer, 'kickscrew');
     assert.ok(result.enrichmentCandidates.length <= MAX_ENRICHMENT_CANDIDATES);
   } finally {
     restoreFetch();
@@ -520,15 +522,19 @@ Deno.test('INVARIANT 7: 3s enrichment does not gate the first commerce shelf', a
 
 Deno.test('enrichment candidates are bounded and sneaker-gated for KicksCrew', () => {
   const pool = [
-    product({ title: 'A', productUrl: 'https://www.farfetch.com/shopping/women/a-item-1.aspx' }),
-    product({ title: 'B', productUrl: 'https://www.farfetch.com/shopping/women/b-item-2.aspx' }),
-    product({ title: 'C', productUrl: 'https://www.farfetch.com/shopping/women/c-item-3.aspx' }),
+    product({ title: 'A', productUrl: 'https://www.kickscrew.com/products/a' }),
+    product({ title: 'B', productUrl: 'https://www.kickscrew.com/products/b' }),
+    product({ title: 'C', productUrl: 'https://www.kickscrew.com/products/c' }),
     product({ title: 'D', productUrl: 'https://www.kickscrew.com/products/aj1' }),
   ];
 
   const apparel = selectEnrichmentCandidates(pool, { identification: garment('moto jacket') });
-  assert.deepEqual(apparel.length, MAX_ENRICHMENT_CANDIDATES, 'cap not applied to a 3-candidate pool');
-  assert.ok(apparel.every((c) => c.retailer === 'farfetch'), 'KicksCrew leaked into an apparel scan');
+  assert.deepEqual(apparel, [], 'KicksCrew leaked into an apparel scan');
+
+  const capped = selectEnrichmentCandidates(pool, {
+    identification: { item_type: 'footwear', subtype: 'sneakers' },
+  });
+  assert.deepEqual(capped.length, MAX_ENRICHMENT_CANDIDATES, 'cap not applied to a 4-candidate pool');
 
   const sneaker = selectEnrichmentCandidates([pool[3]], {
     identification: { item_type: 'footwear', subtype: 'sneakers' },
@@ -539,16 +545,16 @@ Deno.test('enrichment candidates are bounded and sneaker-gated for KicksCrew', (
 
 Deno.test('INVARIANT 10: enrichment merges into the same offer, never duplicates it', async () => {
   const pool = [
-    product({ title: 'Discovered', productUrl: 'https://www.farfetch.com/shopping/women/a-item-1.aspx' }),
+    product({ title: 'Discovered', productUrl: 'https://www.kickscrew.com/products/a' }),
     product({ title: 'Other', productUrl: 'https://shop.test/other' }),
   ];
   installFetch([{ match: () => true, delayMs: 5, body: {} }]);
   try {
     const first = await enrichCommerceOffers(pool, [
-      { productUrl: 'https://www.farfetch.com/shopping/women/a-item-1.aspx', retailer: 'farfetch' },
+      { productUrl: 'https://www.kickscrew.com/products/a', retailer: 'kickscrew' },
     ], { deadlineMs: 300 });
     const second = await enrichCommerceOffers(first.products, [
-      { productUrl: 'https://www.farfetch.com/shopping/women/a-item-1.aspx', retailer: 'farfetch' },
+      { productUrl: 'https://www.kickscrew.com/products/a', retailer: 'kickscrew' },
     ], { deadlineMs: 300 });
 
     // A retry cannot grow the shelf.
@@ -565,8 +571,8 @@ Deno.test('enrichment is bounded to the governed candidate cap', async () => {
   installFetch([{ match: () => true, delayMs: 5, body: {} }]);
   try {
     const many = Array.from({ length: 6 }, (_, i) => ({
-      productUrl: `https://www.farfetch.com/shopping/women/x${i}-item-${i}.aspx`,
-      retailer: 'farfetch' as const,
+      productUrl: `https://www.kickscrew.com/products/x${i}`,
+      retailer: 'kickscrew' as const,
     }));
     const result = await enrichCommerceOffers([], many, { deadlineMs: 300 });
     assert.ok(result.attempted <= MAX_ENRICHMENT_CANDIDATES, `attempted ${result.attempted}`);
@@ -630,7 +636,7 @@ Deno.test('INVARIANT 11: MODE B rejects every image-shaped payload field', async
 });
 
 Deno.test('PRIVACY: no commerce provider receives image data', async () => {
-  for (const file of ['shoppingProvider.ts', 'poshmarkProvider.ts', 'farfetch3Provider.ts', 'kicksCrewProvider.ts']) {
+  for (const file of ['shoppingProvider.ts', 'poshmarkProvider.ts', 'kicksCrewProvider.ts']) {
     let src: string;
     try {
       src = await Deno.readTextFile(new URL(`./${file}`, import.meta.url));
@@ -707,7 +713,6 @@ Deno.test('FLAG OFF: the Phase 3 inline commerce path is untouched', async () =>
   const router = await Deno.readTextFile(new URL('./scanCommerceRouter.ts', import.meta.url));
   // Phase 3 orchestration constants survive for the flag-off path.
   assert.ok(router.includes('GLOBAL_DISCOVERY_DEADLINE_MS'));
-  assert.ok(router.includes('MAX_FARFETCH_ENRICH'));
   assert.ok(router.includes('MAX_KICKSCREW_ENRICH'));
 });
 
