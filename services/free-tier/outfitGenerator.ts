@@ -22,7 +22,7 @@ export type CategoryBucket =
 const BUCKET_KEYWORDS: Array<[CategoryBucket, string[]]> = [
   ['outerwear', ['jacket', 'coat', 'blazer', 'outerwear', 'parka', 'trench', 'cardigan', 'vest', 'anorak', 'windbreaker', 'bomber', 'shacket', 'poncho', 'cape']],
   ['dress', ['dress', 'gown', 'jumpsuit', 'romper', 'playsuit', 'overall']],
-  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank', 'tunic', 'bodysuit', 'henley', 'camisole', 'pullover', 'corset']],
+  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank', 'tunic', 'bodysuit', 'henley', 'camisole', 'pullover', 'corset', 'turtleneck']],
   ['bottom', ['bottom', 'jean', 'pant', 'trouser', 'skirt', 'short', 'chino', 'legging', 'denim', 'capri', 'jogger', 'slacks', 'culotte', 'skort']],
   ['footwear', ['shoe', 'sneaker', 'boot', 'heel', 'loafer', 'sandal', 'footwear', 'trainer', 'oxford', 'brogue', 'pump', 'mule', 'flats', 'espadrille', 'slipper', 'stiletto']],
   ['bag', ['bag', 'tote', 'backpack', 'purse', 'clutch', 'crossbody', 'satchel']],
