@@ -210,16 +210,40 @@ function settleEmptyResult(result: CommerceHydrationResult): CommerceHydrationRe
 }
 
 /**
- * Issue one MODE B commerce request.
+ * Failures worth ONE quiet repeat: the search ran out of time, or the request
+ * never reached the server. A rejected request, a weak query, a denied
+ * permission or a completed empty search would fail the same way again, so
+ * those are left to the customer.
+ */
+const TRANSIENT_COMMERCE_ERRORS: ReadonlySet<string> = new Set(['timeout', 'network_error']);
+
+const AUTO_RETRY_DELAY_MS = 600;
+
+/**
+ * Issue one MODE B commerce request, repeated once after a transient failure.
  *
  * Never throws: a transport failure, timeout, or abort returns an `error`
  * result so the caller can leave the scan successful and offer a retry. This is
  * the contract that keeps a commerce failure from becoming a scan failure.
  *
+ * The repeat reuses the same evidence and is never used for enrichment, after a
+ * cancellation, or when the failure would simply happen again.
+ *
  * `status: 'empty'` is returned only for a search the backend reported as
  * completed-empty (see settleEmptyResult).
  */
 export async function fetchDeferredCommerce(
+  evidence: CommerceHydrationEvidence,
+  options?: { enrich?: boolean; signal?: AbortSignal },
+): Promise<CommerceHydrationResult> {
+  const first = await requestDeferredCommerce(evidence, options);
+  if (options?.enrich || first.status !== 'error'
+    || !TRANSIENT_COMMERCE_ERRORS.has(first.errorType ?? '')) return first;
+  await new Promise((resolve) => setTimeout(resolve, AUTO_RETRY_DELAY_MS));
+  return requestDeferredCommerce(evidence, options);
+}
+
+async function requestDeferredCommerce(
   evidence: CommerceHydrationEvidence,
   options?: { enrich?: boolean; signal?: AbortSignal },
 ): Promise<CommerceHydrationResult> {
@@ -232,6 +256,14 @@ export async function fetchDeferredCommerce(
     external.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
+  // Our own deadline and the caller's cancellation both abort `controller`, and
+  // the SDK reports either one as a returned FunctionsFetchError. Only the
+  // cancellation is final; running out of time is worth another try.
+  const failure = (fallback: string): CommerceHydrationResult => {
+    if (external?.aborted) return { ...EMPTY_RESULT, errorType: 'aborted', retryable: false };
+    return { ...EMPTY_RESULT, errorType: controller.signal.aborted ? 'timeout' : fallback };
+  };
+
   const timeoutId = setTimeout(() => controller.abort(), COMMERCE_INVOKE_TIMEOUT_MS);
   try {
     const { data, error } = await supabase.functions.invoke(EDGE_FN, {
@@ -239,17 +271,11 @@ export async function fetchDeferredCommerce(
       signal: controller.signal,
     });
     if (error) {
-      return { ...EMPTY_RESULT, errorType: 'invoke_error', retryable: true };
+      return failure((error as { name?: string }).name === 'FunctionsFetchError' ? 'network_error' : 'invoke_error');
     }
     return settleEmptyResult(normalizeCommerceHydrationResponse(data));
-  } catch (err) {
-    const aborted = (err as { name?: string } | null)?.name === 'AbortError';
-    return {
-      ...EMPTY_RESULT,
-      errorType: aborted ? 'aborted' : 'network_error',
-      // An abort is a deliberate cancellation, not a condition a retry fixes.
-      retryable: !aborted,
-    };
+  } catch {
+    return failure('network_error');
   } finally {
     clearTimeout(timeoutId);
   }

@@ -176,6 +176,53 @@ test('MODE B abort yields a non-retryable error and no crash', async () => {
   assert.equal(INVOKES.length, 0, 'aborted hydration still hit the network');
 });
 
+// Build 42: one quiet repeat after a transient failure. The SDK RETURNS transport
+// failures as FunctionsFetchError; it does not throw them.
+const FOUND = { data: { status: 'completed', purchaseOptions: [offer('https://a.test/1')], commerce: {} }, error: null };
+const TIMED_OUT = { data: { status: 'completed', purchaseOptions: [], commerce: { errorType: 'timeout' } }, error: null };
+const UNREACHABLE = { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request' } };
+
+test('a shopping timeout or a dropped connection is repeated once and recovers', async () => {
+  for (const failure of [TIMED_OUT, UNREACHABLE]) {
+    reset();
+    RESPONDER = () => (INVOKES.length === 1 ? failure : FOUND);
+    const result = await hydration.fetchDeferredCommerce(EVIDENCE);
+    assert.equal(result.status, 'success');
+    assert.equal(INVOKES.length, 2);
+    assert.deepEqual(INVOKES[1].body, INVOKES[0].body, 'same evidence, nothing rebuilt');
+  }
+});
+
+test('the repeat is bounded to one and stays manually retryable', async () => {
+  reset();
+  RESPONDER = () => TIMED_OUT;
+  const result = await hydration.fetchDeferredCommerce(EVIDENCE);
+  assert.deepEqual([result.status, result.errorType, result.retryable, INVOKES.length], ['error', 'timeout', true, 2]);
+});
+
+test('outcomes that would repeat identically are never repeated', async () => {
+  const body = (errorType) => ({ data: { status: 'completed', purchaseOptions: [], commerce: { errorType } }, error: null });
+  for (const answer of [body('no_results'), body('weak_query'), body('provider_error'),
+    { data: null, error: { name: 'FunctionsHttpError', message: '403' } }]) {
+    reset();
+    RESPONDER = () => answer;
+    await hydration.fetchDeferredCommerce(EVIDENCE);
+    assert.equal(INVOKES.length, 1);
+  }
+  reset();
+  RESPONDER = () => TIMED_OUT;
+  await hydration.fetchDeferredCommerce(EVIDENCE, { enrich: true });
+  assert.equal(INVOKES.length, 1, 'enrichment is optional and is not repeated');
+});
+
+test('a scan superseded during the wait sends nothing more', async () => {
+  reset();
+  const controller = new AbortController();
+  RESPONDER = () => { setTimeout(() => controller.abort(), 50); return TIMED_OUT; };
+  const result = await hydration.fetchDeferredCommerce(EVIDENCE, { signal: controller.signal });
+  assert.deepEqual([result.errorType, result.retryable, INVOKES.length], ['aborted', false, 1]);
+});
+
 test('a malformed offer without a destination is not shown as a purchase option', async () => {
   reset();
   RESPONDER = () => ({
