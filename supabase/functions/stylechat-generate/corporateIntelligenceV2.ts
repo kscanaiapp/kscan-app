@@ -360,6 +360,8 @@ export type CorporateFinalizeInput = {
   failureClass?: string | null;
   registry: MerchantNameRegistry;
   now: Date;
+  /** See ValidateOutputInput.ownedClosetEvidence. Omitted means none. */
+  ownedClosetEvidence?: boolean;
 };
 
 export type CorporateFinalized = {
@@ -401,6 +403,7 @@ export function finalizeCorporateStyleChatText(input: CorporateFinalizeInput): C
       },
     registry: input.registry,
     now: input.now,
+    ownedClosetEvidence: input.ownedClosetEvidence === true,
   });
   // Frozen copy is server-authored and sanitizer-stable (CI-03 test); assert it anyway.
   const text = final.kind === 'model' ? final.text : stripUnsafeModelOutput(final.text);

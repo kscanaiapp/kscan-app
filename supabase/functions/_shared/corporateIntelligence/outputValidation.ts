@@ -231,6 +231,13 @@ export interface ValidateOutputInput {
   registry: MerchantNameRegistry;
   origin: GenerationOrigin;
   now: Date;
+  /**
+   * True only when the server loaded the garment this turn is about, or the
+   * garments it recommends, from the signed-in customer's own Closet. It lets
+   * "it is already in your closet" stand as a statement of fact. It never excuses
+   * a claimed save, purchase or cart change. Omitted means none.
+   */
+  ownedClosetEvidence?: boolean;
 }
 
 // ── Authoritative view (derived ONLY from the validated task, re-checked at `now`) ──
@@ -706,8 +713,13 @@ const SENSITIVE_PHRASE =
 const VERIFIED_OBSERVATION =
   /\b(?:verified|confirmed|certified|guaranteed|definitely|100%)\s+(?:authentic|genuine|real|original|designer|vintage)\b|\bk ?scan (?:has )?(?:verified|confirmed|authenticated|certified) (?:this|that|it|the|your)\b/i;
 
-function checkClaimsAndPrivacy(raw: string, authority: AuthorityView, fail: Fail) {
-  const text = normalizeForScreening(raw);
+// "already in your closet" describes where a garment is; "now" or "saved in your
+// closet" describes something Elise did. Only the first can be a fact.
+const ALREADY_IN_CLOSET = /\b(?:it(?:'s| is)|they(?:'re| are)) (?:already in your closet|in your closet already)\b/gi;
+
+function checkClaimsAndPrivacy(raw: string, authority: AuthorityView, fail: Fail, ownedClosetEvidence: boolean) {
+  const screened = normalizeForScreening(raw);
+  const text = ownedClosetEvidence ? screened.replace(ALREADY_IN_CLOSET, ' ') : screened;
   for (const sentence of splitSentences(text)) {
     // Ownership clauses keep ':' together (a merchant name and its label); action exemptions must not cross it.
     for (const clause of splitClauses(sentence).flatMap((c) => c.split(/\s*:\s*/)).filter(Boolean)) {
@@ -970,7 +982,7 @@ export function validateCorporateOutput(input: ValidateOutputInput): OutputValid
     for (const ref of own.boundMerchants) labelState.merchants.add(ref);
     checkMerchantRecommendations(doc, authority, knownKeys, fail);
     checkCommerceProse(doc, authority, fail);
-    checkClaimsAndPrivacy(doc, authority, fail);
+    checkClaimsAndPrivacy(doc, authority, fail, input.ownedClosetEvidence === true);
   }
 
   const labels: ServerRenderedLabel[] = [...labelState.merchants]

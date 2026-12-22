@@ -332,6 +332,9 @@ function looksStructurallyValid(
   return true;
 }
 
+/** The pieces someone cannot leave the house without. A layer or a belt is added to these. */
+const OUTFIT_CORE_ROLES = new Set(['base', 'bottom', 'one_piece', 'shoe']);
+
 export function buildMultiLooks(input: {
   intent: EliseAdviceIntent;
   shortlist: EliseScoredCandidate[];
@@ -344,13 +347,22 @@ export function buildMultiLooks(input: {
   }
   if (!input.shortlist.length) return [];
 
+  // A look holds three items. Filled by score alone it could be blazer, shirt and
+  // trousers while owned shoes were left out, so the core garments choose first.
+  const inOrder = input.conciergeV1
+    ? [
+      ...input.shortlist.filter((scored) => OUTFIT_CORE_ROLES.has(scored.candidate.layeringRole ?? '')),
+      ...input.shortlist.filter((scored) => !OUTFIT_CORE_ROLES.has(scored.candidate.layeringRole ?? '')),
+    ]
+    : input.shortlist;
+
   const labels = ['casual', 'elevated', 'signature_aligned'] as const;
   const looks: EliseAdviceLook[] = [];
   const used = new Set<string>();
 
   for (let i = 0; i < Math.min(ELISE_ADVICE_LIMITS.multiLookCount, labels.length); i += 1) {
     const picked: EliseScoredCandidate[] = [];
-    for (const scored of input.shortlist) {
+    for (const scored of inOrder) {
       if (used.has(scored.candidate.candidateId) && i > 0) continue;
       if (picked.length >= 3) break;
       if (input.conciergeV1 && !looksStructurallyValid(picked, scored)) continue;
@@ -368,7 +380,7 @@ export function buildMultiLooks(input: {
     // from real evidence stays empty: section 29 is explicit that a Closet
     // which cannot make a conventional outfit must be used honestly rather than
     // padded with a piece the user does not have.
-    for (const scored of input.shortlist) {
+    for (const scored of inOrder) {
       if (picked.length >= 3) break;
       if (picked.some((entry) => entry.candidate.candidateId === scored.candidate.candidateId)) {
         continue;
