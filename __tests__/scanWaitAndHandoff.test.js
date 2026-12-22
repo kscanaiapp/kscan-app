@@ -91,3 +91,19 @@ test('Ask Elise carries the garment the Scanner named, and falls back to its bro
   assert.equal(category({ category: 'footwear' }), 'footwear');
   assert.equal(category({}), null);
 });
+
+test('local outfits and dressing rooms sort a garment by the item it names', () => {
+  const mod = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(read('services/free-tier/outfitGenerator.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { module: mod, exports: mod.exports, require: () => ({}) });
+  const cases = {
+    'low-top sneakers': 'footwear', 'high tops': 'footwear', 'dress shoes': 'footwear', 'cap toe boots': 'footwear',
+    'dress shirt': 'top', 't-shirt': 'top', 'printed tunic': 'top', 'short-sleeve polo shirt': 'top', 'tank top': 'top',
+    'dress pants': 'bottom', 'denim skirt': 'bottom', capris: 'bottom', jeans: 'bottom', shorts: 'bottom',
+    'shirt dress': 'dress', 'dress with belt': 'dress', jumpsuit: 'dress', 'denim jacket': 'outerwear', blazer: 'outerwear',
+    'laptop bag': 'bag', 'top handle bag': 'bag', scarves: 'accessory', 'cuffed beanie': 'accessory', eyewear: 'accessory',
+    unknown: 'other', 'swim trunks': 'other',
+  };
+  for (const [label, bucket] of Object.entries(cases)) assert.equal(mod.exports.bucketForCategory(label), bucket, label);
+});

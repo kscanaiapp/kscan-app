@@ -22,18 +22,40 @@ export type CategoryBucket =
 const BUCKET_KEYWORDS: Array<[CategoryBucket, string[]]> = [
   ['outerwear', ['jacket', 'coat', 'blazer', 'outerwear', 'parka', 'trench', 'cardigan']],
   ['dress', ['dress', 'gown', 'jumpsuit', 'romper']],
-  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank']],
-  ['bottom', ['bottom', 'jean', 'pant', 'trouser', 'skirt', 'short', 'chino', 'legging', 'denim']],
+  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank', 'tunic', 'bodysuit', 'henley', 'camisole']],
+  ['bottom', ['bottom', 'jean', 'pant', 'trouser', 'skirt', 'short', 'chino', 'legging', 'denim', 'capri', 'jogger', 'slacks']],
   ['footwear', ['shoe', 'sneaker', 'boot', 'heel', 'loafer', 'sandal', 'footwear', 'trainer']],
   ['bag', ['bag', 'tote', 'backpack', 'purse', 'clutch', 'crossbody']],
-  ['accessory', ['accessor', 'hat', 'scarf', 'belt', 'jewel', 'watch', 'sunglass', 'cap', 'glove', 'tie']],
+  ['accessory', ['accessor', 'hat', 'scarf', 'belt', 'jewel', 'watch', 'sunglass', 'cap', 'glove', 'tie', 'scarves', 'beanie', 'headwear', 'eyewear']],
 ];
 
+/**
+ * The bucket of the garment a label names. English puts that noun last ("dress
+ * shoes", "laptop bag", "low-top sneakers"), so the last word that is a garment
+ * decides; the words before it only describe. Anything after "with", "in",
+ * "and"... is a detail or a colour, never the garment.
+ */
 export function bucketForCategory(category?: string): CategoryBucket {
   if (!category) return 'other';
-  const lower = category.toLowerCase();
-  for (const [bucket, keywords] of BUCKET_KEYWORDS) {
-    if (keywords.some((k) => lower.includes(k))) return bucket;
+  const words = category
+    .toLowerCase()
+    // "low-top" / "high tops" describe a shoe's height; they are not a top.
+    .replace(/\b(?:low|mid|high|hi)[\s-]tops?\b/g, 'sneaker')
+    .split(/\b(?:with|in|for|and|over|under)\b/)[0]
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  for (const word of words.reverse()) {
+    let best = '';
+    let bucket: CategoryBucket = 'other';
+    for (const [candidate, keywords] of BUCKET_KEYWORDS) {
+      for (const keyword of keywords) {
+        if (keyword.length > best.length && word.includes(keyword)) {
+          best = keyword;
+          bucket = candidate;
+        }
+      }
+    }
+    if (best) return bucket;
   }
   return 'other';
 }

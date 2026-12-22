@@ -231,6 +231,17 @@ async function pumpCommerce({ screen, store, m, edge, expectIds, timeoutMs = 60_
   }
 }
 
+/**
+ * How many of a garment's repeat requests are the app's own single automatic
+ * retry (services/commerceHydration.ts). Only a request that ran out of time or
+ * never reached the server earns one; any other repeat stays a duplicate.
+ */
+function automaticCommerceRetries({ requests, attempts, explicitRetries }) {
+  const repeats = Math.max(0, requests - 1 - explicitRetries);
+  const transient = attempts.filter((a) => a.errorType === 'timeout' || a.outcome === 'injected_network_error').length;
+  return Math.min(repeats, transient, 1 + explicitRetries);
+}
+
 const commerceCalls = (edge) => edge.requests.filter((r) => r.kind === COMMERCE_ONLY
   && r.outcome !== 'injected_network_error' && r.outcome !== 'budget_refused').length;
 
@@ -464,8 +475,12 @@ async function runBatch(ctx, opts, preset = null) {
   // ── integrity findings ───────────────────────────────────────────────────
   const selectedCount = result.items.filter((i) => i.itemState === 'ready').length;
   const requests = commerceCalls(s.edge);
-  if (!switchedActor && requests !== deferredIds.length + commerceRetries.attempted.length) {
-    result.findings.push({ id: 'COMMERCE_REQUEST_COUNT', detail: `${requests} requests for ${deferredIds.length} selected deferred items + ${commerceRetries.attempted.length} explicit retries` });
+  const explicitFor = (item) => (commerceRetries.attempted.includes(item.itemId) ? 1 : 0);
+  const automaticFor = (item) => automaticCommerceRetries({ ...item.commerce, explicitRetries: explicitFor(item) });
+  commerceRetries.automatic = result.items.filter((i) => automaticFor(i) > 0).map((i) => i.itemId);
+  const automaticCount = result.items.reduce((n, i) => n + automaticFor(i), 0);
+  if (!switchedActor && requests !== deferredIds.length + commerceRetries.attempted.length + automaticCount) {
+    result.findings.push({ id: 'COMMERCE_REQUEST_COUNT', detail: `${requests} requests for ${deferredIds.length} selected deferred items + ${commerceRetries.attempted.length} explicit + ${automaticCount} automatic retries` });
   }
   if (commerceRetries.selectedItemRequestsDuringRetry !== 0) {
     result.findings.push({ id: 'GEMINI_ON_COMMERCE_RETRY', detail: String(commerceRetries.selectedItemRequestsDuringRetry) });
@@ -474,7 +489,7 @@ async function runBatch(ctx, opts, preset = null) {
   for (const item of result.items) {
     if (item.selected.sourceImageKeyMatches === false) result.findings.push({ id: 'CANDIDATE_IMAGE_MIXUP', detail: item.itemId });
     if (item.candidateIdentityDrift?.drift) result.findings.push({ id: 'CANDIDATE_IDENTITY_DRIFT', detail: `${item.itemId} ${item.candidateIdentityDrift.detectedFamily}->${item.candidateIdentityDrift.returnedFamily}` });
-    if (item.commerce.requests > 1 + (commerceRetries.attempted.includes(item.itemId) ? 1 : 0)) result.findings.push({ id: 'DUPLICATE_COMMERCE', detail: item.itemId });
+    if (item.commerce.requests > 1 + explicitFor(item) + automaticFor(item)) result.findings.push({ id: 'DUPLICATE_COMMERCE', detail: item.itemId });
     if (item.commerce.echoedCandidateId && item.commerce.echoedCandidateId !== item.itemId) {
       result.findings.push({ id: 'COMMERCE_ECHO_MISMATCH', detail: `${item.itemId} sent ${String(item.itemId).length} chars` });
     }
@@ -650,6 +665,7 @@ module.exports = {
   SELECTED,
   assetOf,
   commerceCalls,
+  automaticCommerceRetries,
   detect,
   detectionEvidence,
   imageById,
