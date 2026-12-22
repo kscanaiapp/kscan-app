@@ -1893,7 +1893,9 @@ export default function App() {
               setStyleChatHandoffContext({
                 source,
                 imageUri: activeResultImageUri,
-                category: meta.category || null,
+                // The garment itself ("denim skirt"), not only its broad group ("dress"):
+                // this is all Elise knows about the piece on her first reply.
+                category: meta.itemType || meta.category || null,
                 color: meta.color || null,
                 silhouette: meta.silhouette || null,
                 material: meta.material || null,

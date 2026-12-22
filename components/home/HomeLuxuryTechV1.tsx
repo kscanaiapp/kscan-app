@@ -297,7 +297,7 @@ export default function HomeLuxuryTechV1() {
             <Text style={styles.heroHeadlineGold}>Style it.</Text>
           </Text>
           <Text style={[styles.heroBody, isRegular && styles.heroBodyRegular]}>
-            Instantly discover style inspiration and shop what you love.
+            Take a photo or choose a screenshot. We’ll identify the piece and show you where to shop it.
           </Text>
           <PrimaryButton
             testID="home-luxury-start-scan"

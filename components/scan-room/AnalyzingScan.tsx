@@ -28,12 +28,20 @@ interface AnalyzingScanProps {
 
 const MIN_DISPLAY_MS = 1500;
 
+/** What to say after waiting this long. Elapsed time only; never claims a stage. */
+const WAIT_MESSAGES = [
+  { afterMs: 0, text: 'This usually takes 10 to 20 seconds.' },
+  { afterMs: 10_000, text: 'Still working on your photo.' },
+  { afterMs: 25_000, text: 'This is taking longer than usual. Thank you for waiting.' },
+] as const;
+
 /**
  * Analyzing Scan state for Scan Room V2.
  *
  * - Light luxury pearl canvas.
  * - Image-first layout with compact honest loading copy.
- * - One stable "Analyzing your look…" message (no fake steps or percentages).
+ * - One stable "Analyzing your look…" message (no fake steps or percentages),
+ *   with a second line that depends only on how long the customer has waited.
  * - Minimum 1.5s display, fast-forwards when `isComplete` becomes true.
  * - Error state with Retry / Retake if analysis fails.
  */
@@ -56,6 +64,14 @@ export function AnalyzingScan({
   const imageHeight = imageWidth * 1.25;
   // Phone inset unchanged; centered at the sheet column width on iPad.
   const cardInset = getCenteredHorizontalInset(screenWidth, undefined, SPACING.xl);
+
+  const [waitMessage, setWaitMessage] = useState<string>(WAIT_MESSAGES[0].text);
+  useEffect(() => {
+    if (hasError || isComplete) return;
+    const timers = WAIT_MESSAGES.slice(1).map(({ afterMs, text }) =>
+      setTimeout(() => setWaitMessage(text), afterMs));
+    return () => timers.forEach(clearTimeout);
+  }, [hasError, isComplete]);
 
   // Fast-forward when complete
   useEffect(() => {
@@ -140,9 +156,9 @@ export function AnalyzingScan({
       <View style={[styles.processingCard, { marginHorizontal: cardInset }]}>
         <ActivityIndicator size="small" color={LUXURY.colors.plum} />
         <Text style={styles.processingTitle}>Analyzing your look…</Text>
-        <View style={styles.analyzingButton}>
-          <Text style={styles.analyzingButtonText}>ANALYZING…</Text>
-        </View>
+        <Text style={styles.waitMessage} accessibilityLiveRegion="polite" testID="analyzing-scan-wait-message">
+          {waitMessage}
+        </Text>
       </View>
     </View>
   );
@@ -185,24 +201,11 @@ const styles = StyleSheet.create({
     fontSize: 20,
     textAlign: 'center',
   },
-  analyzingButton: {
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: LUXURY.colors.gold,
-    backgroundColor: 'transparent',
-    paddingHorizontal: SPACING.xl,
-    paddingVertical: SPACING.sm,
-    minHeight: 40,
-    minWidth: 160,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  analyzingButtonText: {
-    ...LUXURY.typography.caption,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: LUXURY.colors.stone,
-    textTransform: 'uppercase',
+  waitMessage: {
+    ...LUXURY.typography.body,
+    fontSize: 14,
+    textAlign: 'center',
+    color: LUXURY.colors.graphite,
   },
   errorContainer: {
     flex: 1,
