@@ -231,7 +231,7 @@ const SECTION_CHROME = {
     title: 'Recent Scans',
     subtitle: 'SCAN HISTORY & DISCOVERY',
     emptyTitle: 'No Recent Scans Yet',
-    emptyBody: 'Items you scan will appear here.',
+    emptyBody: 'Scan an outfit photo or a screenshot and it will appear here.',
   },
   closet: {
     title: 'Your Closet',

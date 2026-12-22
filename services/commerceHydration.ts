@@ -209,12 +209,24 @@ function settleEmptyResult(result: CommerceHydrationResult): CommerceHydrationRe
   return { ...result, status: 'error', errorType: result.errorType ?? 'not_completed', retryable: true };
 }
 
+const AUTO_RETRY_DELAY_MS = 600;
+
+/** `answered` is true only when the backend finished and reported its own outcome. */
+type CommerceAttempt = { result: CommerceHydrationResult; answered: boolean };
+
 /**
- * Issue one MODE B commerce request.
+ * Issue one MODE B commerce request, repeated at most once.
  *
  * Never throws: a transport failure, timeout, or abort returns an `error`
  * result so the caller can leave the scan successful and offer a retry. This is
  * the contract that keeps a commerce failure from becoming a scan failure.
+ *
+ * Every repeat is a paid product search, so the only failure repeated here is a
+ * timeout the backend itself REPORTED: its provider calls are already cancelled,
+ * so nothing can overlap. When this device gave up waiting or lost the
+ * connection, the first search may still be running (and may still be charged);
+ * that is left to the customer's Retry. A weak query, a denied permission or a
+ * completed empty search would only fail the same way again.
  *
  * `status: 'empty'` is returned only for a search the backend reported as
  * completed-empty (see settleEmptyResult).
@@ -223,14 +235,32 @@ export async function fetchDeferredCommerce(
   evidence: CommerceHydrationEvidence,
   options?: { enrich?: boolean; signal?: AbortSignal },
 ): Promise<CommerceHydrationResult> {
+  const { result: first, answered } = await requestDeferredCommerce(evidence, options);
+  if (options?.enrich || !answered || first.status !== 'error' || first.errorType !== 'timeout') return first;
+  await new Promise((resolve) => setTimeout(resolve, AUTO_RETRY_DELAY_MS));
+  return (await requestDeferredCommerce(evidence, options)).result;
+}
+
+async function requestDeferredCommerce(
+  evidence: CommerceHydrationEvidence,
+  options?: { enrich?: boolean; signal?: AbortSignal },
+): Promise<CommerceAttempt> {
   const controller = new AbortController();
   const external = options?.signal;
   if (external) {
     if (external.aborted) {
-      return { ...EMPTY_RESULT, status: 'error', errorType: 'aborted', retryable: false };
+      return { answered: false, result: { ...EMPTY_RESULT, errorType: 'aborted', retryable: false } };
     }
     external.addEventListener('abort', () => controller.abort(), { once: true });
   }
+
+  // Our own deadline and the caller's cancellation both abort `controller`, and
+  // the SDK reports either one as a returned FunctionsFetchError. Only the
+  // cancellation is final; the customer may retry after running out of time.
+  const failure = (fallback: string): CommerceAttempt => {
+    if (external?.aborted) return { answered: false, result: { ...EMPTY_RESULT, errorType: 'aborted', retryable: false } };
+    return { answered: false, result: { ...EMPTY_RESULT, errorType: controller.signal.aborted ? 'timeout' : fallback } };
+  };
 
   const timeoutId = setTimeout(() => controller.abort(), COMMERCE_INVOKE_TIMEOUT_MS);
   try {
@@ -239,17 +269,11 @@ export async function fetchDeferredCommerce(
       signal: controller.signal,
     });
     if (error) {
-      return { ...EMPTY_RESULT, errorType: 'invoke_error', retryable: true };
+      return failure((error as { name?: string }).name === 'FunctionsFetchError' ? 'network_error' : 'invoke_error');
     }
-    return settleEmptyResult(normalizeCommerceHydrationResponse(data));
-  } catch (err) {
-    const aborted = (err as { name?: string } | null)?.name === 'AbortError';
-    return {
-      ...EMPTY_RESULT,
-      errorType: aborted ? 'aborted' : 'network_error',
-      // An abort is a deliberate cancellation, not a condition a retry fixes.
-      retryable: !aborted,
-    };
+    return { answered: true, result: settleEmptyResult(normalizeCommerceHydrationResponse(data)) };
+  } catch {
+    return failure('network_error');
   } finally {
     clearTimeout(timeoutId);
   }

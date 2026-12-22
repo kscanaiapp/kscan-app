@@ -297,7 +297,7 @@ export default function HomeLuxuryTechV1() {
             <Text style={styles.heroHeadlineGold}>Style it.</Text>
           </Text>
           <Text style={[styles.heroBody, isRegular && styles.heroBodyRegular]}>
-            Instantly discover style inspiration and shop what you love.
+            Take a photo or choose a screenshot. We’ll identify the piece and show you where to shop it.
           </Text>
           <PrimaryButton
             testID="home-luxury-start-scan"
@@ -428,7 +428,7 @@ export default function HomeLuxuryTechV1() {
         <FeatureChip
           icon={<KScanIcon name="visual-search" size={24} variant="standard" />}
           title="VISUAL SEARCH"
-          body="Scan anything. Find it instantly."
+          body="Use a photo or a screenshot."
           onPress={() => router.push('/scan')}
           testID="home-luxury-feature-scan"
           accessibilityLabel="Open Visual Search"

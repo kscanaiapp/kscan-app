@@ -20,20 +20,47 @@ export type CategoryBucket =
   | 'other';
 
 const BUCKET_KEYWORDS: Array<[CategoryBucket, string[]]> = [
-  ['outerwear', ['jacket', 'coat', 'blazer', 'outerwear', 'parka', 'trench', 'cardigan']],
-  ['dress', ['dress', 'gown', 'jumpsuit', 'romper']],
-  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank']],
-  ['bottom', ['bottom', 'jean', 'pant', 'trouser', 'skirt', 'short', 'chino', 'legging', 'denim']],
-  ['footwear', ['shoe', 'sneaker', 'boot', 'heel', 'loafer', 'sandal', 'footwear', 'trainer']],
-  ['bag', ['bag', 'tote', 'backpack', 'purse', 'clutch', 'crossbody']],
-  ['accessory', ['accessor', 'hat', 'scarf', 'belt', 'jewel', 'watch', 'sunglass', 'cap', 'glove', 'tie']],
+  ['outerwear', ['jacket', 'coat', 'blazer', 'outerwear', 'parka', 'trench', 'cardigan', 'vest', 'anorak', 'windbreaker', 'bomber', 'shacket', 'poncho', 'cape']],
+  ['dress', ['dress', 'gown', 'jumpsuit', 'romper', 'playsuit', 'overall']],
+  ['top', ['top', 'shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'knit', 'polo', 'tank', 'tunic', 'bodysuit', 'henley', 'camisole', 'pullover', 'corset']],
+  ['bottom', ['bottom', 'jean', 'pant', 'trouser', 'skirt', 'short', 'chino', 'legging', 'denim', 'capri', 'jogger', 'slacks', 'culotte', 'skort']],
+  ['footwear', ['shoe', 'sneaker', 'boot', 'heel', 'loafer', 'sandal', 'footwear', 'trainer', 'oxford', 'brogue', 'pump', 'mule', 'flats', 'espadrille', 'slipper', 'stiletto']],
+  ['bag', ['bag', 'tote', 'backpack', 'purse', 'clutch', 'crossbody', 'satchel']],
+  ['accessory', ['accessor', 'hat', 'scarf', 'belt', 'jewel', 'watch', 'sunglass', 'cap', 'glove', 'tie', 'scarves', 'beanie', 'headwear', 'eyewear', 'necklace', 'bracelet', 'earring', 'glasses', 'wallet', 'brooch', 'cufflink', 'sock', 'headband', 'beret', 'suspenders']],
 ];
 
+/**
+ * The bucket of the garment a label names. English puts that noun last ("dress
+ * shoes", "laptop bag", "low-top sneakers"), so the last word that is a garment
+ * decides; the words before it only describe. Anything after "with", "in",
+ * "and"... is a detail or a colour, never the garment.
+ */
 export function bucketForCategory(category?: string): CategoryBucket {
   if (!category) return 'other';
-  const lower = category.toLowerCase();
-  for (const [bucket, keywords] of BUCKET_KEYWORDS) {
-    if (keywords.some((k) => lower.includes(k))) return bucket;
+  const words = category
+    .toLowerCase()
+    // "low-top" / "high tops" describe a shoe's height; they are not a top.
+    .replace(/\b(?:low|mid|high|hi)[\s-]tops?\b/g, 'sneaker')
+    .replace(/\bbutton[\s-](?:down|up)s?\b/g, 'shirt')
+    .replace(/\b(?:quarter|half)[\s-]zips?\b/g, 'sweater')
+    .replace(/\btie[\s-]dyed?\b/g, '')
+    .split(/\b(?:with|in|for|and|over|under)\b/)[0]
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  for (const word of words.reverse()) {
+    let best = '';
+    let bucket: CategoryBucket = 'other';
+    for (const [candidate, keywords] of BUCKET_KEYWORDS) {
+      for (const keyword of keywords) {
+        if (keyword.length > best.length && word.includes(keyword)) {
+          best = keyword;
+          bucket = candidate;
+        }
+      }
+    }
+    if (best) return bucket;
+    // Whole words only: "ring" is also inside "string" and "herringbone".
+    if (word === 'ring' || word === 'rings') return 'accessory';
   }
   return 'other';
 }

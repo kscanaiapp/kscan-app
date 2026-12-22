@@ -364,7 +364,8 @@ test('a first-attempt commerce timeout is retried once, without a selected-item 
   assert.equal(r.aborted, null);
   assert.deepEqual(r.summary.findings, [], JSON.stringify(r.summary.findings));
   const flow = r.results[0];
-  assert.deepEqual(flow.commerce.retries.attempted.length, 1, 'exactly the one timed-out garment is retried');
+  assert.equal(flow.commerce.retries.automatic.length, 1, 'exactly the one timed-out garment is retried, by the app itself');
+  assert.equal(flow.commerce.retries.attempted.length, 0, 'the customer never has to press Retry');
   assert.equal(flow.commerce.retries.selectedItemRequestsDuringRetry, 0, 'a commerce retry must not re-spend identification');
   const retried = flow.items.filter((i) => i.commerce.attempts.length === 2);
   assert.equal(retried.length, 1);
@@ -374,6 +375,17 @@ test('a first-attempt commerce timeout is retried once, without a selected-item 
   assert.equal(flow.items.every((i) => i.commerce.uiStatus === 'success'), true);
   assert.equal(r.summary.requests.commerceOnly, 3, 'two garments + one retry');
   fs.rmSync(out, { recursive: true, force: true });
+});
+
+test('only a timeout the backend reported earns an automatic retry; any other repeat is still a duplicate', () => {
+  const { automaticCommerceRetries } = require(path.join(KIT, 'lib', 'phases.js'));
+  const count = (attempts, explicitRetries = 0) =>
+    automaticCommerceRetries({ requests: attempts.length, attempts: attempts.map((errorType) => ({ errorType })), explicitRetries });
+  assert.equal(count(['timeout', null]), 1);
+  assert.equal(count(['no_results', null]), 0);
+  assert.equal(count([null, null]), 0);
+  assert.equal(count(['timeout', 'timeout', null]), 1, 'never more than one per dispatch');
+  assert.equal(count(['timeout', 'timeout', null], 1), 1);
 });
 
 // ── Paired commerce replay: selects exactly the garments that timed out, spends no Gemini ──

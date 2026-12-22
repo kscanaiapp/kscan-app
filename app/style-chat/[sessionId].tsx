@@ -513,7 +513,7 @@ export default function StyleChatSessionScreen() {
     <View testID="style-chat-empty-state" style={styles.centred}>
       <Text style={styles.emptyTitle}>Meet {stylistDisplayName}</Text>
       <Text style={styles.emptyText}>
-        Your personal AI stylist, built around the clothes you already own.
+        Ask what to wear, how to style a piece, or what goes with something you scanned. Pieces in your Closet make the advice more personal.
       </Text>
     </View>
   );
