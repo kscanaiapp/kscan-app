@@ -72,7 +72,11 @@ Deno.test('CI-06 report: offline measurements meet their proposed thresholds; un
   assert.ok(evidence.g1.variants >= 500);
   assert.equal(evidence.g1.falseAccepts, 0);
   assert.equal(evidence.g3.changedByInjectedFields, 0);
-  assert.deepEqual(evidence.g6, { callGeminiSites: 3, sharedSystemTextBodies: 2, fallbackModelWired: false, finalizerAtPersistence: true, finalizerOnDisplayedText: true, deterministicReturnsThroughFinalizer: 3 });
+  assert.deepEqual(evidence.g6, { callGeminiSites: 3, sharedSystemTextBodies: 2, fallbackModelUnmapped: false, finalizerAtPersistence: true, finalizerOnDisplayedText: true, deterministicReturnsThroughFinalizer: 3 });
+  // Negative control: the same wiring without its validator origin must fail the gate.
+  const unmapped = measureG6(index.replace(": 'fallback_model';", ": 'primary_provider_retry';"));
+  assert.equal(unmapped.fallbackModelUnmapped, true);
+  assert.equal(buildGateReport({ ...evidence, g6: unmapped }).find((r) => r.id === 'G6')?.status, 'FAIL');
   const report = buildGateReport(evidence);
   const by = Object.fromEntries(report.map((r) => [r.id, r.status]));
   for (const id of ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G11', 'G12']) assert.equal(by[id], 'PASS', id);

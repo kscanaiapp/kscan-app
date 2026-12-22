@@ -32,7 +32,6 @@ import { parseGenderStylingContext, buildGenderStylingContextBlock } from './gen
 import {
   resolveStylistDisplayName,
   buildStylistPersonaBlock,
-  SAFE_DEFAULT_STYLIST_NAME,
 } from './stylistIdentity.ts';
 import {
   parseActiveContext,
@@ -56,6 +55,7 @@ import {
   isRetryableFailureClass,
   shouldRetryTextProviderError,
 } from './eliseProviderRetry.ts';
+import { withThinkingLevel } from '../_shared/geminiThinking.ts';
 import { validateEliseGenerationOutput } from './eliseOutputValidation.ts';
 import {
   buildEliseGroundingPackage,
@@ -233,7 +233,13 @@ const MAX_RESPONSE_CHARS   = 1000;
 // 512-token cap produced empty visible candidates (live probe finding).
 const MAX_OUTPUT_TOKENS    = 2048;
 const MAX_MEMORY_CHARS     = 500;
-const MAX_RECENT_MESSAGES        = 6;
+// Six user/assistant exchanges. Three was short enough that a customer's budget,
+// occasion or rejected suggestion fell out of the conversation while still relevant.
+const MAX_RECENT_MESSAGES        = 12;
+// Only the newest three exchanges are sent whole. Older replies are shortened; what
+// the customer said is not. See selectRecentModelContextMessages.
+const FULL_RECENT_MESSAGES       = 6;
+const OLDER_REPLY_CHARS          = 240;
 const GREETING_HISTORY_BUFFER    = 3;
 const GEMINI_TIMEOUT_MS          = 12_000;
 const GEMINI_API_BASE      = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -634,16 +640,17 @@ async function callGemini(
   // Logging label only — includes 'initial', 'retry', and `${base}-provider-retry`.
   attempt: string,
   modelName: string,
+  timeoutMs: number = GEMINI_TIMEOUT_MS,
 ): Promise<GeminiCallResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), Math.min(GEMINI_TIMEOUT_MS, timeoutMs));
   const callStartedAt = Date.now();
 
   try {
     const geminiRes = await fetch(geminiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(geminiBody),
+      body: JSON.stringify(withThinkingLevel(geminiBody, modelName, readTrimmedEnv('STYLECHAT_GEMINI_THINKING_LEVEL'))),
       signal: controller.signal,
     });
 
@@ -2110,27 +2117,26 @@ Deno.serve(async (req) => {
   // migration's column default) means "not a deliberate choice," so the
   // canonical name for avatar_id is resolved instead — the same precedence
   // constants/stylistIdentity.ts's normalizeStylistIdentity applies client-side.
-  let stylistDisplayName = SAFE_DEFAULT_STYLIST_NAME;
-  try {
-    const { data: stylistPrefsRow } = await userClient
-      .from('user_stylist_preferences')
-      .select('display_name, display_name_customized, avatar_id')
-      .eq('user_id', userId)
-      .maybeSingle();
-    stylistDisplayName = resolveStylistDisplayName(
-      stylistPrefsRow?.display_name_customized === true ? stylistPrefsRow.display_name : null,
-      stylistPrefsRow?.avatar_id,
-    );
-  } catch {
-    // Fail open: the persona block still renders with the safe default name.
-  }
+  const loadStylistPrefsRow = async () => {
+    try {
+      const { data } = await userClient
+        .from('user_stylist_preferences')
+        .select('display_name, display_name_customized, avatar_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      return data;
+    } catch {
+      // Fail open: the persona block still renders with the safe default name.
+      return null;
+    }
+  };
 
   // Fetch the recent message window plus a small greeting buffer. Greetings are
   // persisted as assistant rows but must not consume model-context slots, so we
   // filter them out after fetch and keep the newest MAX_RECENT_MESSAGES genuine
   // messages. The buffer tolerates unexpected legacy duplicates without an
   // unbounded history read.
-  const { data: recentMsgs } = await userClient
+  const loadRecentMessages = async () => await userClient
     .from('style_chat_messages')
     .select('sender, content, ui_blocks')
     .eq('session_id', sessionId)
@@ -2139,22 +2145,101 @@ Deno.serve(async (req) => {
     .order('created_at', { ascending: false })
     .limit(MAX_RECENT_MESSAGES + GREETING_HISTORY_BUFFER);
 
-  const historyMessages = selectRecentModelContextMessages(
-    (recentMsgs ?? []) as ContextMessageRow[],
-    MAX_RECENT_MESSAGES,
-  );
-
   // Fetch compact style signals for memory text.
-  const [itemsResult, reactionsResult] = await Promise.allSettled([
+  //
+  // Both reads are scoped to THIS customer. Row security alone also admits the
+  // items of rooms shared WITH them and every participant's reactions, so an
+  // unscoped read described other people's taste as theirs. Newest first, so a
+  // large collection is represented by what the customer is choosing now.
+  const loadStyleSignals = () => Promise.allSettled([
     userClient
       .from('dressing_room_items')
-      .select('brand, category, price_amount, source_type, snapshot_payload')
+      .select('brand, category, price_amount, source_type, snapshot_payload, dressing_rooms!inner(user_id)')
+      .eq('dressing_rooms.user_id', userId)
+      .order('created_at', { ascending: false })
       .limit(100),
     userClient
       .from('dressing_room_item_reactions')
       .select('reaction_type, item_id')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
       .limit(100),
   ]);
+
+  // ── Build 34 / Track B / Phase B5 — server-derived Signature Style (FREE) ───
+  // ADDITIVE to the client-fed block above, never a replacement: the client-fed
+  // feedback-signal context (Phase 2) and this server-derived wardrobe-evidence
+  // context (Track B) are two independent, differently-sourced signals.
+  //
+  // ENTITLEMENT: SIGNATURE_STYLE_ENTITLEMENT=FREE (Build 34 owner authority).
+  // Signature Style is part of the free K Scan AI product, so it is resolved
+  // for EVERY authenticated actor and is deliberately NOT nested inside the K+
+  // answer read below. The two are separate decisions that happen to need
+  // the same flag: `hasActiveKPlusForWardrobeContext` continues to gate the K+
+  // Wardrobe Concierge sources and census below, and nothing about those moved.
+  //
+  // Removing the entitlement requirement did NOT remove authorization. The RPC
+  // is zero-argument and SECURITY DEFINER over `auth.uid()` alone
+  // (20260915214857_signature_style_free_entitlement.sql), so it derives one
+  // actor's profile from that same actor's own Closet rows and can neither be
+  // pointed at another user nor be fed a client-authored payload. A signed-out
+  // request never reaches here at all.
+  const loadWardrobeKPlus = async (): Promise<boolean> => {
+    let hasActiveKPlusForWardrobeContext = false;
+    if (!config.flags.closetWardrobeContextV1) return hasActiveKPlusForWardrobeContext;
+    try {
+      const { data: kPlusActive } = await userClient.rpc('has_active_k_plus', {});
+      hasActiveKPlusForWardrobeContext = kPlusActive === true;
+    } catch {
+      // Fail closed on the entitlement check itself: an error here must never
+      // silently grant premium wardrobe context. (K+ Wardrobe Concierge only —
+      // Signature Style below does not consult this answer.)
+      hasActiveKPlusForWardrobeContext = false;
+    }
+    return hasActiveKPlusForWardrobeContext;
+  };
+  const loadServerSignatureStyleProfile = async (): Promise<
+    Awaited<ReturnType<typeof getOrRecomputeSignatureStyleProfile>>['profile']
+  > => {
+    if (!config.flags.closetWardrobeContextV1) return null;
+    try {
+      const profileResult = await getOrRecomputeSignatureStyleProfile({ supabase: userClient });
+      return profileResult.ok && profileResult.profile ? profileResult.profile : null;
+    } catch {
+      // Context-unavailable is not a chat failure (section R): fall back to
+      // Base Elise silently, never fabricate a profile.
+      return null;
+    }
+  };
+
+  // These reads do not depend on one another, so they run together: the reply
+  // waits for the slowest one instead of for the sum of all of them. The message
+  // read keeps its previous failure behaviour; every other loader fails safe.
+  const [
+    stylistPrefsRow,
+    { data: recentMsgs },
+    [itemsResult, reactionsResult],
+    hasActiveKPlusForWardrobeContext,
+    serverSignatureStyleProfile,
+  ] = await Promise.all([
+    loadStylistPrefsRow(),
+    loadRecentMessages(),
+    loadStyleSignals(),
+    loadWardrobeKPlus(),
+    loadServerSignatureStyleProfile(),
+  ]);
+  const serverSignatureStyleAvailable = serverSignatureStyleProfile !== null;
+
+  const stylistDisplayName = resolveStylistDisplayName(
+    stylistPrefsRow?.display_name_customized === true ? stylistPrefsRow.display_name : null,
+    stylistPrefsRow?.avatar_id,
+  );
+
+  const historyMessages = selectRecentModelContextMessages(
+    (recentMsgs ?? []) as ContextMessageRow[],
+    MAX_RECENT_MESSAGES,
+    { fullCount: FULL_RECENT_MESSAGES, olderReplyChars: OLDER_REPLY_CHARS },
+  );
 
   const items     = itemsResult.status     === 'fulfilled' ? (itemsResult.value.data     ?? []) : [];
   const reactions = reactionsResult.status === 'fulfilled' ? (reactionsResult.value.data ?? []) : [];
@@ -2270,49 +2355,7 @@ Deno.serve(async (req) => {
   const systemTextWithStylistName =
     `${systemTextWithGenderContext}\n\n${buildStylistPersonaBlock(stylistDisplayName)}`;
 
-  // ── Build 34 / Track B / Phase B5 — server-derived Signature Style (FREE) ───
-  // ADDITIVE to the client-fed block above, never a replacement: the client-fed
-  // feedback-signal context (Phase 2) and this server-derived wardrobe-evidence
-  // context (Track B) are two independent, differently-sourced signals.
-  //
-  // ENTITLEMENT: SIGNATURE_STYLE_ENTITLEMENT=FREE (Build 34 owner authority).
-  // Signature Style is part of the free K Scan AI product, so it is resolved
-  // for EVERY authenticated actor and is deliberately NOT nested inside the K+
-  // answer read just above. The two are separate decisions that happen to need
-  // the same flag: `hasActiveKPlusForWardrobeContext` continues to gate the K+
-  // Wardrobe Concierge sources and census below, and nothing about those moved.
-  //
-  // Removing the entitlement requirement did NOT remove authorization. The RPC
-  // is zero-argument and SECURITY DEFINER over `auth.uid()` alone
-  // (20260915214857_signature_style_free_entitlement.sql), so it derives one
-  // actor's profile from that same actor's own Closet rows and can neither be
-  // pointed at another user nor be fed a client-authored payload. A signed-out
-  // request never reaches here at all.
-  let hasActiveKPlusForWardrobeContext = false;
-  let serverSignatureStyleProfile: Awaited<ReturnType<typeof getOrRecomputeSignatureStyleProfile>>['profile'] = null;
-  let serverSignatureStyleAvailable = false;
-  if (config.flags.closetWardrobeContextV1) {
-    try {
-      const { data: kPlusActive } = await userClient.rpc('has_active_k_plus', {});
-      hasActiveKPlusForWardrobeContext = kPlusActive === true;
-    } catch {
-      // Fail closed on the entitlement check itself: an error here must never
-      // silently grant premium wardrobe context. (K+ Wardrobe Concierge only —
-      // Signature Style below does not consult this answer.)
-      hasActiveKPlusForWardrobeContext = false;
-    }
-    try {
-      const profileResult = await getOrRecomputeSignatureStyleProfile({ supabase: userClient });
-      if (profileResult.ok && profileResult.profile) {
-        serverSignatureStyleProfile = profileResult.profile;
-        serverSignatureStyleAvailable = true;
-      }
-    } catch {
-      // Context-unavailable is not a chat failure (section R): fall back to
-      // Base Elise silently, never fabricate a profile.
-      serverSignatureStyleProfile = null;
-    }
-  }
+  // Server-derived Signature Style block (FREE); loaded in step 6 above.
   // buildServerSignatureStyleProfileBlock is total and returns null for any profile
   // it cannot safely render (see its own contract note). Branch on the BLOCK,
   // not on a field of the payload: interpolating the function's result
@@ -2976,7 +3019,10 @@ Deno.serve(async (req) => {
 
   // ── 8. Call Gemini ────────────────────────────────────────────────────────────
 
-  const geminiUrl    = buildGeminiUrl(modelName, geminiKey);
+  // The model that actually serves this turn. The governed provider retry may move
+  // it to the approved fallback; everything after that point reports the truth.
+  let servedModel    = modelName;
+  const providerUrl  = (model: string) => buildGeminiUrl(model, geminiKey);
 
   let assistantText  = '';
   let tokenEstimate  = 0;
@@ -3009,7 +3055,7 @@ Deno.serve(async (req) => {
     ciV2Finalized = result;
     console.log('[stylechat-generate] ci_v2 %s', JSON.stringify(corporateTelemetry({
       flag: ciV2Flag, prepared: ciV2Prepared, finalized: result, registrySource: ciV2RegistrySource,
-      usage: ciV2Usage, model: modelName, providerRetries: providerRetryCount,
+      usage: ciV2Usage, model: servedModel, providerRetries: providerRetryCount,
       passes: ciV2Passes, elapsedMs: Date.now() - ciV2StartedAt,
     })));
     return result;
@@ -3046,29 +3092,37 @@ Deno.serve(async (req) => {
     attemptLabel: string,
   ): Promise<Awaited<ReturnType<typeof callGemini>>> {
     try {
-      return await callGemini(geminiUrl, body, attemptLabel, modelName);
+      return await callGemini(providerUrl(servedModel), body, attemptLabel, servedModel);
     } catch (error) {
       const failureClass = classifyTextProviderError(error);
       stableErrorClass = failureClass;
       const retryAfterSeconds = failureClass === 'RATE_LIMIT' ? 1 : null;
+      const remainingBudgetMs = 20_000 - (Date.now() - startedAt);
       const shouldRetry = shouldRetryTextProviderError({
         failureClass,
         retryCount: providerRetryCount,
         retryEnabled: config.flags.generationRetryV1,
         retryAfterSeconds,
-        remainingBudgetMs: 20_000 - (Date.now() - startedAt),
+        remainingBudgetMs,
       });
       if (!shouldRetry) throw error;
       providerRetryCount += 1;
       wasRetried = true;
-      return await callGemini(geminiUrl, body, `${attemptLabel}-provider-retry`, modelName);
+      // Same body, so the same prompt, context, consent and output validation: only
+      // the approved model changes. A primary that just timed out or reported itself
+      // busy is the worst candidate for the second attempt.
+      servedModel = config.fallbackModelName;
+      return await callGemini(
+        providerUrl(servedModel), body, `${attemptLabel}-provider-retry`, servedModel, remainingBudgetMs,
+      );
     }
   }
 
   try {
     const initial = await callGeminiWithOptionalRetry(geminiBody, 'initial');
     assistantText = initial.text;
-    ciV2Origin = providerRetryCount > 0 ? 'primary_provider_retry' : 'primary_initial';
+    ciV2Origin = providerRetryCount === 0 ? 'primary_initial'
+      : servedModel === modelName ? 'primary_provider_retry' : 'fallback_model';
     ciV2FinishReason = initial.finishReason;
     ciV2RecordUsage(initial.usage);
     tokenEstimate = initial.tokenEstimate;
@@ -3103,7 +3157,7 @@ Deno.serve(async (req) => {
       const retryBody = buildGeminiBody(geminiSystemText, buildRetryTurns(geminiTurns));
 
       try {
-        const retry = await callGemini(geminiUrl, retryBody, 'retry', modelName);
+        const retry = await callGemini(providerUrl(servedModel), retryBody, 'retry', servedModel);
         ciV2RecordUsage(retry.usage);
         const retryIncompleteReason = incompleteReasonFor(
           retry.text,
@@ -3145,7 +3199,7 @@ Deno.serve(async (req) => {
             retryIncompleteReason,
             retry.text.length,
             retry.finishReason || 'none',
-            modelName,
+            servedModel,
             Date.now() - startedAt,
           );
         } else {
@@ -3179,7 +3233,7 @@ Deno.serve(async (req) => {
             incompleteReason,
             initial.text.length,
             initial.finishReason || 'none',
-            modelName,
+            servedModel,
             Date.now() - startedAt,
           );
         } else {
@@ -3199,7 +3253,7 @@ Deno.serve(async (req) => {
       if (usedFallback) {
         console.warn(
           '[stylechat-generate] fallback_after_retry model=%s elapsedMs=%d',
-          modelName,
+          servedModel,
           Date.now() - startedAt,
         );
       }
@@ -3226,7 +3280,7 @@ Deno.serve(async (req) => {
       message: {
         sender: 'assistant',
         content: ciV2FallbackText(),
-        model: modelName,
+        model: servedModel,
         tokenEstimate: 0,
       },
       usage: { messagesUsed, messagesLimit, resetAt },
@@ -3293,7 +3347,7 @@ Deno.serve(async (req) => {
     whyThisWorks  = undefined;
     console.warn(
       '[stylechat-generate] empty_final_text_fallback model=%s elapsedMs=%d',
-      modelName,
+      servedModel,
       elapsedMs,
     );
   }
@@ -3378,7 +3432,7 @@ Deno.serve(async (req) => {
         message: {
           sender: 'assistant',
           content: ciV2FallbackText(),
-          model: modelName,
+          model: servedModel,
           tokenEstimate: 0,
         },
         usage: { messagesUsed, messagesLimit, resetAt },
@@ -3393,7 +3447,7 @@ Deno.serve(async (req) => {
       sessionId,
       sourceMessageId: generationIdentity.sourceMessageId,
       content: assistantText,
-      model: modelName,
+      model: servedModel,
       tokenEstimate: usedFallback ? 0 : Math.max(1, Math.ceil(assistantText.length / 4)),
     });
     if (persisted) {
@@ -3429,7 +3483,7 @@ Deno.serve(async (req) => {
     '[stylechat-generate] ok uid=%s session=%s model=%s memoryChars=%d historyMsgs=%d responseChars=%d tokens=%d retried=%s fallback=%s elapsedMs=%d',
     userId.slice(0, 8),
     sessionId.slice(0, 8),
-    modelName,
+    servedModel,
     memoryText.length,
     historyMessages.length,
     assistantText.length,
@@ -3443,7 +3497,7 @@ Deno.serve(async (req) => {
     operationType: generationIdentity.operationType,
     actorHash,
     provider: 'google',
-    model: modelName,
+    model: servedModel,
     latencyMs: elapsedMs,
     generationLatencyMs: elapsedMs,
     retryCount: wasRetried ? Math.max(1, providerRetryCount) : 0,
@@ -3638,7 +3692,7 @@ Deno.serve(async (req) => {
   } = {
     sender: 'assistant',
     content: assistantTextSafe,
-    model: modelName,
+    model: servedModel,
     tokenEstimate: finalTokenEstimate,
   };
 

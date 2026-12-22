@@ -52,11 +52,8 @@ const COLOR_FAMILIES: Record<string, string> = {
  * deliberately NOT an attempt to solve the section 24 limitations (silhouette,
  * formality, season, occasion), which stay out of scope for this train.
  *
- * Matching is substring-based on a lowercased token, so singular and plural
- * both hit ("loafer" and "loafers" alike) and compounds resolve ("penny
- * loafer", "chelsea boot"). Order matters only where one key is a substring of
- * another, and the loop below returns the first hit -- so the more specific
- * word must come first. `tshirt`/`t-shirt` precede `shirt` for that reason.
+ * Matching is by word ending, last garment word first; see layeringRoleOf. Order
+ * in this table does not matter: the longest matching token wins.
  */
 const LAYERING_BY_CATEGORY: Record<string, string> = {
   // Outerwear
@@ -69,6 +66,9 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   windbreaker: 'outer',
   bomber: 'outer',
   peacoat: 'outer',
+  shacket: 'outer',
+  poncho: 'outer',
+  cape: 'outer',
   // Mid layers
   sweater: 'mid',
   hoodie: 'mid',
@@ -78,8 +78,8 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   jumper: 'mid',
   fleece: 'mid',
   vest: 'mid',
-  // Base layers. `tshirt` and `t-shirt` come before `shirt`, which is a
-  // substring of neither but would otherwise be reached first for "t shirt".
+  waistcoat: 'mid',
+  // Base layers.
   tshirt: 'base',
   't-shirt': 'base',
   turtleneck: 'base',
@@ -89,6 +89,10 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   tee: 'base',
   tank: 'base',
   camisole: 'base',
+  tunic: 'base',
+  bodysuit: 'base',
+  henley: 'base',
+  corset: 'base',
   polo: 'base',
   // One-piece
   dress: 'one_piece',
@@ -96,6 +100,7 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   jumpsuit: 'one_piece',
   romper: 'one_piece',
   overall: 'one_piece',
+  playsuit: 'one_piece',
   // Bottoms
   pants: 'bottom',
   trousers: 'bottom',
@@ -105,6 +110,10 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   chino: 'bottom',
   legging: 'bottom',
   joggers: 'bottom',
+  jogger: 'bottom',
+  slacks: 'bottom',
+  culottes: 'bottom',
+  skort: 'bottom',
   // Footwear
   shoes: 'shoe',
   sneakers: 'shoe',
@@ -121,11 +130,19 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   // into `shoe`. That is the one thing this repair must not do: a wrong role
   // is worse than no role, because the guardrails act on it. A genuine derby
   // shoe still resolves through "oxford"/"brogue"/"shoes" in practice.
+  // Singular forms. The Scanner names one garment ("low-top sneaker").
+  shoe: 'shoe',
+  sneaker: 'shoe',
+  boot: 'shoe',
+  bootie: 'shoe',
+  heel: 'shoe',
   sandal: 'shoe',
   pump: 'shoe',
   mule: 'shoe',
   espadrille: 'shoe',
   flats: 'shoe',
+  slipper: 'shoe',
+  stiletto: 'shoe',
   // Accessories
   bag: 'accessory',
   purse: 'accessory',
@@ -144,7 +161,28 @@ const LAYERING_BY_CATEGORY: Record<string, string> = {
   necklace: 'accessory',
   bracelet: 'accessory',
   earring: 'accessory',
-  sunglasses: 'accessory',
+  glasses: 'accessory',
+  tie: 'accessory',
+  satchel: 'accessory',
+  wallet: 'accessory',
+  brooch: 'accessory',
+  cufflink: 'accessory',
+  sock: 'accessory',
+  headband: 'accessory',
+  beret: 'accessory',
+  suspenders: 'accessory',
+};
+
+/** Broad words that say which slot, not which garment. Used only when nothing specific matched. */
+const LAYERING_BY_BROAD_CATEGORY: Record<string, string> = {
+  outerwear: 'outer',
+  bottoms: 'bottom',
+  footwear: 'shoe',
+  accessory: 'accessory',
+  accessories: 'accessory',
+  headwear: 'accessory',
+  eyewear: 'accessory',
+  jewelry: 'accessory',
 };
 
 function asString(value: unknown): string | null {
@@ -188,12 +226,51 @@ export function inferColorFamilies(colors: string[]): string[] {
   return [...families].slice(0, 6);
 }
 
-export function inferLayeringRole(category: string | null, subcategory: string | null): string | null {
-  const keys = [lower(category), lower(subcategory)].filter(Boolean);
-  for (const key of keys) {
-    for (const [token, role] of Object.entries(LAYERING_BY_CATEGORY)) {
-      if (key.includes(token)) return role;
+/**
+ * The role of the garment a phrase NAMES. English puts that noun last ("dress
+ * shoes", "shirt dress", "low-top sneaker", "laptop bag"), so the last word that
+ * is a garment decides; the words before it only describe. Anything after "with",
+ * "in", "and"... is a detail or a colour, never the garment.
+ */
+function layeringRoleOf(phrase: string): string | null {
+  const words = phrase
+    // "low-top" / "high top" describe a shoe's height; they are not a top.
+    .replace(/\b(?:low|mid|high|hi)[\s-]tops?\b/g, 'sneaker')
+    .replace(/\bbaseball caps?\b/g, 'hat')
+    .replace(/\bbutton[\s-](?:down|up)s?\b/g, 'shirt')
+    .replace(/\b(?:quarter|half)[\s-]zips?\b/g, 'sweater')
+    .replace(/\btie[\s-]dyed?\b/g, '')
+    .split(/\b(?:with|in|for|and|over|under)\b/)[0]
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  for (const word of words.reverse()) {
+    let best = '';
+    for (const token of Object.keys(LAYERING_BY_CATEGORY)) {
+      // Compounds end in their garment ("overcoat", "sweatpants", "handbag").
+      // The longest match wins: "sweatshirt" is a sweatshirt, not a shirt.
+      if (token.length > best.length &&
+        [token, `${token}s`, `${token}es`].some((form) => word.endsWith(form))) best = token;
     }
+    if (best) return LAYERING_BY_CATEGORY[best];
+    // Whole words only: "ring" also ends "string".
+    if (word === 'scarves' || word === 'ring' || word === 'rings') return 'accessory';
+  }
+  return null;
+}
+
+/**
+ * The more specific label decides. The Scanner files a denim skirt under "dress"
+ * and a hoodie under "top"; the subtype is the garment itself.
+ */
+export function inferLayeringRole(category: string | null, subcategory: string | null): string | null {
+  const keys = [lower(subcategory), lower(category)].filter(Boolean);
+  for (const key of keys) {
+    const role = layeringRoleOf(key);
+    if (role) return role;
+  }
+  for (const key of keys) {
+    const role = LAYERING_BY_BROAD_CATEGORY[key.trim()];
+    if (role) return role;
   }
   return null;
 }
