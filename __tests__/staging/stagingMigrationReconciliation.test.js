@@ -525,7 +525,7 @@ test('production carries only explicit governed reconciliation authority', async
 
   const staging = loadLedgerReconciliation(STAGING_REF);
   assert.ok(staging.reconciled.length > 0, 'staging authority must be populated');
-  assert.deepEqual(staging.knownPending.map((entry) => entry.localVersion), ['20261015214749', '20261016001500', '20261029125521', '20261029184000', '20261031162813', '20261102125053', '20261103011431', '20261103030000', '20261104193023', '20261104220528', '20261104233754', '20261202052900', '20261202052906', '20261221190000', '20261221190500'], 'Staging must declare only the explicit pending migration identities');
+  assert.deepEqual(staging.knownPending.map((entry) => entry.localVersion), ['20261015214749', '20261016001500', '20261029125521', '20261029184000', '20261031162813', '20261102125053', '20261103011431', '20261103030000', '20261104193023', '20261104220528', '20261104233754', '20261202052900', '20261202052906'], 'Staging must declare only the explicit pending migration identities');
 });
 
 test('production still fails closed on anything outside its declared authority', async () => {
@@ -637,7 +637,7 @@ test('staging declares no genuinely unapplied migration, and the RP-106 version 
     fs.readFileSync(path.join(ROOT, 'config', 'migration-authority-manifest.json'), 'utf8'),
   );
   const applied = manifest.ledgerReconciliation.environments[STAGING_REF].appliedSinceReconciliation;
-  assert.deepEqual(applied.map((entry) => entry.localVersion), ['20260902150000', '20261011222213', '20261123183230']);
+  assert.deepEqual(applied.map((entry) => entry.localVersion), ['20260902150000', '20261011222213', '20261123183230', '20261221190000', '20261221190500']);
 
   // B42-REM-01B: Package A applied the replay fence on Staging under its own
   // version. It must be recorded as applied (verified read-back, not a paid
