@@ -18,6 +18,7 @@ import {
   relationshipForDressingRoomRow,
   relationshipForLookItem,
 } from './attachmentProvenance.ts';
+import { inferGarmentRole } from '../style-outfit-generate/reasoningContract.ts';
 
 type AttachmentItemSourceType = OwnedSourceType | SharedSourceType;
 
@@ -122,20 +123,6 @@ function bound(value: unknown, maxChars = MAX_FIELD_CHARS): string | null {
   return text.slice(0, maxChars);
 }
 
-function inferRole(category?: string | null, subcategory?: string | null): string {
-  const text = `${category ?? ''} ${subcategory ?? ''}`.toLowerCase();
-  if (!text.trim()) return 'other';
-  if (/jumpsuit|romper|overall/.test(text)) return 'jumpsuit';
-  if (/dress|gown/.test(text)) return 'dress';
-  if (/jacket|coat|blazer|cardigan|parka|trench|outerwear|vest/.test(text)) return 'outerwear';
-  if (/shoe|sneaker|boot|heel|loafer|sandal|flat|footwear|trainer|oxford|mule|pump/.test(text)) return 'shoes';
-  if (/bag|tote|purse|backpack|clutch|handbag|crossbody/.test(text)) return 'bag';
-  if (/hat|scarf|belt|jewelr|necklace|earring|bracelet|watch|sunglass|glove|accessor|tie\b|beanie|cap\b/.test(text)) return 'accessory';
-  if (/pant|jean|trouser|skirt|short|legging|chino|bottom|culotte|slack/.test(text)) return 'bottom';
-  if (/top|shirt|blouse|tee|t-shirt|sweater|hoodie|tank|polo|knit|pullover|sweatshirt|camisole|bodysuit|turtleneck/.test(text)) return 'top';
-  return 'other';
-}
-
 function cleanId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim().toLowerCase();
@@ -185,7 +172,7 @@ function savedScanToItem(row: Record<string, unknown>): ResolvedAttachmentItem {
     relationship: 'scanned',
     title: bound(row.title, 80) ?? category ?? 'Saved item',
     category,
-    role: inferRole(category, subcategory),
+    role: inferGarmentRole(category, subcategory),
     color: bound(meta.color) ?? bound(meta.color_palette),
     pattern: bound(meta.pattern),
     material: bound(meta.material_estimate) ?? bound(meta.material),
@@ -209,7 +196,7 @@ function inspirationToItem(row: Record<string, unknown>): ResolvedAttachmentItem
     relationship: 'saved',
     title: bound(row.note, 80) ?? category ?? 'Inspiration item',
     category,
-    role: explicitRole ?? inferRole(category),
+    role: explicitRole ?? inferGarmentRole(category),
     color: bound(row.color),
     pattern: bound(row.pattern),
     material: bound(row.material),
@@ -258,7 +245,7 @@ export function dressingRoomItemToEvidence(
     relationship,
     title: bound(row.title, 80) ?? bound(snapshot.title, 80) ?? category ?? defaultTitle,
     category,
-    role: inferRole(category, bound(metadata.itemType)),
+    role: inferGarmentRole(category, bound(metadata.itemType)),
     color: bound(metadata.color),
     pattern: null,
     material: null,
@@ -291,7 +278,7 @@ function lookItemToItem(row: Record<string, unknown>): ResolvedAttachmentItem | 
     relationship: relationshipForLookItem(row),
     title: bound(snapshot.title, 80) ?? bound(row.title, 80) ?? 'Item',
     category,
-    role: bound(row.item_role, 20) ?? inferRole(category, bound(snapshot.subcategory)),
+    role: bound(row.item_role, 20) ?? inferGarmentRole(category, bound(snapshot.subcategory)),
     color: bound(snapshot.color),
     pattern: bound(snapshot.pattern),
     material: bound(snapshot.material),
