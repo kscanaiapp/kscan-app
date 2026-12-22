@@ -35,7 +35,11 @@ test('VTO-002: settlement is attempt-scoped and terminal success is immutable', 
 });
 
 test('VTO-003: result cannot be returned before confirmed settlement', () => {
-  assert.match(handler, /if \(!completed\) return fail\('authorization_failed'/);
+  // B42 FIN-03: still fail-closed unless the authoritative row confirms THIS
+  // actor/key/attempt settled `succeeded` with the recorded task, and K+ is active.
+  assert.match(handler, /if \(!completed\) \{\s+const settledByRecovery = accepted\.taskId !== null &&\s+await deps\.isVtoAttemptSucceeded\(authUser\.id, idempotencyKey, attemptId, accepted\.taskId\);\s+if \(!settledByRecovery\) \{\s+return fail\('authorization_failed'/);
+  assert.match(handler, /if \(recorded\) accepted\.taskId = taskId;/);
+  assert.match(handler, /entitlementAtResult\.state !== 'active'\) \{\s+return fail\('authorization_failed', \{\s+enhanced, requestId, uid, origin, stage: 'recovered_settlement_entitlement'/);
   assert.match(reservation, /response\.ok && \(await response\.json\(\)\) === true/);
 });
 

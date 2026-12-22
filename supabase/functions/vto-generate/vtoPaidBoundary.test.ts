@@ -310,6 +310,11 @@ test('SEC-KPLUS-007 stays closed: an unknown provider fails, it does not mock', 
 test('VTO-002/003: handler requires attempt token and verified success settlement', () => {
   assert.match(HANDLER, /const attemptId = reservation\.attemptId/);
   assert.match(HANDLER, /recordVtoProviderTask\(/);
-  assert.match(HANDLER, /if \(!completed\) return fail\('authorization_failed'/);
+  // B42 FIN-03: an unverified success settlement still fails closed unless the
+  // authoritative row confirms THIS actor/key/attempt settled `succeeded` with
+  // the task this request recorded, and K+ is still active.
+  assert.match(HANDLER, /if \(!completed\) \{\s+const settledByRecovery = accepted\.taskId !== null &&\s+await deps\.isVtoAttemptSucceeded\(authUser\.id, idempotencyKey, attemptId, accepted\.taskId\);\s+if \(!settledByRecovery\) \{\s+return fail\('authorization_failed'/);
+  assert.match(HANDLER, /if \(recorded\) accepted\.taskId = taskId;/);
+  assert.match(HANDLER, /entitlementAtResult\.state !== 'active'\) \{\s+return fail\('authorization_failed', \{\s+enhanced, requestId, uid, origin, stage: 'recovered_settlement_entitlement'/);
   assert.match(HANDLER, /settlement_unverified_success/);
 });
