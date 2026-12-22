@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-22T15:29:24.775Z",
-    "generatedFromGitSha": "549dfb81ce68eabbc412402b6abd794b7bc03182"
+    "generatedAtUtc": "2026-12-22T15:42:25.888Z",
+    "generatedFromGitSha": "4871401227060ba3b696f31b31fea7a60ae2eb1f"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -736,7 +736,7 @@
         "bundleFileCount": 67,
         "treeFileCount": 108,
         "bundleHash": "c372395c15e78d71f48851eb24385a6dc45905ec6a704d900cc507e4d141ac88",
-        "treeHash": "612ee5eba748286b1f65bc63aec6eec7d987a10c145d14ec4bcb5c081deddd4d",
+        "treeHash": "6ea4cc660309c83608f4e56ba54d1a6ee7aaf2a7064dd94beccf028324a61995",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -970,7 +970,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/farfetchRetirement.test.ts",
-            "sha256": "88f64d2aae4eabc22324f9270f570004a41de784bad8771570201aee1585a025",
+            "sha256": "9290711d7fd5b5a4c330fde3f642776d8cdef13305a656d12afaf11f2fee616f",
             "bundle": false
           },
           {
