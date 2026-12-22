@@ -130,6 +130,7 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   'supabase/migrations/20261221190500_vto_reconciliation_escalation.sql', // FIN-02
   'supabase/functions/vto-generate/vtoReconciler.ts', // FIN-02
   'supabase/functions/vto-generate/vtoReconciler.test.ts', // FIN-02
+  'supabase/functions/vto-generate/fin03SettledByRecovery.test.ts', // FIN-03
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────

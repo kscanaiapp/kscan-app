@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-22T00:22:20.006Z",
-    "generatedFromGitSha": "7054a1e46a3479d5a25c2e4b5f0d4edf02bb7b3f"
+    "generatedAtUtc": "2026-12-22T00:22:43.062Z",
+    "generatedFromGitSha": "281e1621d847c34d842a74816e58b972b082439d"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3371,9 +3371,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 23,
-        "treeFileCount": 37,
-        "bundleHash": "2d2aa505fa23d6192d24907be53ced68561346111090278d77e3e728b32a2876",
-        "treeHash": "1241f9478ff9ba0b1714754a577b3cac8a72e6d0c52443b8a0b6bf4cd9c8b855",
+        "treeFileCount": 38,
+        "bundleHash": "2d517919f928f61cdf1263c64e5b3baf65e5cbf590bad9ec80b600c9b06cc1e1",
+        "treeHash": "1dd3ab36e0ccbd91fac412f102b2349daab8f88368a6ecf821f0b9cc7f8da63b",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3399,6 +3399,11 @@
             "path": "supabase/functions/stylechat-generate/eliseVtoReplacementIntent.ts",
             "sha256": "4ce7872be31bb37b05f4e3d63baf6431d8d736253b8d75022671ce1dfb054488",
             "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/fin03SettledByRecovery.test.ts",
+            "sha256": "7fe3094caecaa89f885a50df6da5926d7850f50c80ea670e5d8ee984798e45ca",
+            "bundle": false
           },
           {
             "path": "supabase/functions/vto-generate/index.ts",
@@ -3482,7 +3487,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoHandler.ts",
-            "sha256": "d2d64657ea456da90e85212eb2f0edd9c93c4b3e76821a196cfc6e71d7cac179",
+            "sha256": "29aa0aacdefdb7b9ad6cd8de4566cefa9f7bf5a620fd74237c6b947287cea65b",
             "bundle": true
           },
           {
@@ -3517,7 +3522,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoPaidBoundary.test.ts",
-            "sha256": "ebe4dab638197e8643edc27fb5372045a8cc5b40eb568ced5b92f757791fbac2",
+            "sha256": "915323e11c1aed8c90d03567e0cefacdce9592d8aa3b5292e6a4038fc860e7df",
             "bundle": false
           },
           {
@@ -3532,7 +3537,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoReservation.ts",
-            "sha256": "aa2e36024d410310a008c758f03aa1ae8c1101b47923afcf6968ce6f0a9102ce",
+            "sha256": "2c375bcd66e8b258478786ecd5527467f711bc293cfe8076fcf5513278e49dce",
             "bundle": true
           },
           {

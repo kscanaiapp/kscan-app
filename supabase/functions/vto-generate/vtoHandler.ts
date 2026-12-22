@@ -70,6 +70,7 @@ import { assertSafeRemoteMediaUrl } from '../_shared/net/safeRemoteMedia.ts';
 import {
   buildVtoIdempotencyKey,
   completeVtoGeneration,
+  isVtoAttemptSucceeded,
   recordVtoProviderTask,
   releaseVtoGeneration,
   reserveVtoGeneration,
@@ -290,6 +291,7 @@ export interface VtoHandlerDeps {
   reserveVtoGeneration: typeof reserveVtoGeneration;
   recordVtoProviderTask: typeof recordVtoProviderTask;
   completeVtoGeneration: typeof completeVtoGeneration;
+  isVtoAttemptSucceeded: typeof isVtoAttemptSucceeded;
   releaseVtoGeneration: typeof releaseVtoGeneration;
   generationTimeoutMs: number;
   devScenariosAllowed: () => boolean;
@@ -307,6 +309,7 @@ export const defaultVtoHandlerDeps: VtoHandlerDeps = {
   reserveVtoGeneration,
   recordVtoProviderTask,
   completeVtoGeneration,
+  isVtoAttemptSucceeded,
   releaseVtoGeneration,
   generationTimeoutMs: GENERATION_TIMEOUT_MS,
   devScenariosAllowed: () => Deno.env.get('VTO_ALLOW_DEV_SCENARIOS') === 'true',
@@ -795,6 +798,9 @@ export async function handleVtoRequest(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.generationTimeoutMs);
   const startedAt = Date.now();
+  // B42 FIN-03: the provider task this request durably recorded, if any. It is
+  // the result identity a duplicate recovery must have settled.
+  const accepted: { taskId: string | null } = { taskId: null };
   let outcome;
   try {
     outcome = await selection.provider.generate(
@@ -808,10 +814,13 @@ export async function handleVtoRequest(
       },
       {
         signal: controller.signal,
-        onTaskAccepted: (taskId) =>
-          deps.recordVtoProviderTask(
+        onTaskAccepted: async (taskId) => {
+          const recorded = await deps.recordVtoProviderTask(
             authUser.id, idempotencyKey, attemptId, taskId, selection.provider.id,
-          ),
+          );
+          if (recorded) accepted.taskId = taskId;
+          return recorded;
+        },
       },
     );
   } catch (err) {
@@ -896,9 +905,29 @@ export async function handleVtoRequest(
   const completed = await deps.completeVtoGeneration(
     authUser.id, idempotencyKey, 'succeeded', selection.provider.id, attemptId,
   );
-  if (!completed) return fail('authorization_failed', {
-    enhanced, requestId, uid, origin, stage: 'settlement_unverified_success',
-  });
+  // B42 FIN-03. A duplicate request may have recovered this same provider task
+  // and settled THIS attempt `succeeded` first, so our own compare-and-set
+  // correctly returns false. The paid result is valid and already counted
+  // exactly once; report it instead of a false failure -- but only when the
+  // authoritative row confirms this actor, key, attempt, `succeeded` and the
+  // task this request recorded, and the entitlement is still current.
+  // Anything else (unknown settlement, other attempt/actor/task, unreadable
+  // row, uncertain or failed attempt, lapsed or revoked K+) stays fail-closed.
+  if (!completed) {
+    const settledByRecovery = accepted.taskId !== null &&
+      await deps.isVtoAttemptSucceeded(authUser.id, idempotencyKey, attemptId, accepted.taskId);
+    if (!settledByRecovery) {
+      return fail('authorization_failed', {
+        enhanced, requestId, uid, origin, stage: 'settlement_unverified_success',
+      });
+    }
+    const entitlementAtResult = await deps.resolveVtoEntitlement(authUser.id);
+    if (entitlementAtResult.state !== 'active') {
+      return fail('authorization_failed', {
+        enhanced, requestId, uid, origin, stage: 'recovered_settlement_entitlement',
+      });
+    }
+  }
 
   logVtoEvent('vto_generate_succeeded', {
     requestId,

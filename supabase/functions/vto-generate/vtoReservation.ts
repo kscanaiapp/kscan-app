@@ -12,7 +12,7 @@
  * file only builds the idempotency identity and speaks to those RPCs.
  */
 
-import { rpc } from '../_shared/deletion/common.ts';
+import { rest, rpc } from '../_shared/deletion/common.ts';
 
 /** Daily paid-generation cap per actor. Env-overridable for staging. */
 export function vtoDailyLimit(): number {
@@ -150,6 +150,38 @@ export async function completeVtoGeneration(
       p_result_digest: resultDigest ?? null,
     });
     return response.ok && (await response.json()) === true;
+  } catch { return false; }
+}
+
+/**
+ * B42 FIN-03. Read-only: true ONLY when the authoritative row for this exact
+ * actor, idempotency key and attempt is settled `succeeded` AND carries the
+ * provider task this request itself recorded -- i.e. a duplicate request
+ * recovered the same paid task and settled this attempt first. Never mutates,
+ * never reserves, never releases; any error, missing or extra row, other
+ * status, other actor/key/attempt or other (or absent) task is `false`, so the
+ * caller stays fail-closed.
+ */
+export async function isVtoAttemptSucceeded(
+  userId: string, idempotencyKey: string, attemptId: string,
+  expectedTaskId: string | null,
+  deps?: { rest?: typeof rest },
+): Promise<boolean> {
+  if (!userId || !idempotencyKey || !attemptId ||
+      typeof expectedTaskId !== 'string' || !expectedTaskId) return false;
+  try {
+    const path = 'vto_generation_requests?select=status,user_id,idempotency_key,attempt_id,provider_task_id'
+      + `&user_id=eq.${encodeURIComponent(userId)}`
+      + `&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+      + `&attempt_id=eq.${encodeURIComponent(attemptId)}&limit=2`;
+    const response = await (deps?.rest ?? rest)(path, { method: 'GET' });
+    if (!response.ok) return false;
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1) return false;
+    const row = rows[0];
+    return row?.status === 'succeeded' && row.user_id === userId &&
+      row.idempotency_key === idempotencyKey && row.attempt_id === attemptId &&
+      row.provider_task_id === expectedTaskId;
   } catch { return false; }
 }
 
