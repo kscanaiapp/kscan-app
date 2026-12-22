@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-22T17:39:57.169Z",
-    "generatedFromGitSha": "6e09929b7c30a67c7db13a910763fa842f9e005a"
+    "generatedAtUtc": "2026-12-22T19:09:51.820Z",
+    "generatedFromGitSha": "04b695e014466e47048d574549ca52c55addcca4"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -1548,7 +1548,7 @@
         "bundleFileCount": 151,
         "treeFileCount": 192,
         "bundleHash": "731b7615f557b670f41a35d26e9c7627d7c34ef444c0cec4c96ae50be25ba885",
-        "treeHash": "a3dbd8c03554451415c716c2530fc6f8c6c3054e4d1d112d5ad9e0e1de037193",
+        "treeHash": "e60f36a4600a1b0b3938ab0d09f4dcc7dded270ef91ee3060c2fdb1fe9b50f60",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -2052,7 +2052,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseAnswerIntegrity.handler.test.ts",
-            "sha256": "a8cc4d9c8a03d00afc6671e3a0fdfd36942f3d45289098e70c9f50d60872980f",
+            "sha256": "7ff0eb9634dc507a836fb1db9136382f166252769b984d807114466f6aa9aacf",
             "bundle": false
           },
           {
@@ -2227,7 +2227,7 @@
           },
           {
             "path": "supabase/functions/stylechat-generate/eliseOwnershipProseSafety.test.ts",
-            "sha256": "3f44726af2e64ead304745512f34adbf1679bf31c751271702e2d53c43faf18a",
+            "sha256": "a04f796ca55de79ae3e7cf4afb207afcb07bc3f3bac1c37503bba688364cacf8",
             "bundle": false
           },
           {

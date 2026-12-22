@@ -24,6 +24,7 @@ import assert from 'node:assert/strict';
 import {
   enforceClosetAbsenceProseSafety,
   enforceOwnershipProseSafety,
+  hasOwnedClosetEvidence,
 } from './eliseOwnershipProseSafety.ts';
 import { normalizeWardrobeCandidate } from './eliseFashionFeatures.ts';
 import type { EliseScoredCandidate, EliseWardrobeCandidate } from './eliseAdviceTypes.ts';
@@ -555,4 +556,79 @@ Deno.test('REF-02: "it is already in your closet" is checked against the garment
   }
   // Two garments: unclear which one is meant, so the unowned one decides.
   assert.equal(verdict('Pair the jeans with a red trench. It is in your closet already.', SHIRT_JEANS_TROUSERS).safeText, 'Pair the jeans with a red trench.');
+});
+
+// ── B42-REF-02 review matrix: whose garment is it? ───────────────────────────
+
+function relatedCandidate(
+  relationship: EliseWardrobeCandidate['actorRelationship'],
+  sourceType: EliseWardrobeCandidate['sourceType'],
+): EliseWardrobeCandidate {
+  return normalizeWardrobeCandidate({
+    candidateId: `${sourceType}:x1`,
+    sourceType,
+    actorRelationship: relationship,
+    row: { id: 'x1', title: 'Red trench', category: 'trench', color: [] },
+    canonicalResourceIds: { itemId: 'x1' },
+  });
+}
+
+const NOT_OWNED = [
+  ['scanned', 'saved_scan'],
+  ['shared', 'shared_room'], // another customer's garment, seen in a shared room
+  ['saved', 'inspiration'],
+  ['discovered', 'commerce_product'], // a recommended purchase
+  ['unverified', 'closet'],
+  ['unknown', 'closet'],
+] as const;
+
+Deno.test('REF-02 matrix: only an owned relationship supports an ownership claim', () => {
+  for (const [relationship, sourceType] of NOT_OWNED) {
+    const candidates = [...SHIRT_JEANS_TROUSERS, relatedCandidate(relationship, sourceType)];
+    for (const claim of [
+      'You already own a red trench.',
+      'The red trench is already in your closet.',
+      'Your wardrobe already has a red trench.',
+      'You already have the jeans and a red trench.',
+    ]) {
+      const result = verdict(`${claim} Add the white oxford shirt.`, candidates);
+      assert.equal(result.safeText, 'Add the white oxford shirt.', `${relationship}: ${claim}`);
+    }
+    for (const claim of ['It is already in your closet.', 'You already own it.']) {
+      assert.equal(verdict(`Try the red trench. ${claim}`, candidates).safeText, 'Try the red trench.', `${relationship}: ${claim}`);
+    }
+    // Naming where it really comes from is honest and stays.
+    const honest = 'The red trench is one to consider with the jeans you already own.';
+    assert.equal(verdict('Consider the red trench.', candidates).conflictDetected, false);
+    assert.equal(verdict(honest, [...candidates, ownedCandidate({ id: 'o1', title: 'Red trench', category: 'trench' })]).safeText, honest);
+  }
+});
+
+Deno.test('REF-02 matrix: several garments in one sentence are each checked', () => {
+  const allOwned = 'You already own the white oxford shirt, the jeans and the cream trousers.';
+  assert.equal(verdict(allOwned, SHIRT_JEANS_TROUSERS).safeText, allOwned);
+  const oneNot = verdict('You already own the white oxford shirt, the jeans and a camel coat.', SHIRT_JEANS_TROUSERS);
+  assert.equal(oneNot.safeText, NEUTRAL);
+  assert.deepEqual(oneNot.conflictCodes, ['unsupported_owned_coat']);
+});
+
+Deno.test('REF-02 matrix: only an owned Closet garment is evidence for "it is already in your closet"', () => {
+  const evidence = (
+    focus: EliseWardrobeCandidate | null,
+    shortlist: EliseWardrobeCandidate[],
+    itemAttached = false,
+  ) => hasOwnedClosetEvidence({
+    focus: focus && ({ evidenceId: 'e', actorRelationship: focus.actorRelationship, candidate: focus, resolution: 'explicit_focus' } as never),
+    shortlist: shortlist.map(scored),
+    itemAttached,
+  });
+  assert.equal(evidence(SHIRT_JEANS_TROUSERS[0], []), true);
+  assert.equal(evidence(null, SHIRT_JEANS_TROUSERS), true);
+  assert.equal(evidence(null, []), false);
+  assert.equal(evidence(null, SHIRT_JEANS_TROUSERS, true), false, 'an unresolved attachment never borrows Closet evidence');
+  for (const [relationship, sourceType] of NOT_OWNED) {
+    const other = relatedCandidate(relationship, sourceType);
+    assert.equal(evidence(other, SHIRT_JEANS_TROUSERS), false, `${relationship} in focus`);
+    assert.equal(evidence(null, [other]), false, `${relationship} in the shortlist`);
+  }
 });

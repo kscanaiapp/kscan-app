@@ -194,3 +194,22 @@ Deno.test('"already in your closet" about a garment the customer does not own ne
   assert.doesNotMatch(text, /already in your closet/);
   assert.match(text, /navy blazer also works/);
 });
+
+Deno.test('a claimed purchase stays blocked even with Closet evidence', async () => {
+  for (const claim of [
+    "I've ordered the navy blazer for you.",
+    'I bought the navy blazer for you.',
+    'Your order has been placed.',
+    'The navy blazer has been purchased. It is already in your closet.',
+    "It's on your wishlist.",
+  ]) {
+    const { text } = await ask('What should I wear to a cold office?', `${claim} Wear the navy blazer.`);
+    assert.match(text, FROZEN, claim);
+  }
+});
+
+Deno.test("another customer's Closet row never supports an ownership claim", async () => {
+  const foreign = CLOSET.map((row) => ({ ...row, user_id: '00000000-0000-4000-8000-0000000000b9' }));
+  const { text } = await ask('What should I wear to a cold office?', 'Wear the navy blazer. It is already in your closet.', {}, foreign);
+  assert.doesNotMatch(text, /already in your closet/);
+});
