@@ -121,6 +121,12 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   // one new regression test for the existing Elise outfit-offer projection
   // and its VTO eligibility contract. Exact test path only; no runtime file.
   'supabase/functions/stylechat-generate/eliseOutfitOffers.handler.test.ts',
+  // B42-REM-01A financial integrity engineering (management directive
+  // 2026-12-21). Exact paths only, pending protected-source review on the
+  // draft PR; authorizes no hosted application, deployment, schedule or
+  // provider contact. vtoHandler.ts, vtoReservation.ts and
+  // vtoPaidBoundary.test.ts are already listed above.
+  'supabase/migrations/20261221190000_vto_financial_release_guard.sql', // FIN-01; 20261123183230 untouched
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────
