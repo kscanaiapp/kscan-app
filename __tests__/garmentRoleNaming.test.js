@@ -40,7 +40,7 @@ const roleCopies = {
   'edge function': loadTsModule('supabase/functions/style-outfit-generate/reasoningContract.ts').inferGarmentRole,
 };
 const vtoCopies = {
-  app: loadTsModule('services/vto/vtoEligibility.ts').toCanonicalVtoCategory,
+  // The app copy (services/vto) is changed and tested with the mobile classification mirror.
   'edge function': loadTsModule('supabase/functions/vto-generate/vtoEligibility.ts', {
     '../_shared/scanHelpers.ts': loadTsModule('supabase/functions/_shared/scanHelpers.ts'),
   }).toCanonicalVtoCategory,

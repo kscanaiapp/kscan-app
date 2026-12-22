@@ -37,7 +37,7 @@ const CANONICAL_PATTERNS: ReadonlyArray<{ token: string; pattern: RegExp }> = [
     token: 'top',
     pattern: /\b(shirts?|blouses?|tops?|tanks?|tank tops?|tees?|t-shirts?|tshirts?|sweaters?|hoodies?|jumpers?|pullovers?|polos?|cardigans?)\b/,
   },
-  { token: 'footwear', pattern: /\b(sneakers?|shoes?|boots?|heels?|loafers?|sandals?|pumps?|trainers?|flats?|oxfords|mules?|espadrilles?|footwear)\b/ },
+  { token: 'footwear', pattern: /\b(sneakers?|shoes?|boots?|heels?|loafers?|sandals?|pumps?|trainers?|flats?|footwear)\b/ },
   {
     token: 'bag',
     pattern: /\b(bags?|handbags?|purses?|totes?|clutch(?:es)?|backpacks?|satchels?|crossbody|cross-body|duffels?|duffles?)\b/,
@@ -63,27 +63,13 @@ const CANONICAL_PATTERNS: ReadonlyArray<{ token: string; pattern: RegExp }> = [
 const VTO_SKIRT_PATTERN = /\b(skirts?|skorts?|miniskirts?|maxiskirts?)\b/;
 const VTO_SKIRT_EXCLUSION = /\bsuits?\b/;
 
-/**
- * Garment words that only describe another garment, as in normalizeCategory:
- * "low-top sneakers" are not a top and "dress shoes" are not a dress.
- */
-const HIGH_OR_LOW_TOPS = /\b(hi(?:gh)?[\s-])?(?:low|mid|high)[\s-]tops?\b/g; // "high low top" is a hem, not a shoe
-const DRESS_AS_STYLE = /\bdress(?=\s+(?:shoes?|boots?|sandals?|loafers?|heels?|sneakers?|shirts?|pants|trousers|slacks|shorts|socks?)\b)/g;
-const TOP_HANDLE = /\btop[\s-]handles?\b/g;
-const DRESS_CUT_AS_JACKET = /\b(?:blazer|coat|jacket)[\s-](?=dress(?:es)?\b)/g;
-
 /** Canonicalize a free-form category the same way the backend taxonomy does. */
 export function toCanonicalVtoCategory(input: string | null | undefined): string {
   if (!input || typeof input !== 'string') return '';
   const lower = input.toLowerCase().trim();
   if (lower === 'non_fashion' || lower === 'non-fashion') return 'NON_FASHION';
-  const named = lower
-    .replace(HIGH_OR_LOW_TOPS, (match, hem) => (hem ? match : 'sneakers'))
-    .replace(DRESS_AS_STYLE, '')
-    .replace(TOP_HANDLE, '')
-    .replace(DRESS_CUT_AS_JACKET, '');
   for (const { token, pattern } of CANONICAL_PATTERNS) {
-    if (pattern.test(named)) return token;
+    if (pattern.test(lower)) return token;
   }
   // VTO-local, applied only after the shared taxonomy declined the string.
   if (VTO_SKIRT_PATTERN.test(lower) && !VTO_SKIRT_EXCLUSION.test(lower)) return 'skirt';
