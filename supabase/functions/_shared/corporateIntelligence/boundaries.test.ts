@@ -190,10 +190,15 @@ test('baseline: StyleChat Gemini call-site inventory is unchanged (parity guard)
   // OC-01 planner: the only other Gemini call, one bounded structured call, wired once.
   nodeAssert.equal((index.match(/geminiPlannerCall\(/g) ?? []).length, 1);
   nodeAssert.equal((index.match(/appendEliseBrandVoice\(/g) ?? []).length, 1);
-  // FINDING F1: the configured fallback model is never invoked in this function. If someone wires a provider
-  // fallback, this fails on purpose: the new path must receive the same task brief, validation and consent controls.
-  assert(!/fallbackModelName|isDirectFallbackFailure|isRepairableFailure/.test(index),
-    'a provider fallback appears to have been wired into stylechat-generate; update the inventory and add parity tests');
+  // FINDING F1 (resolved, Build 42): the approved fallback model is wired into exactly ONE place, the existing
+  // provider retry. That retry re-sends the caller's own `body`, so the fallback receives the same task brief and
+  // passes through the same output validation; consent and quota are settled before either call. Behaviour is
+  // covered by stylechat-generate/eliseTurnReliability.handler.test.ts. A second wiring must update this inventory.
+  nodeAssert.equal((index.match(/fallbackModelName/g) ?? []).length, 1);
+  const retryAt = index.indexOf('servedModel = config.fallbackModelName;');
+  assert(retryAt > index.indexOf('if (!shouldRetry) throw error;'), 'the fallback must stay behind the governed retry decision');
+  assert(/^[\s\S]{0,160}providerUrl\(servedModel\), body, /.test(index.slice(retryAt)), 'the fallback must receive the same request body');
+  assert(!/isDirectFallbackFailure|isRepairableFailure/.test(index), 'no second fallback path may be wired without updating this inventory');
 });
 
 test('baseline: legacy prompt constituents are byte-pinned (flag-OFF identity tripwire)', async () => {
