@@ -127,6 +127,9 @@ const BUILD35_AUTHORIZED_BACKEND_PATHS = new Set([
   // provider contact. vtoHandler.ts, vtoReservation.ts and
   // vtoPaidBoundary.test.ts are already listed above.
   'supabase/migrations/20261221190000_vto_financial_release_guard.sql', // FIN-01; 20261123183230 untouched
+  'supabase/migrations/20261221190500_vto_reconciliation_escalation.sql', // FIN-02
+  'supabase/functions/vto-generate/vtoReconciler.ts', // FIN-02
+  'supabase/functions/vto-generate/vtoReconciler.test.ts', // FIN-02
 ]);
 
 // ── The manifest parses, and every row carries its justification ────────────

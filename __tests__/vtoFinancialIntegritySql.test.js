@@ -1,4 +1,4 @@
-// B42-REM-01A FIN-01: the actual migrations, executed. Single-session PGlite coverage that
+// B42-REM-01A FIN-01 / FIN-02: the actual migrations, executed. Single-session PGlite coverage that
 // runs in the governed Node suite; overlapping-session concurrency and recovery are proven on a
 // disposable PostgreSQL 17 in the campaign evidence (B42-REM-01A evidence, fin-validate.cjs).
 const assert = require('node:assert/strict');
@@ -15,6 +15,7 @@ const MIGRATIONS = [
   '20261016001500_vto_attempt_scoped_settlement.sql',
   '20261123183230_vto_fence_accepted_task_replay.sql',
   '20261221190000_vto_financial_release_guard.sql',
+  '20261221190500_vto_reconciliation_escalation.sql',
 ];
 const migration = (f) => readFileSync(join(__dirname, '../supabase/migrations', f), 'utf8');
 
@@ -82,11 +83,49 @@ test('FIN-01: legacy v1 RPCs cannot take over or re-settle a v2 attempt, and ser
   assert.equal(await w.one("select public.release_vto_generation($1, 'synthetic-owner-tooling', null)", [ACTOR]), false, 'second release');
 });
 
-test('FIN-01 static: grants and signatures', () => {
+test('FIN-02: reconciliation records evidence, backs off, escalates and never releases', async (t) => {
+  const w = await world(t);
+  const withTask = await w.reserve('synthetic-reconcile-task');
+  await w.one("select public.record_vto_task_v2($1, 'synthetic-reconcile-task', $2, 'task-3', 'test')", [ACTOR, withTask.attempt_id]);
+  const noTask = await w.reserve('synthetic-reconcile-lost');
+  await w.db.query("update public.vto_generation_requests set reconcile_after = now() - interval '1 minute'");
+
+  await w.db.exec('set role service_role');
+  const claimed = (await w.db.query('select * from public.claim_vto_reconciliation_v2(10)')).rows;
+  assert.equal(claimed.length, 2);
+  assert.deepEqual((await w.db.query('select * from public.claim_vto_reconciliation_v2(10)')).rows, [], 'backoff: nothing claimable again');
+  const record = (key, attempt, outcome) => w.one('select public.record_vto_reconciliation_v2($1, $2, $3, $4)', [ACTOR, key, attempt, outcome]);
+  assert.equal(await record('synthetic-reconcile-task', withTask.attempt_id, 'still_processing'), 'pending');
+  assert.equal(await record('synthetic-reconcile-lost', noTask.attempt_id, 'no_receipt'), 'escalated');
+  assert.equal(await record('synthetic-reconcile-lost', noTask.attempt_id, 'refunded'), 'invalid');
+  assert.equal(await w.one('select public.record_vto_reconciliation_v2($1, $2, $3, $4)', [OTHER, 'synthetic-reconcile-lost', noTask.attempt_id, 'no_receipt']), 'not_found');
+  await w.db.exec('reset role');
+
+  const lost = await w.row('synthetic-reconcile-lost');
+  assert.equal(lost.status, 'in_flight');
+  assert.equal(lost.uncertainty_reason, 'reconciliation_no_receipt');
+  assert.ok(lost.reconciliation_escalated_at);
+  assert.equal(lost.reconcile_after, null);
+  assert.equal(await w.settle('synthetic-reconcile-lost', noTask.attempt_id, 'release'), false, 'escalated attempt is never released');
+  const minutes = Number(await w.one("select round(extract(epoch from reconcile_after - now()) / 60) from public.vto_generation_requests where idempotency_key = 'synthetic-reconcile-task'"));
+  assert.equal(minutes, 5, 'first backoff step');
+
+  assert.equal(await w.settle('synthetic-reconcile-task', withTask.attempt_id, 'succeeded'), true, 'delayed success settles through the existing CAS');
+  assert.equal(await w.settle('synthetic-reconcile-task', withTask.attempt_id, 'succeeded'), false, 'exactly once');
+  assert.equal(await record('synthetic-reconcile-task', withTask.attempt_id, 'settled_succeeded'), 'recorded');
+  assert.equal(await record('synthetic-reconcile-task', withTask.attempt_id, 'still_processing'), 'not_found', 'a settled attempt is never reopened');
+});
+
+test('FIN-01/FIN-02 static: grants and signatures', () => {
   const fin01 = migration('20261221190000_vto_financial_release_guard.sql');
+  const fin02 = migration('20261221190500_vto_reconciliation_escalation.sql');
   for (const sig of ['reserve_vto_generation(uuid, text, integer, integer)', 'complete_vto_generation(uuid, text, text, text)', 'release_vto_generation(uuid, text, text)']) {
     assert.match(fin01, new RegExp(`revoke execute on function public\\.${sig.replace(/[()]/g, '\\$&')} from service_role;`));
   }
   assert.doesNotMatch(fin01, /^\s*grant\s/im, 'FIN-01 grants nothing new');
   assert.doesNotMatch(fin01, /reserve_vto_generation_v2/, 'the replay fence is not rewritten');
+  assert.match(fin02, /revoke all on function public\.record_vto_reconciliation_v2\(uuid,text,uuid,text\) from public,anon,authenticated;/);
+  assert.match(fin02, /grant execute on function public\.record_vto_reconciliation_v2\(uuid,text,uuid,text\) to service_role;/);
+  assert.doesNotMatch(fin02, /create or replace function public\.(settle_vto_generation_v2|release_vto_generation|reserve_vto_generation)/i,
+    'FIN-02 redefines no settlement, release or reservation authority');
 });

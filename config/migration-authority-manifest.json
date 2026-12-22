@@ -837,6 +837,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261123183230"],
             "evidence": "B42-REM-01A FIN-01 (management directive 2026-12-21). Every VTO release path refuses an attempt with a provider receipt, acceptance, uncertainty, result digest or started reconciliation; legacy v1 RPCs never act on a v2 attempt or re-settle a terminal row; service_role loses EXECUTE on the three legacy v1 RPCs (no deployed caller; owner-session tooling unaffected). Replaces only function bodies whose hosted fingerprints equal the governed source. Source only: no environment holds it. Requires single-version governed Staging application, read-back and explicit Production approval."
+          },
+          {
+            "localVersion": "20261221190500",
+            "logicalName": "vto_reconciliation_escalation",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190000"],
+            "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
           }
         ]
       },
@@ -1708,6 +1715,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261123183230"],
             "evidence": "B42-REM-01A FIN-01 (management directive 2026-12-21). Every VTO release path refuses an attempt with a provider receipt, acceptance, uncertainty, result digest or started reconciliation; legacy v1 RPCs never act on a v2 attempt or re-settle a terminal row; service_role loses EXECUTE on the three legacy v1 RPCs (no deployed caller; owner-session tooling unaffected). Replaces only function bodies whose hosted fingerprints equal the governed source. Source only: no environment holds it. Requires single-version governed Staging application, read-back and explicit Production approval."
+          },
+          {
+            "localVersion": "20261221190500",
+            "logicalName": "vto_reconciliation_escalation",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190000"],
+            "evidence": "B42-REM-01A FIN-02. Additive reconciliation audit/escalation columns, exponential backoff and escalation exclusion in claim_vto_reconciliation_v2, and service-only record_vto_reconciliation_v2 (never changes status, attempts, quota or a receipt). Requires 20261221190000. Source only; schedules nothing; same governed Staging-first approval path."
           }
         ],
         "remoteOnly": [

@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-21T15:30:38.423Z",
-    "generatedFromGitSha": "83ab91772024988d1cb493bc68c04fd88af163ff"
+    "generatedAtUtc": "2026-12-22T00:22:20.006Z",
+    "generatedFromGitSha": "7054a1e46a3479d5a25c2e4b5f0d4edf02bb7b3f"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3371,9 +3371,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 23,
-        "treeFileCount": 35,
+        "treeFileCount": 37,
         "bundleHash": "2d2aa505fa23d6192d24907be53ced68561346111090278d77e3e728b32a2876",
-        "treeHash": "4eff180eed6ea4cd6259de57c1f419a756e97407a3638be98f365a76da15f365",
+        "treeHash": "1241f9478ff9ba0b1714754a577b3cac8a72e6d0c52443b8a0b6bf4cd9c8b855",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3518,6 +3518,16 @@
           {
             "path": "supabase/functions/vto-generate/vtoPaidBoundary.test.ts",
             "sha256": "ebe4dab638197e8643edc27fb5372045a8cc5b40eb568ced5b92f757791fbac2",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoReconciler.test.ts",
+            "sha256": "acdc9d69d8897c33e8032c11cdcc097efbb15d7c23099d6e3609d601892c18b8",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoReconciler.ts",
+            "sha256": "e3ea8ff2666f6f3d504d06471d4b44c6d56ee8124195824f424b683fcac1bf17",
             "bundle": false
           },
           {
