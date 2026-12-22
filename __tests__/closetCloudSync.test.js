@@ -936,8 +936,13 @@ test('RESTART: pending work is rediscovered from durable state, not from memory'
 
   // The failed attempt earned a backoff, so discovery is asked at a point
   // after that window has elapsed — the item is genuinely not due before then.
-  const afterBackoff = Date.now() + 10 * 60_000;
-  const tooSoon = await restarted.engine.discoverPendingWork('user-A', Date.now());
+  // Both points are measured from the recorded failure, not the wall clock: the
+  // window is as short as 1.5s, and a loaded machine can spend that reloading.
+  const [failed] = Object.values(await restarted.store.listClosetSyncEntries('user-A'));
+  const failedAt = Date.parse(failed.lastAttemptAt);
+  assert.ok(Number.isFinite(failedAt), 'the failure time survived the restart');
+  const afterBackoff = failedAt + 10 * 60_000;
+  const tooSoon = await restarted.engine.discoverPendingWork('user-A', failedAt + 1_000);
   assert.equal(tooSoon.length, 0, 'a just-failed item is correctly still inside its backoff');
 
   const work = await restarted.engine.discoverPendingWork('user-A', afterBackoff);
