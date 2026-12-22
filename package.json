@@ -107,6 +107,7 @@
     "source-map-js": "1.2.2",
     "browserslist": "4.28.8",
     "@xmldom/xmldom": "^0.9.12",
+    "plist": "5.0.1",
     "node-forge": "1.4.2",
     "decode-uri-component": "$decode-uri-component"
   }
