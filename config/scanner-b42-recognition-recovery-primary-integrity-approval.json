@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "scanner-b42-recognition-recovery-primary-integrity-approval-v1",
+  "issue": "B42-REF-02 recognition quality: photo answers cut off at the output limit or lost to one timeout",
+  "baseCommit": "50f0489526010e38ddb023dfdbbe92fcfa873459",
+  "authority": "The B42-REF-02 directive and its Management Addendum 01 (2026-12-22) direct engineering to implement the highest-value Scanner recognition repairs on isolated branches. That directive did not review these exact edits. This record makes them reviewable; the exact edits still require reviewer approval before merge, and the record does not itself approve merge, deployment or activation.",
+  "note": "Additive exact-digest record. It chains AFTER the customer-experience record. No earlier record is rewritten. Reversing exactly the edits below (each once) reproduces the previously approved bytes.",
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "f8509bc1a5f68646916a6bc4c7322316ce4dc0ae064c53618f67d805afb83d31",
+    "approvedConsentStrippedSha256": "c14222bf7e4a087a73a8b6c1dd7978271e2c520acf3d9c229fd1651304779f14"
+  },
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "28186fb5851ebbfaf32795dc180b419cf7e03f42aaf3960b3cd22d3554febe9c",
+      "approvedSha256": "2ea4e7315492559bfd3fec330c172388ab69f0e36d408f591489d5e50a6dd848",
+      "reason": "Two photo-only changes. (1) The output limit is 4096 tokens instead of 2048, because the model spends its reasoning from the same limit and a photo with several garments was cut off before its answer was complete. (2) A photo attempt that times out, loses the connection or is cut off is sent once to the already approved fallback model, with its own bounded time. The existing two-attempt maximum, the model route, the prompt and every permanent-failure path are unchanged, and text search is unchanged.",
+      "edits": [
+        {
+          "from": "// Provider call timeout. Target is ~5s; a 14s hard cap absorbs cold starts / free\n// tier latency without hanging. Operator-tunable via SCAN_GEMINI_TIMEOUT_MS.\nconst DEFAULT_GEMINI_TIMEOUT_MS = 14_000;\n",
+          "to": "// The model's reasoning is billed to the same limit as its answer. A photo with four\n// garments spent 1,964 of 2,048 tokens reasoning and the JSON was cut off.\nconst IMAGE_MAX_OUTPUT_TOKENS = 4096;\n// Provider call timeout. Target is ~5s; a 14s hard cap absorbs cold starts / free\n// tier latency without hanging. Operator-tunable via SCAN_GEMINI_TIMEOUT_MS.\nconst DEFAULT_GEMINI_TIMEOUT_MS = 14_000;\n// A photo's second attempt always gets at least this long, so a first attempt that ran\n// out of time can still be recovered inside the app's 32 s limit.\nconst IMAGE_RECOVERY_TIMEOUT_MS = 8_000;\n"
+        },
+        {
+          "from": "\nfunction validateTextQuery(value: unknown): string | undefined {\n",
+          "to": "\n/** The provider stopped at the output limit and what it sent is not a usable answer. */\nfunction isTruncatedAnswer(raw: string): boolean {\n  try {\n    const data = JSON.parse(raw) as GeminiResponse;\n    if (data.candidates?.[0]?.finishReason !== 'MAX_TOKENS') return false;\n    const text = extractGeminiText(data);\n    return !text || parseModelJson(text) === null;\n  } catch {\n    return false;\n  }\n}\n\nfunction validateTextQuery(value: unknown): string | undefined {\n"
+        },
+        {
+          "from": "          temperature: useMultiItemDetectionProvider || useSelectedItemProvider ? 0 : 0.2,\n          maxOutputTokens: MAX_OUTPUT_TOKENS,\n          responseMimeType: 'application/json',\n",
+          "to": "          temperature: useMultiItemDetectionProvider || useSelectedItemProvider ? 0 : 0.2,\n          maxOutputTokens: IMAGE_MAX_OUTPUT_TOKENS,\n          responseMimeType: 'application/json',\n"
+        },
+        {
+          "from": "  const controller = new AbortController();\n  const timer = setTimeout(() => controller.abort(), timeoutMs);\n",
+          "to": "  let controller = new AbortController();\n  let timer = setTimeout(() => controller.abort(), timeoutMs);\n"
+        },
+        {
+          "from": "      res = await fetch(buildGeminiUrl(attemptModel), {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),\n        signal: controller.signal,\n      });\n      raw = await res.text().catch(() => '');\n",
+          "to": "      if (mode === 'image' && attempt > 1) {\n        clearTimeout(timer);\n        controller = new AbortController();\n        timer = setTimeout(\n          () => controller.abort(),\n          Math.max(timeoutMs - (Date.now() - startedAt), IMAGE_RECOVERY_TIMEOUT_MS),\n        );\n      }\n      const canRecover = mode === 'image' && nextAttemptModel(routePlan, attempt + 1) !== null;\n\n      let recoverable: 'timeout' | 'network' | 'truncated' | null = null;\n      try {\n        res = await fetch(buildGeminiUrl(attemptModel), {\n          method: 'POST',\n          headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),\n          signal: controller.signal,\n        });\n        raw = await res.text().catch(() => '');\n        if (res.ok && isTruncatedAnswer(raw)) recoverable = 'truncated';\n        // The headers arrived but the time ran out while the answer was being read.\n        else if (res.ok && !raw && controller.signal.aborted) recoverable = 'timeout';\n      } catch (err) {\n        if (!canRecover) throw err;\n        recoverable = controller.signal.aborted ? 'timeout' : 'network';\n      }\n\n      if (recoverable && canRecover) {\n        console.warn(\n          '[scan-identify] gemini_attempt_unusable uid=%s surface=%s attempt=%d model=%s kind=%s retrying=true',\n          logUserId,\n          routePlan.surface,\n          attempt,\n          attemptModel,\n          recoverable,\n        );\n        continue;\n      }\n"
+        }
+      ]
+    }
+  },
+  "evidence": [
+    "supabase/functions/scan-identify/providerRecovery.handler.test.ts",
+    "__tests__/llmModelRoutingParity.test.js",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "Exact edits require reviewer approval before merge",
+    "No deployment or activation approval",
+    "SCAN_GEMINI_THINKING_LEVEL stays unset; this record does not change it",
+    "Synchronize cross-path parity manifests with the mobile line before release promotion"
+  ]
+}
