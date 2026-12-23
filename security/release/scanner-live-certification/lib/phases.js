@@ -670,7 +670,10 @@ async function runShoppingEvaluation(ctx, evaluation, { actor = 'A', label = 'E1
     if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.length > 1500) return null;
     try { assertEvidencePrivacy(value); return value; } catch { return null; }
   };
-  for (const g of evaluation.garments) {
+  // A follow-up run repeats only the listed garments, so the rest of the allowance can check a repair.
+  const garments = evaluation.followUp?.length
+    ? evaluation.garments.filter((g) => evaluation.followUp.includes(g.id)) : evaluation.garments;
+  for (const g of garments) {
     const sinceSeq = ctx.recorder.entries.length;
     const result = await s.commerceClient.fetchDeferredCommerce({ identification: g.identification, candidateId: g.id });
     const attempts = ctx.recorder.entries.slice(sinceSeq).filter((r) => r.kind === COMMERCE_ONLY);

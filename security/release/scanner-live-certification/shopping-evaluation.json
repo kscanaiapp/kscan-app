@@ -3,11 +3,12 @@
   "note": "Fixed synthetic garment descriptions. No photos, customers or brands. Frozen before the first run.",
   "budget": {
     "commerceOnlyRequestsTotal": 56,
-    "commerceOnlyRequestsPerRun": 28,
+    "commerceOnlyRequestsPerRun": 8,
     "imageModeRequestsTotal": 0,
     "since": "2026-12-22",
     "approvedBy": "management approval, 2026-12-22"
   },
+  "followUp": ["G01", "G04", "G10", "G13", "G18", "G21"],
   "garments": [
     {
       "id": "G01",

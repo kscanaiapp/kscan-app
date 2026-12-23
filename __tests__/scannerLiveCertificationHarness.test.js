@@ -436,7 +436,7 @@ test('the planned phases fit the approved caps and the per-day ceiling', { timeo
   fs.rmSync(out, { recursive: true, force: true });
 });
 
-test('the shopping evaluation sends 24 fixed garments, no AI call, inside its own 56-lookup allowance', { timeout: 120_000 }, async () => {
+test('the shopping follow-up sends six of the 24 fixed garments, no AI call, inside its own 56-lookup allowance', { timeout: 120_000 }, async () => {
   const evaluation = require(path.join(KIT, 'shopping-evaluation.json'));
   assert.equal(evaluation.garments.length, 24);
   assert.equal(new Set(evaluation.garments.map((g) => g.id)).size, 24);
@@ -445,10 +445,10 @@ test('the shopping evaluation sends 24 fixed garments, no AI call, inside its ow
   const { report: r } = await runner.main(['--phase', 'E1', '--dry-local', '--out', path.join(out, 'E1.json')], {});
   assert.equal(r.aborted, null);
   assert.equal(r.summary.requests.imageMode, 0);
-  assert.equal(r.summary.requests.commerceOnly, 24);
+  assert.equal(r.summary.requests.commerceOnly, 6);
   assert.equal(r.budget.limits.imageModeTotal, 0);
-  assert.equal(r.budget.limits.commerceOnlyTotal, 28, 'one run can never use the whole allowance');
-  assert.equal(r.results[0].shelves.length, 24);
+  assert.equal(r.budget.limits.commerceOnlyTotal, 8, 'one run can never use the whole allowance');
+  assert.deepEqual(r.results[0].shelves.map((x) => x.id), evaluation.followUp);
   assert.ok(r.results[0].shelves.every((x) => x.offers.length > 0 && x.offers[0].productUrl.startsWith('https://')));
   fs.rmSync(out, { recursive: true, force: true });
 });
@@ -456,7 +456,7 @@ test('the shopping evaluation sends 24 fixed garments, no AI call, inside its ow
 test('the shopping evaluation stops at its per-run cap when every lookup times out', { timeout: 240_000 }, async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'scanner-live-shopping-cap-'));
   const { report: r } = await runner.main(['--phase', 'E1', '--dry-local', '--mock-timeout-first', '99', '--out', path.join(out, 'E1.json')], {});
-  assert.equal(r.summary.requests.commerceOnly, 28);
+  assert.equal(r.summary.requests.commerceOnly, 8);
   assert.ok(r.summary.requests.budgetRefused >= 1);
   fs.rmSync(out, { recursive: true, force: true });
 });
