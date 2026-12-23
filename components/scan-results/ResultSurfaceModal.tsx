@@ -15,8 +15,12 @@ interface ResultSurfaceModalProps {
   children: React.ReactNode;
 }
 
-/** A try-on the customer would lose, and could pay for twice, if its sheet unmounted. */
-const TRY_ON_WORTH_KEEPING = new Set(['preparing', 'generating', 'validating_result', 'success']);
+/**
+ * A try-on that unmounting would cancel. A FINISHED one is not listed: its picture
+ * stays in the store and Try It On shows it again without a new request, and the
+ * store keeps reporting 'success' long after the customer has closed it.
+ */
+const RUNNING_TRY_ON = new Set(['preparing', 'generating', 'validating_result']);
 
 /**
  * Whether the result should be presented right now.
@@ -25,22 +29,23 @@ const TRY_ON_WORTH_KEEPING = new Set(['preparing', 'generating', 'validating_res
  * it. So the result steps aside while its own screen is not focused and comes
  * back on return.
  *
- * THE ONE EXCEPTION. A hidden Modal unmounts its children, and unmounting an open
- * try-on cancels it. While one is running or finished in here the surface stays up
- * until the customer closes it. Once the surface has stepped aside it stays that
- * way until it is focused again, so a try-on started on the screen in front
- * cannot bring it back.
+ * THE ONE EXCEPTION. A hidden Modal unmounts its children, and unmounting a running
+ * try-on cancels it. While one is running in here the surface stays up, and steps
+ * aside as soon as it ends. Once the surface has stepped aside it stays that way
+ * until it is focused again, so a try-on started on the screen in front cannot
+ * bring it back.
  */
 function useResultPresentation() {
   const focused = useIsFocused();
-  const tryOnOpen = TRY_ON_WORTH_KEEPING.has(useVtoSessionStatus().status);
+  const tryOnRunning = RUNNING_TRY_ON.has(useVtoSessionStatus().status);
   const steppedAside = useRef(false);
   if (focused) steppedAside.current = false;
-  else if (!tryOnOpen) steppedAside.current = true;
+  else if (!tryOnRunning) steppedAside.current = true;
   const visible = !steppedAside.current;
 
-  // Android drops the dialog when the screen under it is detached and never shows
-  // it again by itself. A surface that was kept needs a new Modal on return.
+  // Android drops the dialog when the screen under it is detached and shows it again
+  // only when a native property of the Modal changes. A surface that was kept gets
+  // one on return. Never a new `key`: that would unmount, and cancel, the try-on.
   const [presentation, setPresentation] = useState(0);
   const keptWhileAway = useRef(false);
   useEffect(() => {
@@ -84,7 +89,7 @@ export function ResultSurfaceModal({ onRequestClose, overlay, children }: Result
   const { visible, presentation } = useResultPresentation();
   return (
     <Modal
-      key={presentation}
+      testID={`result-surface-${presentation}`}
       visible={visible}
       transparent
       animationType="none"

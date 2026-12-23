@@ -65,13 +65,62 @@ test('the result steps aside while another screen is open, and is there again on
   assert.equal(byTestId(back, 'result').length, 1);
 });
 
-test('leaving never tears down a try-on that is running or finished inside the result', () => {
-  for (const tryOn of ['preparing', 'generating', 'validating_result', 'success']) {
+test('leaving never tears down a try-on that is still running inside the result', () => {
+  for (const tryOn of ['preparing', 'generating', 'validating_result']) {
     const { render } = mountSurface();
     render({ tryOn });
     assert.equal(shown(render({ focused: false })), true, `${tryOn}: hiding would unmount and cancel it`);
-    assert.equal(shown(render({ tryOn: 'idle' })), false, `${tryOn}: closing the try-on reveals the open screen`);
+    for (const ended of ['success', 'failed', 'cancelled', 'ready']) {
+      const other = mountSurface();
+      other.render({ tryOn });
+      other.render({ focused: false });
+      assert.equal(shown(other.render({ tryOn: ended })), false, `${tryOn} -> ${ended}: the open screen is revealed`);
+    }
   }
+});
+
+/** The shipping try-on store, with only its transport and media faked. */
+function realTryOnStore() {
+  const types = runModule('types/vto.ts', {});
+  const eligibility = runModule('services/vto/vtoEligibility.ts', { '../../types/vto': types });
+  return runModule('services/vto/vtoRequestStore.ts', {
+    '../actorContext': runModule('services/actorContext.js', {}),
+    '../../types/vto': types,
+    './vtoClient': { requestVtoGeneration() { throw new Error('no real request in a test'); } },
+    './vtoEligibility': eligibility,
+    './vtoFailures': runModule('services/vto/vtoFailures.ts', { '../../types/vto': types }),
+    './vtoPersonInput': {
+      buildVtoPersonPayload: async () => ({ ok: true, dataUri: 'data:image/jpeg;base64,AA', transientUri: 'file:///t.jpg' }),
+      releaseVtoPersonInput: async () => {},
+    },
+    './vtoTelemetry': { dimensionBucket: () => 'le1024', emitVtoEvent() {} },
+  });
+}
+
+test('a finished try-on does not cover the next screen, and its paid picture is kept', async () => {
+  const store = realTryOnStore();
+  const garment = { productRef: 'coat', imageUrl: 'https://cdn.example.com/coat.jpg', category: 'coat' };
+  let requests = 0;
+  store.setVtoPersonInput({ sanitizedUri: 'file:///p.jpg', width: 10, height: 10 }, garment, 'scan_result');
+  await store.startVtoGeneration({
+    garment,
+    origin: 'scan_result',
+    generate: async () => {
+      requests += 1;
+      return { ok: true, provider: 'mock', dataUri: 'data:image/png;base64,AA', mediaType: 'image/png', width: 1, height: 1, latencyMs: 1 };
+    },
+  });
+  assert.equal(store.getVtoSnapshot().status, 'success');
+  // Closing the sheet, or unmounting it, runs exactly this. The store keeps 'success'.
+  store.leaveVtoSurface();
+  assert.equal(store.getVtoSnapshot().status, 'success');
+
+  const { render } = mountSurface();
+  render({ tryOn: store.getVtoSnapshot().status });
+  assert.equal(shown(render({ focused: false })), false, 'the opened screen must be visible');
+  assert.equal(shown(render({ focused: true })), true);
+  assert.equal(store.getVtoSnapshot().result.dataUri, 'data:image/png;base64,AA', 'Try It On shows it again');
+  assert.equal(requests, 1, 'nothing is generated twice');
 });
 
 test('a try-on started on the screen that was opened never brings the hidden result back over it', () => {
@@ -83,14 +132,18 @@ test('a try-on started on the screen that was opened never brings the hidden res
 });
 
 // Android drops the dialog when the screen beneath is detached and does not show it
-// again by itself, so a surface that was kept mounted needs a fresh Modal on return.
-test('Android presents a kept surface again on return', () => {
+// again by itself. Any native property update makes it do so (ReactModalHostManager
+// onAfterUpdateTransaction -> showOrUpdate). A NEW Modal would show too, but it would
+// unmount the running try-on, which cancels a generation the customer may be charged for.
+test('Android presents a kept surface again on return without cancelling the try-on', () => {
   const { render, world } = mountSurface({ platformOS: 'android' });
-  render({ tryOn: 'success' });
+  const before = render({ tryOn: 'generating' }).props.testID;
   render({ focused: false });
-  assert.equal(world.mounts, 1, 'the try-on stays mounted while its owner is away');
-  assert.equal(shown(render({ focused: true })), true);
-  assert.equal(world.mounts, 2);
+  render({ focused: true });
+  const back = render();
+  assert.equal(shown(back), true);
+  assert.notEqual(back.props.testID, before, 'a native property must change, or the dialog stays gone');
+  assert.equal(world.mounts, 1, 'the running try-on is never remounted');
 });
 
 test('Scanner keeps the result on screen while it re-reads the media choices, and gates everything else', () => {
