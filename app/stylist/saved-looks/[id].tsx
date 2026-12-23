@@ -27,6 +27,7 @@ import { createActorRequest, isActorRequestCurrent } from '../../../services/act
 import { getClosetItemProjections } from '../../../services/closetItemProjection';
 import type { ClosetItemProjection } from '../../../services/closetItemProjection';
 import { loadClosetTyped } from '../../../services/closetLibrary';
+import { goBackOrReplace } from '../../../services/navigationExit';
 import {
   buildMissingPieceQuery,
   buildSavedLookReturnContext,
@@ -194,7 +195,7 @@ export default function PrivateSavedLookDetailScreen() {
           const actorRequest = createActorRequest();
           void deleteSavedLook(actorRequest, current.look!.id).then((result) => {
             if (isActorRequestCurrent(actorRequest) && result.ok) {
-              router.replace('/stylist/saved-looks');
+              goBackOrReplace(router, '/stylist/saved-looks');
             }
           });
         },
@@ -231,7 +232,7 @@ export default function PrivateSavedLookDetailScreen() {
     return (
       <LuxuryScreen safeArea scrollable testID="private-saved-look-detail-disabled">
         <StatusBar style="dark" />
-        <KScanHeader title="Saved Look" onBack={() => router.replace('/stylist')} />
+        <KScanHeader title="Saved Look" onBack={() => goBackOrReplace(router, '/stylist')} />
         <EmptyStateCard title="Not available" subtitle="Saved Looks is not available in this build." />
       </LuxuryScreen>
     );
@@ -241,7 +242,7 @@ export default function PrivateSavedLookDetailScreen() {
     return (
       <LuxuryScreen safeArea scrollable testID="private-saved-look-detail-signed-out">
         <StatusBar style="dark" />
-        <KScanHeader title="Saved Look" onBack={() => router.replace('/stylist')} />
+        <KScanHeader title="Saved Look" onBack={() => goBackOrReplace(router, '/stylist')} />
         <EmptyStateCard title="Sign in to continue" subtitle="Saved Looks are private to your account." />
       </LuxuryScreen>
     );
@@ -250,7 +251,7 @@ export default function PrivateSavedLookDetailScreen() {
   return (
     <LuxuryScreen safeArea scrollable testID="private-saved-look-detail">
       <StatusBar style="dark" />
-      <KScanHeader title="Saved Look" onBack={() => router.replace('/stylist/saved-looks')} />
+      <KScanHeader title="Saved Look" onBack={() => goBackOrReplace(router, '/stylist/saved-looks')} />
 
       {current.status === 'loading' ? (
         <View style={styles.loading} accessibilityLiveRegion="polite">
