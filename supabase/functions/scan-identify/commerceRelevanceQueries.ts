@@ -374,6 +374,11 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
   const category = usable(id.item_type) || usable(attrs.category);
   const silhouette = usable(id.silhouette) || usable(attrs.silhouette);
   const pattern = usable(id.pattern) || usable(attrs.pattern);
+  // What a shopper would type: "floral", not the whole description. "Solid with
+  // striped trim" is a solid garment.
+  const patternToken = /^solid\b/i.test(pattern) ? '' : patternForQuery(pattern).toLowerCase().split(/[\s,;]+/)
+    .find((w) => DISCRIMINATING_PATTERN_TOKENS.has(w)) ?? '';
+  const patternWord = patternToken === 'polka' ? 'polka dot' : patternToken === 'animal' ? 'animal print' : patternToken;
   const brand = brandIfAllowed(id, input.brandAllowed);
 
   let primaryParts: string[] = [];
@@ -386,6 +391,7 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
     primaryParts = [
       ...colorTerms,
       subtype,
+      patternWord,
       silhouette && !/\b(oversized|minimalist)\b/i.test(silhouette) ? silhouette : '',
       primaryMaterial,
       // fit/length only when strongly useful (cropped/wide-leg style signals)
@@ -417,6 +423,7 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
     primaryParts = [
       ...colorTerms,
       subtype || 'bag',
+      patternWord,
       shape && shape !== subtype ? shape : '',
       carry && !subtype.toLowerCase().includes(carry) ? carry : '',
       primaryMaterial,

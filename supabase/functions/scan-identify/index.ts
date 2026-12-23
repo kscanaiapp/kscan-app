@@ -1789,11 +1789,16 @@ function extractGeminiText(data: GeminiResponse): string {
     .trim();
 }
 
-/** The provider stopped at the output limit and what it sent is not a usable answer. */
-function isTruncatedAnswer(raw: string): boolean {
+/**
+ * The provider stopped early and what it sent is not a usable answer: it reached
+ * the output limit, or emptied the answer because it resembled published text.
+ * An answer stopped for safety is final and never counts.
+ */
+function isCutShortAnswer(raw: string): boolean {
   try {
     const data = JSON.parse(raw) as GeminiResponse;
-    if (data.candidates?.[0]?.finishReason !== 'MAX_TOKENS') return false;
+    const reason = data.candidates?.[0]?.finishReason;
+    if (reason !== 'MAX_TOKENS' && reason !== 'RECITATION') return false;
     const text = extractGeminiText(data);
     return !text || parseModelJson(text) === null;
   } catch {
@@ -3096,7 +3101,7 @@ Deno.serve(async (req) => {
           signal: controller.signal,
         });
         raw = await res.text().catch(() => '');
-        if (res.ok && isTruncatedAnswer(raw)) recoverable = 'truncated';
+        if (res.ok && isCutShortAnswer(raw)) recoverable = 'truncated';
         // The headers arrived but the time ran out while the answer was being read.
         else if (res.ok && !raw && controller.signal.aborted) recoverable = 'timeout';
       } catch (err) {

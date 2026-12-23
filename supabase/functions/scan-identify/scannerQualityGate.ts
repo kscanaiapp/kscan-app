@@ -119,7 +119,7 @@ const COMPATIBLE_SUBTYPES: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   dress: new Set([
     'dress', 'slip dress', 'midi dress', 'maxi dress', 'gown', 'sundress',
-    'pleated skirt', 'skirt', 'midi skirt', 'mini skirt', 'maxi skirt',
+    'pleated skirt', 'skirt', 'midi skirt', 'mini skirt', 'maxi skirt', 'jumpsuit', 'romper',
   ]),
   pants: new Set([
     'pants', 'trousers', 'wide-leg trousers', 'wide leg trousers', 'jeans', 'chino',
@@ -421,6 +421,9 @@ function categorySubtypeConflict(category: string, subtype: string): boolean {
   if (subtypeCompatible(category, subtype)) return false;
   const cat = normalizeCategory(category);
   const subCat = normalizeCategory(subtype);
+  // A name the shared category does not know ("turtleneck", "clogs") comes back
+  // unchanged. That is no evidence of a contradiction, so the name is kept.
+  if (!COMPATIBLE_SUBTYPES[subCat] && !CATEGORY_FAMILY_ALIAS[subCat] && subCat !== 'NON_FASHION') return false;
   if (subCat && subCat !== 'NON_FASHION' && cat && subCat !== cat) return true;
   // Explicit hostile pairs
   if (/skirt/i.test(category) && /\b(trouser|pants|jeans)\b/i.test(subtype)) return true;
