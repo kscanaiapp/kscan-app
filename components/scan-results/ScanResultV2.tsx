@@ -115,6 +115,8 @@ interface ScanResultV2Props {
   saveActionLabel?: string;
   /** Called to add the scan to a Dressing Room. */
   onAddToDressingRoom?: () => void;
+  /** The "Add to Closet" control for the identified garment on screen. */
+  closetAction?: React.ReactNode;
   /**
    * Rendered as the LAST child inside this surface's own native Modal. The
    * "Add to Dressing Room" sheet is mounted through here, never beside the Modal:
@@ -213,6 +215,7 @@ export function ScanResultV2({
   onSaveToLibrary,
   saveActionLabel,
   onAddToDressingRoom,
+  closetAction,
   overlay,
   onAskStyleChat,
   onFindSimilar,
@@ -764,6 +767,8 @@ export function ScanResultV2({
               {/* Style Match Summary — single-column sheet only; the iPad
                   workspace renders it in its right pane above. */}
               {workspace ? null : styleMatchSection}
+
+              {isConfirmationStep ? null : closetAction}
 
               {/* Add to Dressing Room — secondary action */}
               {onAddToDressingRoom ? (

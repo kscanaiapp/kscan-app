@@ -50,6 +50,7 @@ import { hasUsableAnalyzedItem } from './services/failedScanActions';
 import { setStyleChatHandoffContext } from './services/style-chat/styleChatHandoffContext';
 import { AnalysisCard } from './components/AnalysisCard';
 import { ScanResultV2 } from './components/scan-results/ScanResultV2';
+import { AddScanToClosetButton } from './components/scan-results/AddScanToClosetButton';
 import { ScanLanding } from './components/scan-room/ScanLanding';
 import { LiveScanCamera } from './components/scan-room/LiveScanCamera';
 import { CaptureReview } from './components/scan-room/CaptureReview';
@@ -1849,6 +1850,13 @@ export default function App() {
               setAddAllBatchToRoom(false);
               setScanRoomModalVisible(true);
             } : undefined}
+            closetAction={CLOSET_SEPARATION_V1 && (batchResultVisible || savedScanId) ? (
+              <AddScanToClosetButton
+                key={batchResultVisible ? activeBatchItem.id : savedScanId}
+                scanId={batchResultVisible ? activeBatchSavedId : savedScanId}
+                saveScanFirst={batchResultVisible ? () => persistBatchItem(activeBatchItem) : undefined}
+              />
+            ) : null}
             overlay={addScanToRoomModal}
             selectedCandidateId={selectedCandidateId}
             onSelectCandidate={selectConfirmationCandidate}
