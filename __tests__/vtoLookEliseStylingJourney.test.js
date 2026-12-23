@@ -112,14 +112,14 @@ test('Elise chat: the seed fills an EMPTY composer only, once, for this actor --
   assert.ok(draftCheck > 0 && draftCheck < block.indexOf('takeEliseComposerSeed'), 'an existing draft wins and the seed is not taken');
   assert.match(block, /if \(seed\) setComposerText\(seed\);/);
   assert.doesNotMatch(block, /send|submit|handleSend|sendMessage/i, 'placing text never sends it');
-  // The only route parameter the chat screen reads is the session id.
-  assert.match(src, /useLocalSearchParams<\{ sessionId: string \}>\(\)/);
-  assert.equal((src.match(/useLocalSearchParams/g) || []).length, 2, 'import + the one sessionId read');
+  // The only route parameters the chat screen reads are the session id and where Back goes.
+  assert.match(src, /const \{ sessionId, returnToOrigin \} = useLocalSearchParams<\{ sessionId: string; returnToOrigin\?: string \}>\(\)/);
+  assert.equal((src.match(/useLocalSearchParams/g) || []).length, 2, 'import + the one read');
 });
 
 test('Elise list: a waiting seed opens a fresh conversation exactly like a Scanner handoff does', () => {
   const src = read('app/style-chat/index.tsx');
-  assert.match(src, /if \(!handoff && !hasEliseComposerSeed\(currentActorScopeKey\(\)\)\) return;\s*void handleNewSession\(\);/);
+  assert.match(src, /if \(!handoff && !hasEliseComposerSeed\(currentActorScopeKey\(\)\)\) return;\s*void handleNewSession\(\{ returnToOrigin: true \}\);/);
 });
 
 test('the seed is not the server-bound handoff context and has no deep-link surface', () => {

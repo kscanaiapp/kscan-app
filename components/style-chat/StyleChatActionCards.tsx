@@ -5,11 +5,11 @@
 // copy is used only when present and bounded). Raw JSON is never rendered and
 // actions are navigation intents only — no mutation executes without further
 // explicit user steps inside the target flow. One in-flight action at a time;
-// consumed actions disable, failed navigation re-enables with a concise error.
+// consumed actions disable until the customer comes back, failed navigation re-enables with a concise error.
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { LUXURY, SPACING } from '../../constants/theme';
 import { recordAiStylistEvent } from '../../services/styleMemoryEvents';
@@ -97,6 +97,12 @@ export function StyleChatActionCards({ actions }: { actions: StyleChatActionBloc
   const [consumed, setConsumed] = useState<Set<number>>(new Set());
   const [inFlight, setInFlight] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Disabling an opened action stops a double tap on the way out. Coming back is a
+  // new visit: the same suggestion can be opened again.
+  useFocusEffect(useCallback(() => {
+    setConsumed((current) => (current.size > 0 ? new Set() : current));
+  }, []));
 
   const valid = actions.filter((action) => resolveNavigation(action) !== null);
   if (valid.length === 0) return null;

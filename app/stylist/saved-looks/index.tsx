@@ -24,6 +24,7 @@ import { useAuthSession } from '../../../contexts/AuthSessionContext';
 import { createActorRequest, isActorRequestCurrent } from '../../../services/actorContext';
 import { getClosetItemProjections } from '../../../services/closetItemProjection';
 import { loadClosetTyped } from '../../../services/closetLibrary';
+import { goBackOrReplace } from '../../../services/navigationExit';
 import {
   deleteSavedLook,
   loadPrivateSavedLooks,
@@ -123,7 +124,7 @@ export default function PrivateSavedLooksScreen() {
     return (
       <LuxuryScreen safeArea scrollable testID="private-saved-looks-disabled">
         <StatusBar style="dark" />
-        <KScanHeader title="Saved Looks" onBack={() => router.replace('/stylist')} />
+        <KScanHeader title="Saved Looks" onBack={() => goBackOrReplace(router, '/stylist')} />
         <EmptyStateCard title="Not available" subtitle="Saved Looks is not available in this build." />
       </LuxuryScreen>
     );
@@ -133,7 +134,7 @@ export default function PrivateSavedLooksScreen() {
     return (
       <LuxuryScreen safeArea scrollable testID="private-saved-looks-signed-out">
         <StatusBar style="dark" />
-        <KScanHeader title="Saved Looks" onBack={() => router.replace('/stylist')} />
+        <KScanHeader title="Saved Looks" onBack={() => goBackOrReplace(router, '/stylist')} />
         <EmptyStateCard title="Sign in to continue" subtitle="Saved Looks are private to your account." />
       </LuxuryScreen>
     );
@@ -145,7 +146,7 @@ export default function PrivateSavedLooksScreen() {
   return (
     <LuxuryScreen safeArea scrollable testID="private-saved-looks-list">
       <StatusBar style="dark" />
-      <KScanHeader title="Saved Looks" onBack={() => router.replace('/stylist')} />
+      <KScanHeader title="Saved Looks" onBack={() => goBackOrReplace(router, '/stylist')} />
       <SectionHeader title="Your private looks" subtitle="Saved on this device" />
 
       {current.status === 'loading' ? (

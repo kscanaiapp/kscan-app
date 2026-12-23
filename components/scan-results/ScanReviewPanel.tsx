@@ -43,15 +43,33 @@ function annotateOptions(
   });
 }
 
+/** Alternatives the customer asked for on one scan, and what to tell them about it. */
+export type ScanRefinement = { handle: object; notice: string; options?: PurchaseOption[] };
+
+/**
+ * `refinement` / `onRefinement` let the result hold the alternatives, because this
+ * panel unmounts whenever the result steps aside for another screen.
+ */
 export function ScanReviewPanel(
-  { handle, snapshot }: { handle: object; snapshot?: { identification?: unknown; source?: string } | null },
+  { handle, snapshot, refinement, onRefinement, navigationHeld = false }: {
+    handle: object;
+    snapshot?: { identification?: unknown; source?: string } | null;
+    refinement?: ScanRefinement;
+    onRefinement?: (next: ScanRefinement | undefined) => void;
+    /** Opening Elise waits (see useNavigationHeldByTryOn); the action row says why. */
+    navigationHeld?: boolean;
+  },
 ) {
   const review = currentScan(handle, currentActorScopeKey());
   const pending = useRef<AbortController | null>(null);
-  const [result, setResult] = useState<{ handle: object; notice: string; options?: PurchaseOption[] }>();
+  const [local, setLocal] = useState<ScanRefinement>();
+  const result = onRefinement ? refinement : local;
+  const setResult = onRefinement ?? setLocal;
   useEffect(() => () => {
-    pending.current?.abort();
+    if (!pending.current) return;
+    pending.current.abort();
     pending.current = null;
+    setResult(undefined);
   }, [handle]);
   if (!review) return null;
   const visible = result?.handle === handle ? result : null;
@@ -132,7 +150,13 @@ export function ScanReviewPanel(
       {review.details.slice(0, 4).map((d, i) => <Text key={i} style={styles.body}>{d}</Text>)}
       {!!review.roles.length && <Text style={styles.body}>In this look · {review.roles.join(', ')}</Text>}
       {review.same > 0 && <Text style={styles.body}>Repeated listing groups · {review.same}</Text>}
-      <Pressable accessibilityRole='button' style={styles.tap} onPress={style}>
+      <Pressable
+        accessibilityRole='button'
+        accessibilityState={{ disabled: navigationHeld }}
+        disabled={navigationHeld}
+        style={[styles.tap, navigationHeld && styles.held]}
+        onPress={style}
+      >
         <Text style={styles.title}>Style this with Elise</Text>
       </Pressable>
       {review.changes.map((change) => (
@@ -149,7 +173,7 @@ export function ScanReviewPanel(
         </Pressable>
       ))}
       {!!visible && <Text accessibilityLiveRegion='polite' style={styles.body}>{visible.notice}</Text>}
-      {!!visible?.options?.length && <PurchaseOptionsPanel purchaseOptions={visible.options} />}
+      {!!visible?.options?.length && <PurchaseOptionsPanel purchaseOptions={visible.options} navigationHeld={navigationHeld} />}
     </View>
   );
 }
@@ -158,4 +182,5 @@ const styles = StyleSheet.create({
   body: { ...LUXURY.typography.body, fontSize: 14, color: LUXURY.colors.graphite },
   title: { ...LUXURY.typography.body, fontSize: 16, color: LUXURY.colors.plum },
   tap: { minHeight: 48, justifyContent: 'center' },
+  held: { opacity: 0.6 },
 });

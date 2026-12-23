@@ -18,9 +18,16 @@ interface ScanResultActionRowProps {
   findSimilarLabel?: string;
   askStyleChatLabel?: string;
   addToDressingRoomLabel?: string;
+  /** Save has already happened and its button now opens Recent Scans. */
+  saveOpensScreen?: boolean;
+  /** Buttons that open another screen are off, with the reason, until this clears. */
+  navigationHeld?: boolean;
   testID?: string;
   onLayout?: (event: LayoutChangeEvent) => void;
 }
+
+const NAVIGATION_HELD_REASON =
+  'Your try-on is still running. You can open Elise and other screens when it finishes.';
 
 /**
  * Sticky bottom action row for scan results.
@@ -39,22 +46,26 @@ export function ScanResultActionRow({
   findSimilarLabel = 'Find Similar',
   askStyleChatLabel = 'Ask Elise',
   addToDressingRoomLabel = 'Add to Dressing Room',
+  saveOpensScreen = false,
+  navigationHeld = false,
   testID,
   onLayout,
 }: ScanResultActionRowProps) {
   const insets = useSafeAreaInsets();
 
   const actions = [
-    { label: saveLabel, onPress: onSave },
+    { label: saveLabel, onPress: onSave, opensScreen: saveOpensScreen },
     { label: findSimilarLabel, onPress: onFindSimilar },
-    { label: askStyleChatLabel, onPress: onAskStyleChat },
+    { label: askStyleChatLabel, onPress: onAskStyleChat, opensScreen: true },
     { label: addToDressingRoomLabel, onPress: onAddToDressingRoom },
   ].filter((a) => typeof a.onPress === 'function') as {
     label: string;
     onPress: () => void;
+    opensScreen?: boolean;
   }[];
 
   if (actions.length === 0) return null;
+  const isHeld = (action: { opensScreen?: boolean }) => navigationHeld && action.opensScreen === true;
 
   return (
     <View
@@ -65,19 +76,32 @@ export function ScanResultActionRow({
       testID={testID ?? 'scan-result-action-row'}
       onLayout={onLayout}
     >
+      {actions.some(isHeld) ? (
+        <Text
+          style={styles.heldReason}
+          accessibilityLiveRegion="polite"
+          testID="scan-result-navigation-held"
+        >
+          {NAVIGATION_HELD_REASON}
+        </Text>
+      ) : null}
       <View style={styles.row}>
         {actions.map((action, index) => {
           const isPrimary = index === 0;
+          const held = isHeld(action);
           return (
             <TouchableOpacity
               key={action.label}
               onPress={action.onPress}
               activeOpacity={0.86}
               accessibilityRole="button"
-              accessibilityLabel={action.label}
+              disabled={held}
+              accessibilityState={{ disabled: held }}
+              accessibilityLabel={held ? `${action.label}. Unavailable: ${NAVIGATION_HELD_REASON}` : action.label}
               style={[
                 styles.button,
                 isPrimary ? styles.primaryButton : styles.secondaryButton,
+                held && styles.heldButton,
               ]}
             >
               <Text
@@ -140,6 +164,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderWidth: 1.5,
     borderColor: LUXURY.colors.gold,
+  },
+  heldButton: {
+    opacity: 0.6,
+  },
+  heldReason: {
+    ...LUXURY.typography.caption,
+    color: LUXURY.colors.stone,
+    textAlign: 'center',
+    marginBottom: SPACING.sm,
   },
   buttonText: {
     ...LUXURY.typography.cta,

@@ -93,6 +93,11 @@ export function mapScanToClosetDraft(scan, { clientRequestId } = {}) {
 
   const attributes = scan.attributes && typeof scan.attributes === 'object' ? scan.attributes : {};
   const category = text(attributes.category);
+  // The garment's own name ("denim skirt"). `category` is only its broad group
+  // ("dress"), and the outfit builder places an item by its subtype first.
+  const subtype =
+    text(scan.identificationSnapshotV2?.identification?.item?.subtype) ??
+    text(scan.identificationSnapshot?.subtype);
   const lineage = resolveScanLineageId(scan);
   if (!lineage) return null;
 
@@ -100,8 +105,9 @@ export function mapScanToClosetDraft(scan, { clientRequestId } = {}) {
   const cloudId = text(scan.cloudId);
 
   return {
-    title: category || 'Closet item',
+    title: subtype || category || 'Closet item',
     category,
+    subtype,
     notes: null,
     origin: 'recent_scan',
     sourceLocalScanId: localId && !isUuid(localId) ? localId : null,

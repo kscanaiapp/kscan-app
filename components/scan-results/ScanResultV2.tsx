@@ -34,7 +34,7 @@ import { VtoOutfitTransferEntry } from '../vto/VtoOutfitTransferEntry';
 import type { ItemCommerceCard } from '../../services/multiItemCommerce';
 import { isCandidateConfirmationStep } from '../../services/scanResultStep';
 import { ScanResultActionRow } from './ScanResultActionRow';
-import { ResultSurfaceModal } from './ResultSurfaceModal';
+import { ResultSurfaceModal, useNavigationHeldByTryOn } from './ResultSurfaceModal';
 import { EmptyStateCard } from '../luxury/EmptyStateCard';
 import { mapLegacyToV2 } from './types';
 import type { LegacyAnalysisData, ProductMatch, ScanResultV2 } from './types';
@@ -115,12 +115,16 @@ interface ScanResultV2Props {
   saveActionLabel?: string;
   /** Called to add the scan to a Dressing Room. */
   onAddToDressingRoom?: () => void;
+  /** The "Add to Closet" control for the identified garment on screen. */
+  closetAction?: React.ReactNode;
   /**
    * Rendered as the LAST child inside this surface's own native Modal. The
    * "Add to Dressing Room" sheet is mounted through here, never beside the Modal:
    * on iOS a sibling Modal is refused (see ResultSurfaceModal).
    */
   overlay?: React.ReactNode;
+  /** The save button now opens Recent Scans instead of saving. */
+  saveOpensScreen?: boolean;
   /** Called to navigate to StyleChat. */
   onAskStyleChat?: () => void;
   /** Called to scroll to / focus Similar Finds. */
@@ -161,6 +165,8 @@ interface ScanResultV2Props {
     onRetryFailedItems?: () => void;
     failedCount?: number;
     resumeCount?: number;
+    otherCandidates?: ReadonlyArray<CandidateReviewDescriptor>;
+    onExploreCandidate?: (candidateId: string) => void;
     itemStates?: Readonly<Record<string, ScanItemQueueState>>;
     queueNotice?: string | null;
   };
@@ -212,7 +218,9 @@ export function ScanResultV2({
   onDismiss,
   onSaveToLibrary,
   saveActionLabel,
+  saveOpensScreen,
   onAddToDressingRoom,
+  closetAction,
   overlay,
   onAskStyleChat,
   onFindSimilar,
@@ -228,6 +236,7 @@ export function ScanResultV2({
   candidateReview,
   testID,
 }: ScanResultV2Props) {
+  const navigationHeld = useNavigationHeldByTryOn();
   const insets = useSafeAreaInsets();
   const {
     height: windowHeight,
@@ -262,6 +271,8 @@ export function ScanResultV2({
   const isExiting = React.useRef(false);
   const scrollViewRef = React.useRef<ScrollView>(null);
   const [actionRowHeight, setActionRowHeight] = React.useState(0);
+  // Held here, above the Modal: the panel unmounts when the result steps aside.
+  const [refinement, setRefinement] = React.useState<import('./ScanReviewPanel').ScanRefinement>();
   const [similarFindsTarget, setSimilarFindsTarget] = React.useState<{
     key: string;
     y: number;
@@ -763,6 +774,8 @@ export function ScanResultV2({
                   workspace renders it in its right pane above. */}
               {workspace ? null : styleMatchSection}
 
+              {isConfirmationStep ? null : closetAction}
+
               {/* Add to Dressing Room — secondary action */}
               {onAddToDressingRoom ? (
                 <TouchableOpacity
@@ -806,12 +819,13 @@ export function ScanResultV2({
               {/* Purchase Options — v127 (P1-B): pending/empty/error/retry
                   must be visible on the LIVE result surface, not only on the
                   unreachable AnalysisCard fallback. Options in hand always win. */}
-              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} /> : null}
+              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} refinement={refinement} onRefinement={setRefinement} navigationHeld={navigationHeld} /> : null}
               {purchaseShelfMode === 'options' ? (
                 <View style={styles.section}>
                   <PurchaseOptionsPanel
                     purchaseOptions={detail ? detail.optionsForScan(v2Data.purchaseOptions, analysis?.scanReview) : v2Data.purchaseOptions}
                     ownershipById={ownershipById}
+                    navigationHeld={navigationHeld}
                   />
                 </View>
               ) : purchaseShelfMode === 'pending' || purchaseShelfMode === 'error'
@@ -864,6 +878,8 @@ export function ScanResultV2({
             <ScanResultActionRow
               onSave={isConfirmationStep ? undefined : onSaveToLibrary}
               saveLabel={saveActionLabel}
+              saveOpensScreen={saveOpensScreen}
+              navigationHeld={navigationHeld}
               onFindSimilar={
                 isConfirmationStep
                   ? onAnalyzeSelectedCandidate

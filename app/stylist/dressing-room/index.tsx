@@ -45,8 +45,9 @@ import {
 } from '../../../components/luxury';
 import { LUXURY, SPACING } from '../../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../../services/responsiveLayout';
-import { PRIVATE_DRESSING_ROOM_V1 } from '../../../constants/featureFlags';
+import { PRIVATE_DRESSING_ROOM_V1, VTO_UI_ENABLED } from '../../../constants/featureFlags';
 import { goBackOrHome } from '../../../services/navigationExit';
+import { canTryOnOutfitPiece } from '../../../services/outfitPieceTryOn';
 import { usePrivateDressingRoom } from '../../../hooks/usePrivateDressingRoom';
 import {
   PRIVATE_WORKSPACE_COPY,
@@ -489,10 +490,25 @@ export default function PrivateDressingRoomScreen() {
                   testID="active-look-slot"
                 >
                   <Text style={styles.slotName}>{PRIVATE_SLOT_LABELS[entry.slot]}</Text>
-                  <Text style={styles.slotItem}>
-                    {entry.item?.title ?? PRIVATE_WORKSPACE_COPY.lookStale}
-                    {edited ? ' · edited' : ''}
-                  </Text>
+                  <View style={styles.slotItemColumn}>
+                    <Text style={[styles.slotItem, styles.slotItemStacked]}>
+                      {entry.item?.title ?? PRIVATE_WORKSPACE_COPY.lookStale}
+                      {edited ? ' · edited' : ''}
+                    </Text>
+                    {/* The existing owned-item try-on. That screen checks ownership,
+                        membership and the photo again, and starts nothing by itself. */}
+                    {VTO_UI_ENABLED && entry.item && canTryOnOutfitPiece(entry) ? (
+                      <TouchableOpacity
+                        style={styles.slotTryOn}
+                        onPress={() => router.push({ pathname: '/closet/try-on', params: { closetItemId: entry.closetItemId } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Try on ${entry.item.title}`}
+                        testID="slot-try-on-button"
+                      >
+                        <Text style={styles.slotActionText}>Try It On</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                   {interactionsEnabled ? (
                     isAnchor ? (
                       // The anchor is locked: no enabled swap control exists.
@@ -1436,6 +1452,9 @@ const styles = StyleSheet.create({
     color: LUXURY.colors.plum,
   },
   slotItem: { flex: 1, fontSize: 14, color: LUXURY.colors.ink },
+  slotItemColumn: { flex: 1 },
+  slotItemStacked: { flex: 0 },
+  slotTryOn: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   usesLine: { marginBottom: SPACING.xs, fontSize: 13, color: LUXURY.colors.plum },
   // Sits directly beneath the disabled Undo control it explains.
   undoBlockedText: { marginTop: SPACING.xs, fontSize: 13, color: LUXURY.colors.ink },

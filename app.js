@@ -50,6 +50,7 @@ import { hasUsableAnalyzedItem } from './services/failedScanActions';
 import { setStyleChatHandoffContext } from './services/style-chat/styleChatHandoffContext';
 import { AnalysisCard } from './components/AnalysisCard';
 import { ScanResultV2 } from './components/scan-results/ScanResultV2';
+import { AddScanToClosetButton } from './components/scan-results/AddScanToClosetButton';
 import { ScanLanding } from './components/scan-room/ScanLanding';
 import { LiveScanCamera } from './components/scan-room/LiveScanCamera';
 import { CaptureReview } from './components/scan-room/CaptureReview';
@@ -915,6 +916,22 @@ export default function App() {
     attachedBatchPurchaseOptionsRef.current.clear();
   }, []);
 
+  // Another garment from the same scan, after the first result. One tap identifies
+  // that garment only; what is already identified is kept and never sent again.
+  const exploreBatchCandidate = useCallback((candidateId) => {
+    if (!eligibleBatchSession || batchQueueActive || batchQueueLockRef.current) return;
+    if (batchSelectedCandidateIds.includes(candidateId)) return;
+    if (!batchCandidateDescriptors.some((candidate) => candidate.id === candidateId)) return;
+    setBatchSelectedCandidateIds((current) => [...current, candidateId]);
+    void runBatchQueue([candidateId]);
+  }, [
+    eligibleBatchSession,
+    batchQueueActive,
+    batchSelectedCandidateIds,
+    batchCandidateDescriptors,
+    runBatchQueue,
+  ]);
+
   // Preserve the established Scanner behavior for the one-selected-item case:
   // once that one item is completely analyzed, persist it automatically. A
   // PARTIAL item (detection only, the detail call failed) is not "completely
@@ -1217,7 +1234,10 @@ export default function App() {
     hasPhoto: Boolean(photo?.uri),
   });
 
-  if (!scannerMediaChoices) {
+  // Fail closed until the choices are read, except for a result already on screen:
+  // it shows no camera and offers no photo picker, and replacing it with a loading
+  // view would throw away the result the customer has just come back to.
+  if (!scannerMediaChoices && (cameraRequired || status !== 'result')) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />
@@ -1841,11 +1861,19 @@ export default function App() {
               ? activeBatchSavedId ? () => router.push(SAVED_SCAN_DESTINATION.route) : () => { void persistBatchItem(activeBatchItem); }
               : savedScanId ? () => router.push(SAVED_SCAN_DESTINATION.route) : undefined}
             saveActionLabel={batchResultVisible ? activeBatchSavedId ? SAVED_SCAN_DESTINATION.label : 'Save Item' : savedScanId ? SAVED_SCAN_DESTINATION.label : undefined}
+            saveOpensScreen={Boolean(batchResultVisible ? activeBatchSavedId : savedScanId)}
             onAddToDressingRoom={dressingRoomsEnabled ? () => {
               if (batchResultVisible && !isActorRequestCurrent(batchActorRequestRef.current)) return;
               setAddAllBatchToRoom(false);
               setScanRoomModalVisible(true);
             } : undefined}
+            closetAction={CLOSET_SEPARATION_V1 && (batchResultVisible || savedScanId) ? (
+              <AddScanToClosetButton
+                key={batchResultVisible ? activeBatchItem.id : savedScanId}
+                scanId={batchResultVisible ? activeBatchSavedId : savedScanId}
+                saveScanFirst={batchResultVisible ? () => persistBatchItem(activeBatchItem) : undefined}
+              />
+            ) : null}
             overlay={addScanToRoomModal}
             selectedCandidateId={selectedCandidateId}
             onSelectCandidate={selectConfirmationCandidate}
@@ -1867,6 +1895,8 @@ export default function App() {
               selectedItemId: activeBatchItem.id,
               savedItemIds: new Set(Object.keys(savedBatchScanIds)),
               onSelectItem: setBatchSelectedItemId,
+              otherCandidates: batchCandidateDescriptors.filter((candidate) => !batchSelectedCandidateIds.includes(candidate.id)),
+              onExploreCandidate: batchQueueActive || batchRemainingCandidateIds.length ? undefined : exploreBatchCandidate,
               itemStates: batchItemStates,
               queueNotice: batchQueueNotice,
               onSaveAll: batchSelectedCandidateIds.length > 1 ? () => { void saveAllBatchItems(); } : undefined,

@@ -24,11 +24,19 @@ export function navigateStyleChatHome() {
   router.dismissTo('/');
 }
 
-export function useStyleChatHomeBackHandler(bypassRef?: { current: boolean }) {
+/**
+ * Android Back leaves Elise for Home. A conversation opened about something (a scan
+ * result, a try-on look) goes back to that instead, so the customer keeps it.
+ */
+export function useStyleChatHomeBackHandler(
+  bypassRef?: { current: boolean },
+  returnToOrigin = false,
+) {
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
         if (bypassRef?.current) return false;
+        if (returnToOrigin && router.canGoBack()) return false;
         navigateStyleChatHome();
         return true;
       });
@@ -36,7 +44,7 @@ export function useStyleChatHomeBackHandler(bypassRef?: { current: boolean }) {
       return () => {
         subscription.remove();
       };
-    }, [bypassRef])
+    }, [bypassRef, returnToOrigin])
   );
 }
 

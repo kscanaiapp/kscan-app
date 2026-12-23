@@ -28,6 +28,15 @@ import {
 import type { StyleChatSession } from '../../services/style-chat/types';
 import { removeEliseVtoOfferBindingsForSession } from '../../services/style-chat/eliseVtoOfferBindings';
 
+/** Whether Elise was opened about a scan, a product or a look that is still waiting for her. */
+function openedAboutSomething(): boolean {
+  const actorKey = currentActorScopeKey();
+  return Boolean(getStyleChatHandoffContext())
+    || Boolean(scanConversationTicket(actorKey))
+    || hasPendingEliseProductStylingHandoff(actorKey)
+    || hasEliseComposerSeed(actorKey);
+}
+
 export default function StyleChatIndexScreen() {
   const isDeleteDialogOpenRef = useRef(false);
   const handoffAutoStartAttemptedRef = useRef(false);
@@ -35,7 +44,11 @@ export default function StyleChatIndexScreen() {
   if (!sessionLaunchGuardRef.current) {
     sessionLaunchGuardRef.current = createStyleChatSessionLaunchGuard();
   }
-  useStyleChatHomeBackHandler(isDeleteDialogOpenRef);
+  // Read once, on opening: the first-use question, a slow connection or a failed
+  // start can hold the customer here, and Back must then return to the scan (and any
+  // try-on running in it) instead of Home.
+  const [returnToOrigin] = useState(openedAboutSomething);
+  useStyleChatHomeBackHandler(isDeleteDialogOpenRef, returnToOrigin);
 
   const { sessions, loading, error, createSession, deleteSession } = useStyleChatSessions();
   const [isCreating, setIsCreating] = useState(false);
@@ -56,7 +69,7 @@ export default function StyleChatIndexScreen() {
     }, []),
   );
 
-  const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?:object }) => {
+  const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?: object; returnToOrigin?: boolean }) => {
     const guard = sessionLaunchGuardRef.current;
     if (!guard) return;
     setIsCreating(true);
@@ -71,6 +84,12 @@ export default function StyleChatIndexScreen() {
         if (options?.scanTicket) bindScanConversation(currentActorScopeKey(), options.scanTicket, sessionId);
         if (options?.bindProductHandoff) {
           bindEliseProductStylingHandoff({ actorKey: currentActorScopeKey(), sessionId });
+        }
+        if (options?.returnToOrigin) {
+          // Opened about a scan or a look: take this list's place, so Back returns
+          // to where the customer came from.
+          router.replace(`/style-chat/${sessionId}?returnToOrigin=1`);
+          return;
         }
         router.push(`/style-chat/${sessionId}`);
       },
@@ -101,15 +120,15 @@ export default function StyleChatIndexScreen() {
     // conversation and is bound to it.
     const scanTicket = scanConversationTicket(currentActorScopeKey());
     if (scanTicket) {
-      void handleNewSession({ scanTicket });
+      void handleNewSession({ scanTicket, returnToOrigin: true });
       return;
     }
     if (hasPendingEliseProductStylingHandoff(currentActorScopeKey())) {
-      void handleNewSession({ bindProductHandoff: true });
+      void handleNewSession({ bindProductHandoff: true, returnToOrigin: true });
       return;
     }
     if (!handoff && !hasEliseComposerSeed(currentActorScopeKey())) return;
-    void handleNewSession();
+    void handleNewSession({ returnToOrigin: true });
   }, [error, handleNewSession, isCreating, loading, genderGateLoading, showGenderGate]);
 
   const handleDeleteSession = (session: StyleChatSession) => {

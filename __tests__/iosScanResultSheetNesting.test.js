@@ -114,6 +114,8 @@ function loadResultSurfaceModal(renderer, { mutate, report } = {}) {
     {
       ...renderer.runtimeModules,
       'react-native': createReactNativeStub(),
+      '@react-navigation/native': { useIsFocused: () => true },
+      '../../hooks/useVtoSessionStatus': { useVtoSessionStatus: () => ({ status: 'idle' }) },
       '../../contexts/AiOutputReportingContext': (report ?? createReportContextStub(renderer)).module,
     },
     { mutate },

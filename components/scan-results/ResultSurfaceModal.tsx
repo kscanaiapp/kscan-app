@@ -1,6 +1,8 @@
-import React from 'react';
-import { Modal } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, Platform } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { AiOutputReportProvider } from '../../contexts/AiOutputReportingContext';
+import { useVtoSessionStatus } from '../../hooks/useVtoSessionStatus';
 
 interface ResultSurfaceModalProps {
   onRequestClose: () => void;
@@ -11,6 +13,61 @@ interface ResultSurfaceModalProps {
    */
   overlay?: React.ReactNode;
   children: React.ReactNode;
+}
+
+/**
+ * A try-on that unmounting would cancel. A FINISHED one is not listed: its picture
+ * stays in the store and Try It On shows it again without a new request, and the
+ * store keeps reporting 'success' long after the customer has closed it.
+ */
+const RUNNING_TRY_ON = new Set(['preparing', 'generating', 'validating_result']);
+
+/**
+ * Whether buttons on the result that open another screen have to wait. On iOS the
+ * result covers that screen for as long as a try-on is running (THE ONE EXCEPTION
+ * below), so the tap would look ignored. Android shows the opened screen at once.
+ */
+export function useNavigationHeldByTryOn(): boolean {
+  const { status } = useVtoSessionStatus();
+  return Platform.OS === 'ios' && RUNNING_TRY_ON.has(status);
+}
+
+/**
+ * Whether the result should be presented right now.
+ *
+ * A pushed route does not remove a Modal: on iOS the new screen opens underneath
+ * it. So the result steps aside while its own screen is not focused and comes
+ * back on return.
+ *
+ * THE ONE EXCEPTION. A hidden Modal unmounts its children, and unmounting a running
+ * try-on cancels it. While one is running in here the surface stays up, and steps
+ * aside as soon as it ends. Once the surface has stepped aside it stays that way
+ * until it is focused again, so a try-on started on the screen in front cannot
+ * bring it back.
+ */
+function useResultPresentation() {
+  const focused = useIsFocused();
+  const tryOnRunning = RUNNING_TRY_ON.has(useVtoSessionStatus().status);
+  const steppedAside = useRef(false);
+  if (focused) steppedAside.current = false;
+  else if (!tryOnRunning) steppedAside.current = true;
+  const visible = !steppedAside.current;
+
+  // Android drops the dialog when the screen under it is detached and shows it again
+  // only when a native property of the Modal changes. A surface that was kept gets
+  // one on return. Never a new `key`: that would unmount, and cancel, the try-on.
+  const [presentation, setPresentation] = useState(0);
+  const keptWhileAway = useRef(false);
+  useEffect(() => {
+    if (!focused) {
+      keptWhileAway.current = visible;
+    } else if (keptWhileAway.current) {
+      keptWhileAway.current = false;
+      if (Platform.OS === 'android') setPresentation((value) => value + 1);
+    }
+  }, [focused, visible]);
+
+  return { visible, presentation };
 }
 
 /**
@@ -35,11 +92,19 @@ interface ResultSurfaceModalProps {
  * resolves the NEAREST provider, this one. The app-root provider is untouched and
  * keeps serving screens that are not a Modal (StyleChat).
  *
- * Regression tests: __tests__/iosScanResultSheetNesting.test.js.
+ * Regression tests: __tests__/iosScanResultSheetNesting.test.js and
+ * __tests__/resultSurfaceNavigation.test.js.
  */
 export function ResultSurfaceModal({ onRequestClose, overlay, children }: ResultSurfaceModalProps) {
+  const { visible, presentation } = useResultPresentation();
   return (
-    <Modal transparent animationType="none" onRequestClose={onRequestClose}>
+    <Modal
+      testID={`result-surface-${presentation}`}
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onRequestClose}
+    >
       <AiOutputReportProvider>{children}</AiOutputReportProvider>
       {overlay}
     </Modal>
