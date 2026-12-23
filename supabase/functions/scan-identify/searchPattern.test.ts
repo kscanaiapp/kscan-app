@@ -22,6 +22,11 @@ Deno.test('two-word patterns stay whole, and a trim is not the pattern', () => {
   assert.equal(search('apparel', { item_type: 'dress', subtype: 'sundress', primary_color: 'black', pattern: 'solid with striped trim' }), 'black sundress');
 });
 
+Deno.test('a pattern already in the garment name, or a logo, is not added', () => {
+  assert.equal(search('apparel', { item_type: 'outerwear', subtype: 'plaid coat', primary_color: 'beige', pattern: 'tartan' }), 'beige plaid coat');
+  assert.equal(search('apparel', { item_type: 'top', subtype: 'cycling jersey', primary_color: 'yellow', pattern: 'logo print' }), 'yellow cycling jersey');
+});
+
 Deno.test('a plain garment gains nothing, and shoe stripes stay out of the search', () => {
   assert.equal(search('apparel', { item_type: 'dress', subtype: 'slip dress', primary_color: 'black', pattern: 'solid' }), 'black slip dress');
   assert.ok(!/strip/.test(search('footwear', { item_type: 'footwear', subtype: 'low-top sneakers', primary_color: 'white', pattern: 'striped' })));

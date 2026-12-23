@@ -375,9 +375,11 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
   const silhouette = usable(id.silhouette) || usable(attrs.silhouette);
   const pattern = usable(id.pattern) || usable(attrs.pattern);
   // What a shopper would type: "floral", not the whole description. "Solid with
-  // striped trim" is a solid garment.
-  const patternToken = /^solid\b/i.test(pattern) ? '' : patternForQuery(pattern).toLowerCase().split(/[\s,;]+/)
-    .find((w) => DISCRIMINATING_PATTERN_TOKENS.has(w)) ?? '';
+  // striped trim" is a solid garment, and a "plaid coat" already names its pattern.
+  const patternToken = /^solid\b/i.test(pattern) || patternForQuery(subtype)
+    ? ''
+    : patternForQuery(pattern).toLowerCase().split(/[\s,;]+/)
+      .find((w) => w !== 'logo' && DISCRIMINATING_PATTERN_TOKENS.has(w)) ?? '';
   const patternWord = patternToken === 'polka' ? 'polka dot' : patternToken === 'animal' ? 'animal print' : patternToken;
   const brand = brandIfAllowed(id, input.brandAllowed);
 
