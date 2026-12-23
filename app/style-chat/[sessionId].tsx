@@ -106,9 +106,8 @@ import { getStyleChatComposerControls } from '../../services/style-chat/styleCha
 export default function StyleChatSessionScreen() {
   const isDeleteDialogOpenRef = useRef(false);
   const visualSourceMenuOpenRef = useRef(false);
-  useStyleChatHomeBackHandler(isDeleteDialogOpenRef);
-
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const { sessionId, returnToOrigin } = useLocalSearchParams<{ sessionId: string; returnToOrigin?: string }>();
+  useStyleChatHomeBackHandler(isDeleteDialogOpenRef, returnToOrigin === '1');
   const stableSessionId = sessionId ?? '';
   const { user } = useAuthSession();
   const { identity } = useStylistIdentity();

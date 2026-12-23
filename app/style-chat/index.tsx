@@ -56,7 +56,7 @@ export default function StyleChatIndexScreen() {
     }, []),
   );
 
-  const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?:object }) => {
+  const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?: object; returnToOrigin?: boolean }) => {
     const guard = sessionLaunchGuardRef.current;
     if (!guard) return;
     setIsCreating(true);
@@ -71,6 +71,12 @@ export default function StyleChatIndexScreen() {
         if (options?.scanTicket) bindScanConversation(currentActorScopeKey(), options.scanTicket, sessionId);
         if (options?.bindProductHandoff) {
           bindEliseProductStylingHandoff({ actorKey: currentActorScopeKey(), sessionId });
+        }
+        if (options?.returnToOrigin) {
+          // Opened about a scan or a look: take this list's place, so Back returns
+          // to where the customer came from.
+          router.replace(`/style-chat/${sessionId}?returnToOrigin=1`);
+          return;
         }
         router.push(`/style-chat/${sessionId}`);
       },
@@ -101,15 +107,15 @@ export default function StyleChatIndexScreen() {
     // conversation and is bound to it.
     const scanTicket = scanConversationTicket(currentActorScopeKey());
     if (scanTicket) {
-      void handleNewSession({ scanTicket });
+      void handleNewSession({ scanTicket, returnToOrigin: true });
       return;
     }
     if (hasPendingEliseProductStylingHandoff(currentActorScopeKey())) {
-      void handleNewSession({ bindProductHandoff: true });
+      void handleNewSession({ bindProductHandoff: true, returnToOrigin: true });
       return;
     }
     if (!handoff && !hasEliseComposerSeed(currentActorScopeKey())) return;
-    void handleNewSession();
+    void handleNewSession({ returnToOrigin: true });
   }, [error, handleNewSession, isCreating, loading, genderGateLoading, showGenderGate]);
 
   const handleDeleteSession = (session: StyleChatSession) => {
