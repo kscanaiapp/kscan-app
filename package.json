@@ -115,7 +115,10 @@
     "source-map-js": "1.2.2",
     "plist": "5.0.1",
     "node-forge": "1.4.2",
-    "decode-uri-component": "$decode-uri-component"
+    "decode-uri-component": "$decode-uri-component",
+    "react-native-svg": {
+      "css-select": "7.0.0"
+    }
   },
   "expo": {
     "doctor": {
