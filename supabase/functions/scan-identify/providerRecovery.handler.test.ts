@@ -125,6 +125,20 @@ Deno.test({ name: 'a timed-out answer is recovered once with its own time budget
   assert.deepEqual(models(), [PRIMARY, FALLBACK]);
 } });
 
+Deno.test({ name: 'an answer the provider emptied as a recitation is recovered once', sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const body = await scan([{ text: '', finishReason: 'RECITATION' }, { text: COMPLETE }]);
+  assert.equal(body.status, 'completed');
+  assert.deepEqual(models(), [PRIMARY, FALLBACK]);
+} });
+
+Deno.test({ name: 'an answer stopped for safety is final', sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  for (const finishReason of ['SAFETY', 'PROHIBITED_CONTENT']) {
+    const body = await scan([{ text: '', finishReason }, { text: COMPLETE }]);
+    assert.equal(body.status, 'failed');
+    assert.deepEqual(models(), [PRIMARY]);
+  }
+} });
+
 Deno.test({ name: 'recovery never makes a third call', sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const body = await scan([TRUNCATED, TRUNCATED, { text: COMPLETE }]);
   assert.equal(body.status, 'failed');

@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-22T20:01:09.203Z",
-    "generatedFromGitSha": "b499306012f95e4e086d9736decb26b69704932e"
+    "generatedAtUtc": "2026-12-23T14:35:36.331Z",
+    "generatedFromGitSha": "a63262ccbc6244252e5eebb406f14751518b8c54"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -51,8 +51,8 @@
         ],
         "bundleFileCount": 38,
         "treeFileCount": 38,
-        "bundleHash": "dfca57a33d3f49dd4ed72c11b0b1a0b3e5328e3d23edccbba0bc218c35ccc126",
-        "treeHash": "dfca57a33d3f49dd4ed72c11b0b1a0b3e5328e3d23edccbba0bc218c35ccc126",
+        "bundleHash": "9962415a583c6c039fedbcafb84b2919e474ac62d17f7fbfcd50b5e4c89bc10a",
+        "treeHash": "9962415a583c6c039fedbcafb84b2919e474ac62d17f7fbfcd50b5e4c89bc10a",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -161,7 +161,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -221,7 +221,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -231,7 +231,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -254,8 +254,8 @@
         ],
         "bundleFileCount": 39,
         "treeFileCount": 54,
-        "bundleHash": "f0554e126c5419547e8f1690e7a4569a8c02999fa97eabfcd386d734b634b60b",
-        "treeHash": "e50c81b764b4f355c11a0f14022cedf689ae2823ec964c8901193944375b831b",
+        "bundleHash": "eab065c9a146db02cf9fe9ea3284050d7112194e39f55ecc8d241ce8e2d24893",
+        "treeHash": "65d38a4f36085936a83e8bbcc151ec5c40c86ba4907d282cfb300ff0df17a685",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -444,7 +444,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -504,7 +504,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -514,7 +514,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -537,8 +537,8 @@
         ],
         "bundleFileCount": 37,
         "treeFileCount": 37,
-        "bundleHash": "3378907198e901e9a7f7edade02dcc1c22bc0c6891e12dd72785a660fad6c89a",
-        "treeHash": "3378907198e901e9a7f7edade02dcc1c22bc0c6891e12dd72785a660fad6c89a",
+        "bundleHash": "8d04f3acadd4d2a4156faf01172a4d9087718cf2f050c9e9ca5313fda7048ff2",
+        "treeHash": "8d04f3acadd4d2a4156faf01172a4d9087718cf2f050c9e9ca5313fda7048ff2",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -637,7 +637,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -697,7 +697,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -707,7 +707,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -734,9 +734,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 67,
-        "treeFileCount": 110,
-        "bundleHash": "12833aea498960406721919aaab32205801a1faa633390e8922d9c9aa9f8d369",
-        "treeHash": "abc3d729f9da91b6b1a91d6cad149ccf40faee13337e8afd1424387d6a35b9fd",
+        "treeFileCount": 112,
+        "bundleHash": "e4ebce896932b4e948d51221ac41a40ff871b69ad0bd50859cfa8118f52289d1",
+        "treeHash": "88b5b5074335736a461abcbab8fd5b5cce08c13d06ef8160c8194acf5f621ce4",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -915,7 +915,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -984,6 +984,11 @@
             "bundle": false
           },
           {
+            "path": "supabase/functions/scan-identify/garmentKindFromName.test.ts",
+            "sha256": "006ce80c4135e63d41c319be5c62ffe90827a251100acac482069bbb9df0cd4c",
+            "bundle": false
+          },
+          {
             "path": "supabase/functions/scan-identify/identityRanking.test.ts",
             "sha256": "b03bd47018eed45fc67d1248715203d353369cacbc6c71b87d142126b5efce18",
             "bundle": false
@@ -1005,7 +1010,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/index.ts",
-            "sha256": "68017c8321d81ecff87e09504a388bbd07ca06c923874a9eb4258acd1ca2a9f5",
+            "sha256": "71745fa016ec100216bb903cf4281ddfba51f2127c086f469edbd159371b215a",
             "bundle": true
           },
           {
@@ -1055,12 +1060,12 @@
           },
           {
             "path": "supabase/functions/scan-identify/multiItemBrandEvidence.test.ts",
-            "sha256": "b9918a95f0016967375d34ac5e8a77b7f1bad8f8bc0a75d8bb3686b772e687bc",
+            "sha256": "f002dd9b81e6fab553158593f698d3dc31d30731a6ff808b5515864917c16782",
             "bundle": false
           },
           {
             "path": "supabase/functions/scan-identify/multiItemBrandEvidence.ts",
-            "sha256": "e9d543cb0cf178b274f39926cc32a2dc4837936258644b5edb30dfcd31da7be2",
+            "sha256": "674eadf4bc64feeca153b1f928e5309fb50fd2c75eb11373519d1c8c14508f74",
             "bundle": true
           },
           {
@@ -1110,7 +1115,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/providerRecovery.handler.test.ts",
-            "sha256": "f36d8c9f26c80d1b0042f96e1b3869b78fdf57f25a0e10f0153d563348472d01",
+            "sha256": "a1fc862f6315081d395b58a1ec3e4c9d85a9270c1cebcffa4063e9ffbda7f7ee",
             "bundle": false
           },
           {
@@ -1130,7 +1135,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -1140,7 +1145,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scanCommerceRouter.ts",
-            "sha256": "bce6fa63d944079be71578b14e570cd87608acd9978641fbe0554d4de847928f",
+            "sha256": "161a131a15ecf5aca508a8d6c0e1e167982ab347d3df837fd490ed241ad6937e",
             "bundle": true
           },
           {
@@ -1195,12 +1200,12 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.subtypeRetention.test.ts",
-            "sha256": "0529c52100c89da0bddb3ed723a30c9a9545d7af85c598bf754c519746b7a413",
+            "sha256": "c36247206ffd71d1d5b32d55580ecc4852f9bbdfc65180a9240c97139f79e22a",
             "bundle": false
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -1212,6 +1217,11 @@
             "path": "supabase/functions/scan-identify/scannerVisualEvidence.ts",
             "sha256": "b9c888ad412968492504ffdceafe8c9f4db7dd13b59476df3d2cd058e80686b7",
             "bundle": true
+          },
+          {
+            "path": "supabase/functions/scan-identify/searchPattern.test.ts",
+            "sha256": "557b4ce0ab82ffa441b9d2d20807729108d85f3f597ff1381415e859e018b2df",
+            "bundle": false
           },
           {
             "path": "supabase/functions/scan-identify/secondPassEligibility.test.ts",
@@ -1285,7 +1295,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/weakQueryGarmentVocabulary.test.ts",
-            "sha256": "c48c71c85f0f52bf5f03c02e43ff145440824f3923a1d6b85de3bc755bbbc4a6",
+            "sha256": "15cbd632b873639cd33b1504066efcc091b4d1bf3c35f496b202786b65f95408",
             "bundle": false
           }
         ]
@@ -1298,8 +1308,8 @@
         ],
         "bundleFileCount": 41,
         "treeFileCount": 47,
-        "bundleHash": "c67416345771d28680f9926be86f0f9626ffdbe45356b6963d3359b8a9539460",
-        "treeHash": "9a3466b2cc553f5c527de448df297633169047bbfdd5a5d34380c081ebc93d6f",
+        "bundleHash": "8dbbcd5c255020b4ba4f8d73ebe9e024e31a89f430fcd0c50bb0c55e8dd225f7",
+        "treeHash": "e2540c18fcf5203826e4e127a8e1a23141611e7ea6dddee371cc695dd9b47e7e",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1443,7 +1453,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -1508,7 +1518,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -1518,7 +1528,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -1547,8 +1557,8 @@
         ],
         "bundleFileCount": 151,
         "treeFileCount": 192,
-        "bundleHash": "5a0c57aaa30504c6f8d49ef25f80a83ad9d1f7c947afb5efaae75a7856651735",
-        "treeHash": "920d9f89940e5f9666ab60123acc516dbdcc6e4aaada2cdae9f1540e9cb6bd88",
+        "bundleHash": "de33a3ff60a940fc2070f63fd82f35dfb0fc487a929655aaaef4cb950244b4d5",
+        "treeHash": "7d29d91a073a92bfa65eeda4d00e3214bda2d8bd063ef2d2c3075707511c5698",
         "files": [
           {
             "path": "supabase/functions/_shared/aiSecurity/escapeUntrustedText.ts",
@@ -1862,7 +1872,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -1927,7 +1937,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -1937,7 +1947,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {
@@ -3692,8 +3702,8 @@
         ],
         "bundleFileCount": 61,
         "treeFileCount": 62,
-        "bundleHash": "3d2f0db4b4f6da2ab70bec6c891144ce0ce095b24692f93a721dc8b560c87419",
-        "treeHash": "79bb5d640e1ad58ace9c71322bf68e0263ab1f0cd6b543882d81212f10766153",
+        "bundleHash": "7d52e99dd9a8e692cf5014612ef5777a49aeb2fb1ed26eab149f75d68e768915",
+        "treeHash": "f9627d9c4bccd6c025ab145f312189419b1687991d6290c7dcf510a69f7702d7",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -3912,7 +3922,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/commerceRelevanceQueries.ts",
-            "sha256": "afb715fe28d6d3ee724883b8931fed338c5f6ceabfe20f1f6ae5f83dd7fa6f0b",
+            "sha256": "9394fcda826817ccfbf8e446b70d3f430e09a14e1f75a46b4739b391524049c7",
             "bundle": true
           },
           {
@@ -3977,7 +3987,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/qualityTuneNormalize.ts",
-            "sha256": "04e7ced94dd2d09f7de8b3a808411b24e58eed2a529368210cb5c1af26c30713",
+            "sha256": "fde30c7843cdcec587dae55bb9ab4fc35a5e61c5663736773c2a013874dcff69",
             "bundle": true
           },
           {
@@ -3987,7 +3997,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/scannerQualityGate.ts",
-            "sha256": "81f4d1bcdff084bdb3e7ca91ff84aeeebb6571a84bfc33001a8e590cf735104c",
+            "sha256": "e1b9b92de9dfdbb82b82c38d47a1eacf625c1ddfefde0f106a4fd66c155dcb58",
             "bundle": true
           },
           {

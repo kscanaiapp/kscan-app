@@ -10,9 +10,10 @@
  */
 export const SCANNER_MULTI_ITEM_BRAND_ADDENDUM = [
   'For EACH detectedGarments candidate, inspect only its visible area for legible wordmarks or a distinctive brand logo.',
-  'Optional fields on that garment: visible_brand_text, logo_detected, logo_brand, logo_description, logo_confidence (low, medium, high).',
+  'When one is visible, set logo_detected to true, logo_brand to the brand name it shows, and logo_confidence to low, medium or high.',
+  'Write the brand name once, for example "CASIO". Never transcribe other text on the item.',
   'A generic letter or decoration is not proof of a brand. Do not infer a brand from a garment silhouette or aesthetic.',
-  'Do not borrow evidence from another garment or background object. If uncertain, omit the optional brand fields.',
+  'Do not borrow evidence from another garment or background object. If none is visible, or you are uncertain, omit all three brand fields.',
   'A visible logo cannot establish an exact model, SKU, price or retailer. Do not run shopping during detection.',
 ].join('\n');
 
@@ -37,10 +38,8 @@ export function withScannerMultiItemBrandSchema<
           ...garments.items,
           properties: {
             ...garments.items.properties,
-            visible_brand_text: { type: 'STRING' },
             logo_detected: { type: 'BOOLEAN' },
             logo_brand: { type: 'STRING' },
-            logo_description: { type: 'STRING' },
             logo_confidence: { type: 'STRING', enum: ['low', 'medium', 'high'] },
           },
         },

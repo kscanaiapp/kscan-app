@@ -51,6 +51,27 @@ const CONSISTENT_BUT_FORMERLY_STRIPPED: Pair[] = [
   ['sleepwear', 'pajama set'],
 ];
 
+/**
+ * Garment names the shared category does not know. An unknown word is not evidence
+ * of a contradiction: a turtleneck was searched as "black top", clogs as "black shoes".
+ */
+const NAME_NOT_IN_TAXONOMY: Pair[] = [
+  ['top', 'turtleneck'],
+  ['top', 'henley'],
+  ['top', 'tunic'],
+  ['top', 'corset'],
+  ['pants', 'overalls'],
+  ['dress', 'jumpsuit'],
+  ['dress', 'romper'],
+  ['dress', 'kaftan'],
+  ['footwear', 'clogs'],
+  ['footwear', 'slides'],
+  ['footwear', 'brogues'],
+  ['outerwear', 'poncho'],
+  ['bag', 'fanny pack'],
+  ['accessory', 'fedora'],
+];
+
 /** Consistent pairs that already worked and must keep working. */
 const CONSISTENT_ALREADY_KEPT: Pair[] = [
   ['bags', 'backpack'],
@@ -67,7 +88,7 @@ const CONSISTENT_ALREADY_KEPT: Pair[] = [
   ['accessory', 'belt'],
 ];
 
-for (const [category, subtype] of [...CONSISTENT_BUT_FORMERLY_STRIPPED, ...CONSISTENT_ALREADY_KEPT]) {
+for (const [category, subtype] of [...CONSISTENT_BUT_FORMERLY_STRIPPED, ...NAME_NOT_IN_TAXONOMY, ...CONSISTENT_ALREADY_KEPT]) {
   Deno.test(`subtype retained: ${category} / ${subtype}`, () => {
     const r = gate(category, subtype);
     assertEquals(r.identification.subtype, subtype, 'a consistent subtype must not be stripped');
@@ -106,6 +127,10 @@ const CONTRADICTORY: Pair[] = [
   ['knitwear', 'jeans'],
   ['vest', 'sneakers'],
   ['jumpsuit', 'sandals'],
+  // Known garments whose own category has no curated list of its own.
+  ['footwear', 'skirt'],
+  ['bag', 'jumpsuit'],
+  ['accessory', 'vest'],
 ];
 
 for (const [category, subtype] of CONTRADICTORY) {

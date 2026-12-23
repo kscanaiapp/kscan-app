@@ -18,7 +18,7 @@
  * that names no garment at all is still weak.
  */
 import assert from 'node:assert/strict';
-import { isWeakQuery } from './scanCommerceRouter.ts';
+import { getFastCommerceResults, isWeakQuery } from './scanCommerceRouter.ts';
 
 /** Real two-term queries the detection path produces for a detected garment. */
 const RETRIEVABLE_TWO_TERM = [
@@ -37,6 +37,15 @@ const RETRIEVABLE_TWO_TERM = [
   'black tote',
   'white sneakers',
   'camel coat',
+  // Common names the shared category does not know: these ran no search at all.
+  'grey sweatshirt',
+  'black eyeglasses',
+  'white henley',
+  'blue tunic',
+  'black fedora',
+  'brown slippers',
+  'red sari',
+  'silver wristwatch',
 ];
 
 for (const query of RETRIEVABLE_TWO_TERM) {
@@ -88,4 +97,30 @@ Deno.test('the seven-token allowlist cases keep working', () => {
 Deno.test('a colour alone is still weak — widening the vocabulary is not removing the gate', () => {
   assert.equal(isWeakQuery('black'), true);
   assert.equal(isWeakQuery('white'), true);
+});
+
+/** What the customer's search becomes when the identified name is not on any list. */
+async function searchedFor(identification: Record<string, unknown>, relevanceRoute = 'footwear') {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
+  try {
+    const { errorType, query } = await getFastCommerceResults({
+      mode: 'image', identification, relevanceEnabled: true, relevanceRoute, qualityBand: 'moderate',
+      qualityDetailLevel: 'moderate',
+    } as Parameters<typeof getFastCommerceResults>[0]);
+    return { errorType, query };
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+Deno.test('an identified garment with an unlisted name is searched with its category, never dropped', async () => {
+  const r = await searchedFor({ item_type: 'footwear', subtype: 'huarache', primary_color: 'brown' });
+  assert.notEqual(r.errorType, 'weak_query');
+  assert.equal(r.query, 'brown huarache footwear');
+});
+
+Deno.test('a scan that names no garment is still not searched', async () => {
+  const r = await searchedFor({ item_type: 'fashion item', subtype: 'unknown', primary_color: 'brown' }, 'apparel');
+  assert.equal(r.errorType, 'weak_query');
 });

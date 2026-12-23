@@ -545,6 +545,11 @@ const UNMAPPED_GARMENT_NOUNS: ReadonlySet<string> = new Set([
   'shawl', 'shawls', 'turtleneck', 'turtlenecks', 'camisole', 'camisoles',
   'eyewear', 'glasses', 'headband', 'headbands', 'bowtie', 'bowties',
   'suit', 'suits', 'tuxedo', 'tuxedos',
+  'sweatshirt', 'sweatshirts', 'crewneck', 'henley', 'tunic', 'tunics', 'jersey', 'corset', 'corsets',
+  'kurta', 'kaftan', 'caftan', 'sari', 'saree', 'kilt', 'kilts', 'skort', 'skorts', 'capris', 'shacket',
+  'slippers', 'slides', 'flip-flops', 'moccasins', 'brogues', 'stilettos', 'wedges',
+  'eyeglasses', 'fedora', 'beret', 'headscarf', 'bandana', 'necktie', 'neckties', 'cufflinks', 'brooch',
+  'wristwatch',
 ]);
 
 /** True when a single query token names a garment in the project's taxonomy. */
@@ -866,6 +871,14 @@ function resolveCommerceQueries(input: ScanCommerceInput): ResolvedCommerceQueri
     }
   } else {
     query = buildScanCommerceQuery(input);
+  }
+
+  // The lists above cannot name every garment. When a query already carries the
+  // identified name, adding the category makes it searchable; dropping it would
+  // tell the customer nothing matched for a search that never ran.
+  const name = str(input.identification?.subtype).toLowerCase();
+  if (name && query.toLowerCase().includes(name) && isWeakQuery(query)) {
+    query = cleanQuery(`${query} ${str(input.identification?.item_type)}`);
   }
 
   return { qualityEnabled, identityEnabled, relevanceOpts, query, fallbackQuery, queryStrategy };
