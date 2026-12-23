@@ -163,6 +163,8 @@ interface ScanResultV2Props {
     onRetryFailedItems?: () => void;
     failedCount?: number;
     resumeCount?: number;
+    otherCandidates?: ReadonlyArray<CandidateReviewDescriptor>;
+    onExploreCandidate?: (candidateId: string) => void;
     itemStates?: Readonly<Record<string, ScanItemQueueState>>;
     queueNotice?: string | null;
   };

@@ -44,6 +44,10 @@ type Props = {
   onRetryFailedItems?: () => void;
   failedCount?: number;
   resumeCount?: number;
+  /** Garments found in the same scan that the customer has not chosen yet. */
+  otherCandidates?: ReadonlyArray<Pick<CandidateReviewDescriptor, 'id' | 'label' | 'sourceImageIndex'>>;
+  /** Analyzes one of them. Absent while another analysis is running. */
+  onExploreCandidate?: (candidateId: string) => void;
   // Review/processing surface
   candidates?: ReadonlyArray<CandidateReviewDescriptor>;
   selectedCandidateIds?: ReadonlyArray<string>;
@@ -95,6 +99,8 @@ export function MultiItemResultNavigator({
   onRetryFailedItems,
   failedCount = 0,
   resumeCount = 0,
+  otherCandidates = [],
+  onExploreCandidate,
   candidates = [],
   selectedCandidateIds = [],
   itemStates = {},
@@ -199,7 +205,7 @@ export function MultiItemResultNavigator({
     );
   }
 
-  if (items.length <= 1 && imageCount <= 1 && !queueNotice) return null;
+  if (items.length <= 1 && imageCount <= 1 && !queueNotice && otherCandidates.length === 0) return null;
   const analyzedCount = items.filter((item) =>
     !itemStates[item.id] || itemStates[item.id] === 'ready').length;
 
@@ -303,6 +309,27 @@ export function MultiItemResultNavigator({
           );
         })}
       </ScrollView>
+
+      {otherCandidates.length > 0 ? (
+        <View style={styles.exploreColumn}>
+          <Text style={styles.hint}>Also in this scan. Choose one to identify it.</Text>
+          {otherCandidates.map((candidate, index) => (
+            <TouchableOpacity
+              key={candidate.id}
+              onPress={() => onExploreCandidate?.(candidate.id)}
+              disabled={!onExploreCandidate}
+              activeOpacity={0.82}
+              style={[styles.bulkSecondary, styles.exploreButton, !onExploreCandidate && styles.bulkDisabled]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !onExploreCandidate }}
+              accessibilityLabel={`Identify ${candidate.label}${imageCount > 1 ? `, from image ${candidate.sourceImageIndex + 1}` : ''}`}
+              testID={`multi-item-explore-${index}`}
+            >
+              <Text style={styles.itemLabel}>{candidate.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
 
       {items.length >= 1 && (onSaveAll || onAddAllToDressingRoom) ? (
         <View style={styles.bulkRow}>
@@ -482,6 +509,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  exploreColumn: { gap: SPACING.xs, marginTop: SPACING.sm },
+  exploreButton: { minHeight: 48, paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs },
   bulkSecondaryText: {
     ...LUXURY.typography.ctaSecondary,
     color: LUXURY.colors.plum,

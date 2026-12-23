@@ -916,6 +916,22 @@ export default function App() {
     attachedBatchPurchaseOptionsRef.current.clear();
   }, []);
 
+  // Another garment from the same scan, after the first result. One tap identifies
+  // that garment only; what is already identified is kept and never sent again.
+  const exploreBatchCandidate = useCallback((candidateId) => {
+    if (!eligibleBatchSession || batchQueueActive || batchQueueLockRef.current) return;
+    if (batchSelectedCandidateIds.includes(candidateId)) return;
+    if (!batchCandidateDescriptors.some((candidate) => candidate.id === candidateId)) return;
+    setBatchSelectedCandidateIds((current) => [...current, candidateId]);
+    void runBatchQueue([candidateId]);
+  }, [
+    eligibleBatchSession,
+    batchQueueActive,
+    batchSelectedCandidateIds,
+    batchCandidateDescriptors,
+    runBatchQueue,
+  ]);
+
   // Preserve the established Scanner behavior for the one-selected-item case:
   // once that one item is completely analyzed, persist it automatically. A
   // PARTIAL item (detection only, the detail call failed) is not "completely
@@ -1878,6 +1894,8 @@ export default function App() {
               selectedItemId: activeBatchItem.id,
               savedItemIds: new Set(Object.keys(savedBatchScanIds)),
               onSelectItem: setBatchSelectedItemId,
+              otherCandidates: batchCandidateDescriptors.filter((candidate) => !batchSelectedCandidateIds.includes(candidate.id)),
+              onExploreCandidate: batchQueueActive || batchRemainingCandidateIds.length ? undefined : exploreBatchCandidate,
               itemStates: batchItemStates,
               queueNotice: batchQueueNotice,
               onSaveAll: batchSelectedCandidateIds.length > 1 ? () => { void saveAllBatchItems(); } : undefined,
