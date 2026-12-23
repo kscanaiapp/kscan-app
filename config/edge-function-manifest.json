@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-23T14:22:28.409Z",
-    "generatedFromGitSha": "e531cc3ac336d0a53f250e0c6eba5268f07ff337"
+    "generatedAtUtc": "2026-12-23T14:30:21.935Z",
+    "generatedFromGitSha": "c9da2f879de923f6c2b18a6896a739553e6a3ca5"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -735,8 +735,8 @@
         ],
         "bundleFileCount": 67,
         "treeFileCount": 111,
-        "bundleHash": "4e9ec0f95e05fa7010ba09b1e985dad6cfcf19b9f9b2bac37c3aade4ab11fdaf",
-        "treeHash": "c8b341aac9531df5f2a62f4f7e949bab5de01922d3e230a2508d4b270d16abb3",
+        "bundleHash": "8a0772bb37039542a04ab57b9d77ef265a4939eef74f045dd2814f846b929e3a",
+        "treeHash": "bf7da9fc54cdfa84d5a9cb1bdb63a2e5c3310290dc405fb4be636e6c192c9a39",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1055,12 +1055,12 @@
           },
           {
             "path": "supabase/functions/scan-identify/multiItemBrandEvidence.test.ts",
-            "sha256": "b9918a95f0016967375d34ac5e8a77b7f1bad8f8bc0a75d8bb3686b772e687bc",
+            "sha256": "f002dd9b81e6fab553158593f698d3dc31d30731a6ff808b5515864917c16782",
             "bundle": false
           },
           {
             "path": "supabase/functions/scan-identify/multiItemBrandEvidence.ts",
-            "sha256": "e9d543cb0cf178b274f39926cc32a2dc4837936258644b5edb30dfcd31da7be2",
+            "sha256": "674eadf4bc64feeca153b1f928e5309fb50fd2c75eb11373519d1c8c14508f74",
             "bundle": true
           },
           {
