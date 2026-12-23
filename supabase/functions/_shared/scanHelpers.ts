@@ -132,10 +132,24 @@ export function safeParseAiJson(raw: string): unknown {
 // plural-tolerant (s?) — the prior version missed "sneakers", "boots",
 // "raincoat", "puffer", etc., which produced wrong canonical categories and
 // therefore zero catalog matches.
+//
+// Some phrases contain a garment word that only describes another garment:
+// "low-top sneakers" are not a top and "dress shoes" are not a dress. The rules
+// below test categories in a fixed order, so those words are taken out first.
+const HIGH_OR_LOW_TOPS = /\b(hi(?:gh)?[\s-])?(?:low|mid|high)[\s-]tops?\b/g; // "high low top" is a hem, not a shoe
+const DRESS_AS_STYLE = /\bdress(?=\s+(?:shoes?|boots?|sandals?|loafers?|heels?|sneakers?|shirts?|pants|trousers|slacks|shorts|socks?)\b)/g;
+const TOP_HANDLE = /\btop[\s-]handles?\b/g;
+const DRESS_CUT_AS_JACKET = /\b(?:blazer|coat|jacket)[\s-](?=dress(?:es)?\b)/g;
+
 export function normalizeCategory(input?: string | null): string {
   if (!input || typeof input !== 'string') return '';
-  const lower = input.toLowerCase().trim();
-  if (lower === 'non_fashion' || lower === 'non-fashion') return 'NON_FASHION';
+  const label = input.toLowerCase().trim();
+  if (label === 'non_fashion' || label === 'non-fashion') return 'NON_FASHION';
+  const lower = label
+    .replace(HIGH_OR_LOW_TOPS, (match, hem) => (hem ? match : 'sneakers'))
+    .replace(DRESS_AS_STYLE, '')
+    .replace(TOP_HANDLE, '')
+    .replace(DRESS_CUT_AS_JACKET, '');
   // Blazer is a distinct catalog category; check before generic outerwear.
   if (/\b(blazers?|suit jackets?|tailored jackets?|sports? coats?|sport coats?)\b/.test(lower)) return 'blazer';
   // Outerwear: jackets, coats, and synonyms.
@@ -147,12 +161,12 @@ export function normalizeCategory(input?: string | null): string {
   // Tops.
   if (/\b(shirts?|blouses?|tops?|tanks?|tank tops?|tees?|t-shirts?|tshirts?|sweaters?|hoodies?|jumpers?|pullovers?|polos?|cardigans?)\b/.test(lower)) return 'top';
   // Footwear (plural-tolerant; "bootcut" already routed to pants above).
-  if (/\b(sneakers?|shoes?|boots?|heels?|loafers?|sandals?|pumps?|trainers?|flats?|footwear)\b/.test(lower)) return 'footwear';
+  if (/\b(sneakers?|shoes?|boots?|heels?|loafers?|sandals?|pumps?|trainers?|flats?|oxfords|mules?|espadrilles?|footwear)\b/.test(lower)) return 'footwear';
   // Bags.
   if (/\b(bags?|handbags?|purses?|totes?|clutch(?:es)?|backpacks?|satchels?|crossbody|cross-body|duffels?|duffles?)\b/.test(lower)) return 'bag';
   // Accessories.
   if (/\b(belts?|jewelry|jewellery|necklaces?|bracelets?|rings?|earrings?|sunglasses|scarf|scarves|hats?|caps?|beanies?|gloves?|watch(?:es)?|ties?|wallets?)\b/.test(lower)) return 'accessory';
-  return lower;
+  return label;
 }
 
 export function normalizeColor(input?: string | null): string {

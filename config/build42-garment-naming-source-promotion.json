@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Pins the two reviewed server files the mobile line takes from the backend authority, so its garment naming matches. Exact bytes only.",
+  "sha": "a8b9a10fad9cf0721c91ec7535fc12770f5542e0",
+  "backendChange": {
+    "pr": 819,
+    "head": "28c13cc908b475cf5326a793da3f97aae0de4c2c"
+  },
+  "priorSha": "6d9b66fe19e53f584b71203c663e248f89fe362e",
+  "files": [
+    "supabase/functions/_shared/scanHelpers.ts",
+    "supabase/functions/style-outfit-generate/reasoningContract.ts"
+  ],
+  "priorDigests": {
+    "supabase/functions/_shared/scanHelpers.ts": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+    "supabase/functions/style-outfit-generate/reasoningContract.ts": "cddc01d2eb0b0b76f0fce221d8722d3a7bf6fc03442bf13e4612e747d16a70b2"
+  },
+  "approvedDigests": {
+    "supabase/functions/_shared/scanHelpers.ts": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
+    "supabase/functions/style-outfit-generate/reasoningContract.ts": "0f7dee53fb7caedcb20b29311edf50acf9dad1ab16152fbe2fdef75002e90ee7"
+  },
+  "grants": "No deployment, migration, configuration or activation."
+}
