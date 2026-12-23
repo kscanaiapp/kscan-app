@@ -93,19 +93,69 @@ export function isStyleOutfitMode(value: unknown): value is StyleOutfitMode {
   return typeof value === 'string' && (STYLE_OUTFIT_MODES as readonly string[]).includes(value);
 }
 
+/** Words that name a garment. Compounds end in their garment: "overcoat", "sweatpants", "handbag". */
+const GARMENT_WORDS: ReadonlyArray<readonly [GarmentRole, readonly string[]]> = [
+  ['jumpsuit', ['jumpsuit', 'romper', 'playsuit', 'overall', 'dungarees']],
+  ['dress', ['dress', 'gown']],
+  ['outerwear', [
+    'jacket', 'coat', 'blazer', 'cardigan', 'parka', 'trench', 'vest', 'anorak', 'windbreaker', 'bomber', 'shacket', 'poncho', 'outerwear',
+  ]],
+  ['shoes', [
+    'shoe', 'sneaker', 'boot', 'bootie', 'heel', 'loafer', 'sandal', 'flat', 'trainer', 'oxfords', 'mule', 'pump', 'slingback',
+    'espadrille', 'slipper', 'brogue', 'stiletto', 'footwear',
+  ]],
+  ['bag', ['bag', 'tote', 'purse', 'backpack', 'clutch', 'crossbody', 'satchel']],
+  ['accessory', [
+    'hat', 'cap', 'beanie', 'scarf', 'scarves', 'belt', 'jewelry', 'jewellery', 'necklace', 'earring', 'bracelet', 'watch', 'sunglass',
+    'glasses', 'eyewear', 'glove', 'tie', 'sock', 'beret', 'wallet', 'accessory', 'accessories',
+  ]],
+  ['bottom', ['pant', 'jean', 'trouser', 'skirt', 'skort', 'shorts', 'legging', 'capri', 'chino', 'jogger', 'culotte', 'slack', 'bottom']],
+  ['top', [
+    'top', 'shirt', 'blouse', 'tee', 'sweater', 'hoodie', 'tank', 'polo', 'knit', 'pullover', 'sweatshirt', 'camisole',
+    'bodysuit', 'tunic', 'henley', 'corset', 'turtleneck',
+  ]],
+];
+
+/**
+ * The garment a phrase names. English puts that noun last ("dress shoes",
+ * "oxford shirt", "bootcut jeans"), so the last garment word decides and the
+ * words before it only describe. What follows "with", "in"... is a detail.
+ */
+function namedGarmentRole(phrase: string): GarmentRole | null {
+  const words = phrase
+    .toLowerCase()
+    // The height of a shoe, not a top ("high low top" is a hem).
+    .replace(/\b(hi(?:gh)?[\s-])?(?:low|mid|high)[\s-]tops?\b/g, (match, hem) => (hem ? match : 'sneaker'))
+    .replace(/\bbutton[\s-](?:down|up)s?\b/g, 'shirt')
+    .replace(/\b(?:quarter|half)[\s-]zips?\b/g, 'sweater')
+    .replace(/\btie[\s-]dyed?\b/g, '')
+    .split(/\b(?:with|in|for|over|under)\b/)[0]
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  for (const word of words.reverse()) {
+    let best = '';
+    let role: GarmentRole | null = null;
+    for (const [candidate, garments] of GARMENT_WORDS) {
+      for (const garment of garments) {
+        // The longest match wins: "sweatshirt" is not a shirt, "bootie" is not a tie.
+        if (garment.length > best.length && [garment, `${garment}s`, `${garment}es`].some((form) => word.endsWith(form))) {
+          best = garment;
+          role = candidate;
+        }
+      }
+    }
+    if (role) return role;
+    // Whole words only: "string" also ends in "ring" and "landscape" in "cape".
+    if (word === 'ring' || word === 'rings') return 'accessory';
+    if (word === 'cape' || word === 'capes') return 'outerwear';
+  }
+  return null;
+}
+
 /** Maps a free-text category/subcategory to a garment role. Mirror of mobile. */
 export function inferGarmentRole(category?: string | null, subcategory?: string | null): GarmentRole {
-  const text = `${category ?? ''} ${subcategory ?? ''}`.toLowerCase();
-  if (!text.trim()) return 'other';
-  if (/jumpsuit|romper|overall/.test(text)) return 'jumpsuit';
-  if (/dress|gown/.test(text)) return 'dress';
-  if (/jacket|coat|blazer|cardigan|parka|trench|outerwear|vest/.test(text)) return 'outerwear';
-  if (/shoe|sneaker|boot|heel|loafer|sandal|flat|footwear|trainer|oxford|mule|pump/.test(text)) return 'shoes';
-  if (/bag|tote|purse|backpack|clutch|handbag|crossbody/.test(text)) return 'bag';
-  if (/hat|scarf|belt|jewelr|necklace|earring|bracelet|watch|sunglass|glove|accessor|tie\b|beanie|cap\b/.test(text)) return 'accessory';
-  if (/pant|jean|trouser|skirt|short|legging|chino|bottom|culotte|slack/.test(text)) return 'bottom';
-  if (/top|shirt|blouse|tee|t-shirt|sweater|hoodie|tank|polo|knit|pullover|sweatshirt|camisole|bodysuit|turtleneck/.test(text)) return 'top';
-  return 'other';
+  // The more specific label decides; the broad category is the fallback.
+  return namedGarmentRole(subcategory ?? '') ?? namedGarmentRole(category ?? '') ?? 'other';
 }
 
 /** Checks that a role set satisfies a canonical outfit structure. Mirror of mobile. */

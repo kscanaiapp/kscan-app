@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-10T20:55:55.303Z",
-    "generatedFromGitSha": "c808fc02ca683b1cff09b49127301e5861f3d81f"
+    "generatedAtUtc": "2026-12-23T17:08:49.543Z",
+    "generatedFromGitSha": "6d9b66fe19e53f584b71203c663e248f89fe362e"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -50,8 +50,8 @@
         ],
         "bundleFileCount": 16,
         "treeFileCount": 16,
-        "bundleHash": "59d6aefb223cabcd326d7c35c5fafbacf8b75dac06f50f196dd012c6e53829ed",
-        "treeHash": "59d6aefb223cabcd326d7c35c5fafbacf8b75dac06f50f196dd012c6e53829ed",
+        "bundleHash": "66977ebfafb5893883646f6c797b4808fddeb2d2b94cdf424a54049c64cadf1e",
+        "treeHash": "66977ebfafb5893883646f6c797b4808fddeb2d2b94cdf424a54049c64cadf1e",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -70,7 +70,7 @@
           },
           {
             "path": "supabase/functions/_shared/scanHelpers.ts",
-            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "sha256": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
             "bundle": true
           },
           {
@@ -143,8 +143,8 @@
         ],
         "bundleFileCount": 29,
         "treeFileCount": 43,
-        "bundleHash": "7b478c3253d21866a6c8ddbb143c9d44df9b4c945878b0ec7ad3e6eb55516b13",
-        "treeHash": "b2df962cf5144d5c3fc39cb67a0dc9f32423636450417582903de1e22b91ee53",
+        "bundleHash": "abfbc30e2b261a8d32eee5cb576ebe57677fa19ad95359211181089f762d48d6",
+        "treeHash": "fcb9e811b43874000b3829d66372ad6f7b621f14407e70efb5895934ea784935",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -158,7 +158,7 @@
           },
           {
             "path": "supabase/functions/_shared/scanHelpers.ts",
-            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "sha256": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
             "bundle": true
           },
           {
@@ -371,8 +371,8 @@
         ],
         "bundleFileCount": 28,
         "treeFileCount": 28,
-        "bundleHash": "090db53069f80df4b3ed42dd8ab088100ba0b5b6597295033bf45105b8828565",
-        "treeHash": "090db53069f80df4b3ed42dd8ab088100ba0b5b6597295033bf45105b8828565",
+        "bundleHash": "f2cee88e8f24fcbe0d251807db2f7c156cf269381bd7e45fe359bed06e3c576f",
+        "treeHash": "f2cee88e8f24fcbe0d251807db2f7c156cf269381bd7e45fe359bed06e3c576f",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -386,7 +386,7 @@
           },
           {
             "path": "supabase/functions/_shared/scanHelpers.ts",
-            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "sha256": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
             "bundle": true
           },
           {
@@ -524,8 +524,8 @@
         ],
         "bundleFileCount": 48,
         "treeFileCount": 85,
-        "bundleHash": "a9ae20ff3c5152c8266e445314aa4e74438d51c271207667fa7fc88bd3ad4eec",
-        "treeHash": "b874a3824c514f1eca1ccb806a861c9339f771c2ab467a46a761642d80d917c2",
+        "bundleHash": "30ef64048e9ea21ebda48f80d306f7b12cbc88e27968ffd946e052cc585f2209",
+        "treeHash": "798f158a0893695660d678a79d18cf00ab857c27c91bf3d9a3aaa6bee68092fa",
         "files": [
           {
             "path": "supabase/functions/_shared/catalogRetrieval.ts",
@@ -564,7 +564,7 @@
           },
           {
             "path": "supabase/functions/_shared/scanHelpers.ts",
-            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "sha256": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
             "bundle": true
           },
           {
@@ -1505,8 +1505,8 @@
         ],
         "bundleFileCount": 9,
         "treeFileCount": 12,
-        "bundleHash": "bb3edf7dad961012950032278cf40b5206eafc4bcb8f8f075c9233fe2eee88cb",
-        "treeHash": "b73facac10ed052c77b043570eef43543a1cf3532388f272835312194df128ce",
+        "bundleHash": "f66d416c168a900f2e3a34d89416d4e1209675d09c0d3e5494674143e5b79ad1",
+        "treeHash": "55bfc641da436e6b8c5a3856aca1e67e95addb839aaf71c996807213750174f8",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -1560,7 +1560,7 @@
           },
           {
             "path": "supabase/functions/style-outfit-generate/reasoningContract.ts",
-            "sha256": "cddc01d2eb0b0b76f0fce221d8722d3a7bf6fc03442bf13e4612e747d16a70b2",
+            "sha256": "0f7dee53fb7caedcb20b29311edf50acf9dad1ab16152fbe2fdef75002e90ee7",
             "bundle": true
           },
           {
@@ -2347,8 +2347,8 @@
         ],
         "bundleFileCount": 20,
         "treeFileCount": 30,
-        "bundleHash": "cd7eafbc23abb3969e52d705038cee0526bd120b9db11796bdbf8fadafba2dbe",
-        "treeHash": "539ce1abe9008e9cba478f751d6b8990f61b2fbbc1bbdfe8c723f34968538013",
+        "bundleHash": "3706d618a0f2b4d38cec335a0302ea1fe7576a0d696684ac793a981cde6b6eeb",
+        "treeHash": "022abad856ef6ca504f87c28b14ab63990613038b4a397a6999b38f10af3d68a",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -2367,7 +2367,7 @@
           },
           {
             "path": "supabase/functions/_shared/scanHelpers.ts",
-            "sha256": "4addf3a4199145bdea516aae7a858e788e00818753fc26eabd7441b1b26dee45",
+            "sha256": "f0eeb396c7d97137826dce8b83262894500a8e77ecf52bf31eb8663c6a377a96",
             "bundle": true
           },
           {

@@ -51,7 +51,7 @@ function discoveryPendingAdvance(rows, ref) {
  * advance only its test-only privilege-inventory guard.
  */
 function discoveryFunctionAdvance(rows) {
-  const current = JSON.parse(fs.readFileSync(path.join(root, 'config/edge-function-manifest.json'), 'utf8')).parity.functions;
+  const current = require('./build42GarmentNamingPromotion').garmentNamingFunctionRewind(JSON.parse(fs.readFileSync(path.join(root, 'config/edge-function-manifest.json'), 'utf8')).parity.functions);
   const known = new Map(rows.flatMap((r) => r.files.map((f) => [f.path, f.sha256])));
   const promoted = new Map(files.map((f) => [f, sha256(gitBlob(f))]));
   const verified = (name) => {
