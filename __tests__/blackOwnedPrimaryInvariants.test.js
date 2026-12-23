@@ -15,6 +15,7 @@ const depPinApproval = require('../config/scanner-b42-supabase-js-pin-primary-in
 const contextualV2Approval = require('../config/scanner-b42-contextual-intelligence-v2-primary-integrity-approval.json');
 const cxApproval = require('../config/scanner-b42-customer-experience-primary-integrity-approval.json');
 const recoveryApproval = require('../config/scanner-b42-recognition-recovery-primary-integrity-approval.json');
+const namesApproval = require('../config/scanner-b42-garment-names-primary-integrity-approval.json');
 const digest = (source) => crypto.createHash('sha256').update(source).digest('hex');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 
@@ -154,7 +155,33 @@ function restoreCx(file, source, approvedSha256 = cxApproval.approvedFiles[file]
 }
 
 /**
- * The B42-REF-02 recognition-recovery record is the outermost layer and chains
+ * The B42-REF-02 garment-names record is the outermost layer: it chains AFTER
+ * recognition-recovery for the entrypoint and AFTER customer-experience for the
+ * commerce router. Same rule: reversing exactly its listed edits must reproduce
+ * the bytes approved before.
+ */
+function stripNames(file, source) {
+  const record = namesApproval.approvedFiles[file];
+  if (!record) return source;
+  let out = source;
+  for (const edit of record.edits) {
+    assert.equal(out.split(edit.to).length - 1, 1, 'garment-names edit must occur exactly once: ' + file);
+    out = out.replace(edit.to, () => edit.from);
+  }
+  return out;
+}
+
+function restoreNames(file, source, approvedSha256 = namesApproval.approvedFiles[file]?.approvedSha256) {
+  if (!namesApproval.approvedFiles[file]) return source;
+  assert.equal(digest(source), approvedSha256, 'unapproved garment-names Scanner source drift: ' + file);
+  const restored = stripNames(file, source);
+  assert.equal(digest(restored), namesApproval.approvedFiles[file].priorSha256,
+    'garment-names record hides additional edits: ' + file);
+  return restored;
+}
+
+/**
+ * The B42-REF-02 recognition-recovery record sits below the garment-names one and chains
  * AFTER the customer-experience record, for the entrypoint only. Same rule:
  * reversing exactly its listed edits must reproduce the bytes approved before.
  */
@@ -242,6 +269,18 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
     cxApproval.approvedFiles['supabase/functions/scan-identify/index.ts'].approvedSha256,
     'recognition-recovery must chain from the customer-experience snapshot');
   for (const record of Object.values(recoveryApproval.approvedFiles)) assert.ok(record.reason.length > 40);
+  assert.equal(namesApproval.baseCommit, 'e531cc3ac336d0a53f250e0c6eba5268f07ff337');
+  assert.deepEqual(Object.keys(namesApproval.approvedFiles), [
+    'supabase/functions/scan-identify/index.ts',
+    'supabase/functions/scan-identify/scanCommerceRouter.ts',
+  ]);
+  assert.equal(namesApproval.approvedFiles['supabase/functions/scan-identify/index.ts'].priorSha256,
+    recoveryApproval.approvedFiles['supabase/functions/scan-identify/index.ts'].approvedSha256,
+    'garment-names must chain from the recognition-recovery snapshot');
+  assert.equal(namesApproval.approvedFiles['supabase/functions/scan-identify/scanCommerceRouter.ts'].priorSha256,
+    cxApproval.approvedFiles['supabase/functions/scan-identify/scanCommerceRouter.ts'].approvedSha256,
+    'garment-names must chain from the customer-experience router snapshot');
+  for (const record of Object.values(namesApproval.approvedFiles)) assert.ok(record.reason.length > 40);
   assert.equal(rankingApproval.baseCommit, '9fdf4e2c01cb883b02cb70d9b5502218dab57adc');
   assert.deepEqual(Object.keys(rankingApproval.approvedFiles), ['supabase/functions/scan-identify/qualityTuneCommerce.ts']);
   assert.deepEqual(Object.keys(bobseApproval.approvedFiles).sort(), [
@@ -251,7 +290,7 @@ test('Black-owned baseline remains pinned; VRI-03 scanner exceptions are byte-ex
   ].sort());
   for (const [file, historicalHash] of Object.entries(baseline.files)) {
     const live = read(file);
-    const source = restoreCx(file, restoreRecovery(file, live));
+    const source = restoreCx(file, restoreRecovery(file, restoreNames(file, live)));
     const entry = vriApproval.approvedFiles[file];
     const expansion = bobseApproval.approvedFiles[file];
     if (entry) {
@@ -330,7 +369,7 @@ test('B42 identity-ranking restoration rejects unlisted and duplicated changes',
 
 test('B42 source restoration rejects unlisted and duplicated changes', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = stripSecondPass(file, stripDepPin(file, stripContextualV2(file, restoreCx(file, restoreRecovery(file, read(file))))));
+  const source = stripSecondPass(file, stripDepPin(file, stripContextualV2(file, restoreCx(file, restoreRecovery(file, restoreNames(file, read(file)))))));
   const approval = b42Approval.approvedFiles[file];
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
   assert.throws(() => restoreScanner612(file, changed, approval.approvedSha256), /unapproved B42 Scanner source drift/);
@@ -357,8 +396,11 @@ test('consent promotion stays byte-pinned with explicitly approved VRI-03 additi
   assert.notEqual(stripped, source, 'the actor consent prerequisite must still exist');
   assert.equal(cxApproval.consentPromotion.priorConsentStrippedSha256, contextualV2Approval.consentPromotion.approvedConsentStrippedSha256);
   assert.equal(recoveryApproval.consentPromotion.priorConsentStrippedSha256, cxApproval.consentPromotion.approvedConsentStrippedSha256);
-  assert.equal(digest(stripped), recoveryApproval.consentPromotion.approvedConsentStrippedSha256);
-  const preRecovery = stripRecovery('supabase/functions/scan-identify/index.ts', stripped);
+  assert.equal(namesApproval.consentPromotion.priorConsentStrippedSha256, recoveryApproval.consentPromotion.approvedConsentStrippedSha256);
+  assert.equal(digest(stripped), namesApproval.consentPromotion.approvedConsentStrippedSha256);
+  const preNames = stripNames('supabase/functions/scan-identify/index.ts', stripped);
+  assert.equal(digest(preNames), recoveryApproval.consentPromotion.approvedConsentStrippedSha256);
+  const preRecovery = stripRecovery('supabase/functions/scan-identify/index.ts', preNames);
   assert.equal(digest(preRecovery), cxApproval.consentPromotion.approvedConsentStrippedSha256);
   const original = stripCx('supabase/functions/scan-identify/index.ts', preRecovery);
   assert.equal(
@@ -405,7 +447,7 @@ test('B42 second-pass shadow restoration rejects unlisted and duplicated changes
   const file = 'supabase/functions/scan-identify/index.ts';
   // The second-pass record is exercised on the bytes it approved: the live
   // source minus the (separately proven) dependency-pin record.
-  const preV2 = restoreContextualV2(file, restoreCx(file, restoreRecovery(file, read(file))), contextualV2Approval.approvedFiles[file].approvedSha256);
+  const preV2 = restoreContextualV2(file, restoreCx(file, restoreRecovery(file, restoreNames(file, read(file)))), contextualV2Approval.approvedFiles[file].approvedSha256);
   const source = restoreDepPin(file, preV2, depPinApproval.approvedFiles[file].approvedSha256);
   const approval = secondPassApproval.approvedFiles[file];
   assert.equal(digest(restoreSecondPass(file, source, approval.approvedSha256)), b42Approval.approvedFiles[file].approvedSha256);
@@ -421,7 +463,7 @@ test('B42 second-pass shadow restoration rejects unlisted and duplicated changes
 
 test('Build 42 dependency-pin restoration rejects unlisted and duplicated changes; it changes only the supabase-js specifier', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = restoreContextualV2(file, restoreCx(file, restoreRecovery(file, read(file))), contextualV2Approval.approvedFiles[file].approvedSha256);
+  const source = restoreContextualV2(file, restoreCx(file, restoreRecovery(file, restoreNames(file, read(file)))), contextualV2Approval.approvedFiles[file].approvedSha256);
   const approval = depPinApproval.approvedFiles[file];
   assert.equal(digest(restoreDepPin(file, source, approval.approvedSha256)), secondPassApproval.approvedFiles[file].approvedSha256);
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
@@ -437,7 +479,7 @@ test('Build 42 dependency-pin restoration rejects unlisted and duplicated change
 
 test('Scanner Contextual Intelligence V2 restoration rejects unlisted and duplicated changes; edits are flag-gated insertions', () => {
   const file = 'supabase/functions/scan-identify/index.ts';
-  const source = restoreCx(file, restoreRecovery(file, read(file)));
+  const source = restoreCx(file, restoreRecovery(file, restoreNames(file, read(file))));
   const approval = contextualV2Approval.approvedFiles[file];
   assert.equal(digest(restoreContextualV2(file, source, approval.approvedSha256)), depPinApproval.approvedFiles[file].approvedSha256);
   const changed = source + '\n// unexpected Scanner entrypoint edit\n';
@@ -453,7 +495,7 @@ test('Scanner Contextual Intelligence V2 restoration rejects unlisted and duplic
 
 test('Build 42 customer-experience restoration rejects unlisted and duplicated changes and touches no protected control', () => {
   for (const [file, approval] of Object.entries(cxApproval.approvedFiles)) {
-    const source = restoreRecovery(file, read(file));
+    const source = restoreRecovery(file, restoreNames(file, read(file)));
     assert.equal(digest(restoreCx(file, source)), approval.priorSha256);
     const changed = source + '\n// unexpected Scanner edit\n';
     assert.throws(() => restoreCx(file, changed), /unapproved customer-experience Scanner source drift/);
@@ -467,7 +509,7 @@ test('Build 42 customer-experience restoration rejects unlisted and duplicated c
 
 test('Build 42 recognition-recovery restoration rejects unlisted and duplicated changes and touches no protected control', () => {
   for (const [file, approval] of Object.entries(recoveryApproval.approvedFiles)) {
-    const source = read(file);
+    const source = restoreNames(file, read(file));
     assert.equal(digest(restoreRecovery(file, source)), approval.priorSha256);
     const changed = source + '\n// unexpected Scanner edit\n';
     assert.throws(() => restoreRecovery(file, changed), /unapproved recognition-recovery Scanner source drift/);
@@ -478,5 +520,19 @@ test('Build 42 recognition-recovery restoration rejects unlisted and duplicated 
     assert.doesNotMatch(added, /consent|quota|entitlement|auth\.|createClient|score|rank/i, file);
     // One provider call site, inside the existing two-attempt loop.
     assert.equal(added.split('fetch(').length - 1, 1);
+  }
+});
+
+test('Build 42 garment-names restoration rejects unlisted and duplicated changes and touches no protected control', () => {
+  for (const [file, approval] of Object.entries(namesApproval.approvedFiles)) {
+    const source = read(file);
+    assert.equal(digest(restoreNames(file, source)), approval.priorSha256);
+    const changed = source + '\n// unexpected Scanner edit\n';
+    assert.throws(() => restoreNames(file, changed), /unapproved garment-names Scanner source drift/);
+    assert.throws(() => restoreNames(file, changed, digest(changed)), /garment-names record hides additional edits/);
+    const duplicate = source + approval.edits.find((edit) => edit.to.length > 20).to;
+    assert.throws(() => restoreNames(file, duplicate, digest(duplicate)), /garment-names edit must occur exactly once/);
+    const added = approval.edits.map((edit) => edit.to).join('\n');
+    assert.doesNotMatch(added, /consent|quota|entitlement|auth\.|createClient|fetch\(|score|rank/i, file);
   }
 });
