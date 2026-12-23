@@ -262,6 +262,8 @@ export function ScanResultV2({
   const isExiting = React.useRef(false);
   const scrollViewRef = React.useRef<ScrollView>(null);
   const [actionRowHeight, setActionRowHeight] = React.useState(0);
+  // Held here, above the Modal: the panel unmounts when the result steps aside.
+  const [refinement, setRefinement] = React.useState<import('./ScanReviewPanel').ScanRefinement>();
   const [similarFindsTarget, setSimilarFindsTarget] = React.useState<{
     key: string;
     y: number;
@@ -806,7 +808,7 @@ export function ScanResultV2({
               {/* Purchase Options — v127 (P1-B): pending/empty/error/retry
                   must be visible on the LIVE result surface, not only on the
                   unreachable AnalysisCard fallback. Options in hand always win. */}
-              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} /> : null}
+              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} refinement={refinement} onRefinement={setRefinement} /> : null}
               {purchaseShelfMode === 'options' ? (
                 <View style={styles.section}>
                   <PurchaseOptionsPanel

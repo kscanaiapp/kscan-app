@@ -1217,7 +1217,10 @@ export default function App() {
     hasPhoto: Boolean(photo?.uri),
   });
 
-  if (!scannerMediaChoices) {
+  // Fail closed until the choices are read, except for a result already on screen:
+  // it shows no camera and offers no photo picker, and replacing it with a loading
+  // view would throw away the result the customer has just come back to.
+  if (!scannerMediaChoices && (cameraRequired || status !== 'result')) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar style="light" />

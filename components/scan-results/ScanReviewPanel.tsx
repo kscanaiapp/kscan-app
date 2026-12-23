@@ -43,15 +43,31 @@ function annotateOptions(
   });
 }
 
+/** Alternatives the customer asked for on one scan, and what to tell them about it. */
+export type ScanRefinement = { handle: object; notice: string; options?: PurchaseOption[] };
+
+/**
+ * `refinement` / `onRefinement` let the result hold the alternatives, because this
+ * panel unmounts whenever the result steps aside for another screen.
+ */
 export function ScanReviewPanel(
-  { handle, snapshot }: { handle: object; snapshot?: { identification?: unknown; source?: string } | null },
+  { handle, snapshot, refinement, onRefinement }: {
+    handle: object;
+    snapshot?: { identification?: unknown; source?: string } | null;
+    refinement?: ScanRefinement;
+    onRefinement?: (next: ScanRefinement | undefined) => void;
+  },
 ) {
   const review = currentScan(handle, currentActorScopeKey());
   const pending = useRef<AbortController | null>(null);
-  const [result, setResult] = useState<{ handle: object; notice: string; options?: PurchaseOption[] }>();
+  const [local, setLocal] = useState<ScanRefinement>();
+  const result = onRefinement ? refinement : local;
+  const setResult = onRefinement ?? setLocal;
   useEffect(() => () => {
-    pending.current?.abort();
+    if (!pending.current) return;
+    pending.current.abort();
     pending.current = null;
+    setResult(undefined);
   }, [handle]);
   if (!review) return null;
   const visible = result?.handle === handle ? result : null;
