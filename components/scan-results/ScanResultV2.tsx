@@ -34,7 +34,7 @@ import { VtoOutfitTransferEntry } from '../vto/VtoOutfitTransferEntry';
 import type { ItemCommerceCard } from '../../services/multiItemCommerce';
 import { isCandidateConfirmationStep } from '../../services/scanResultStep';
 import { ScanResultActionRow } from './ScanResultActionRow';
-import { ResultSurfaceModal } from './ResultSurfaceModal';
+import { ResultSurfaceModal, useNavigationHeldByTryOn } from './ResultSurfaceModal';
 import { EmptyStateCard } from '../luxury/EmptyStateCard';
 import { mapLegacyToV2 } from './types';
 import type { LegacyAnalysisData, ProductMatch, ScanResultV2 } from './types';
@@ -123,6 +123,8 @@ interface ScanResultV2Props {
    * on iOS a sibling Modal is refused (see ResultSurfaceModal).
    */
   overlay?: React.ReactNode;
+  /** The save button now opens Recent Scans instead of saving. */
+  saveOpensScreen?: boolean;
   /** Called to navigate to StyleChat. */
   onAskStyleChat?: () => void;
   /** Called to scroll to / focus Similar Finds. */
@@ -216,6 +218,7 @@ export function ScanResultV2({
   onDismiss,
   onSaveToLibrary,
   saveActionLabel,
+  saveOpensScreen,
   onAddToDressingRoom,
   closetAction,
   overlay,
@@ -233,6 +236,7 @@ export function ScanResultV2({
   candidateReview,
   testID,
 }: ScanResultV2Props) {
+  const navigationHeld = useNavigationHeldByTryOn();
   const insets = useSafeAreaInsets();
   const {
     height: windowHeight,
@@ -815,12 +819,13 @@ export function ScanResultV2({
               {/* Purchase Options — v127 (P1-B): pending/empty/error/retry
                   must be visible on the LIVE result surface, not only on the
                   unreachable AnalysisCard fallback. Options in hand always win. */}
-              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} refinement={refinement} onRefinement={setRefinement} /> : null}
+              {detail && analysis?.scanReview ? <detail.ScanReviewPanel handle={analysis.scanReview} snapshot={analysis.identificationSnapshotV2} refinement={refinement} onRefinement={setRefinement} navigationHeld={navigationHeld} /> : null}
               {purchaseShelfMode === 'options' ? (
                 <View style={styles.section}>
                   <PurchaseOptionsPanel
                     purchaseOptions={detail ? detail.optionsForScan(v2Data.purchaseOptions, analysis?.scanReview) : v2Data.purchaseOptions}
                     ownershipById={ownershipById}
+                    navigationHeld={navigationHeld}
                   />
                 </View>
               ) : purchaseShelfMode === 'pending' || purchaseShelfMode === 'error'
@@ -873,6 +878,8 @@ export function ScanResultV2({
             <ScanResultActionRow
               onSave={isConfirmationStep ? undefined : onSaveToLibrary}
               saveLabel={saveActionLabel}
+              saveOpensScreen={saveOpensScreen}
+              navigationHeld={navigationHeld}
               onFindSimilar={
                 isConfirmationStep
                   ? onAnalyzeSelectedCandidate

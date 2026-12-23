@@ -28,6 +28,15 @@ import {
 import type { StyleChatSession } from '../../services/style-chat/types';
 import { removeEliseVtoOfferBindingsForSession } from '../../services/style-chat/eliseVtoOfferBindings';
 
+/** Whether Elise was opened about a scan, a product or a look that is still waiting for her. */
+function openedAboutSomething(): boolean {
+  const actorKey = currentActorScopeKey();
+  return Boolean(getStyleChatHandoffContext())
+    || Boolean(scanConversationTicket(actorKey))
+    || hasPendingEliseProductStylingHandoff(actorKey)
+    || hasEliseComposerSeed(actorKey);
+}
+
 export default function StyleChatIndexScreen() {
   const isDeleteDialogOpenRef = useRef(false);
   const handoffAutoStartAttemptedRef = useRef(false);
@@ -35,7 +44,11 @@ export default function StyleChatIndexScreen() {
   if (!sessionLaunchGuardRef.current) {
     sessionLaunchGuardRef.current = createStyleChatSessionLaunchGuard();
   }
-  useStyleChatHomeBackHandler(isDeleteDialogOpenRef);
+  // Read once, on opening: the first-use question, a slow connection or a failed
+  // start can hold the customer here, and Back must then return to the scan (and any
+  // try-on running in it) instead of Home.
+  const [returnToOrigin] = useState(openedAboutSomething);
+  useStyleChatHomeBackHandler(isDeleteDialogOpenRef, returnToOrigin);
 
   const { sessions, loading, error, createSession, deleteSession } = useStyleChatSessions();
   const [isCreating, setIsCreating] = useState(false);

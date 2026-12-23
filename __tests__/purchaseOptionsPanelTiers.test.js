@@ -69,6 +69,15 @@ test('tiers render as headings in Exact, Same Brand, Similar order regardless of
   assert.ok(headings(tree).every(n => n.props.accessibilityRole === 'header'));
 });
 
+test('"Style with my wardrobe" opens Elise, so it is withheld while navigation is held; Try It On is not', () => {
+  const wardrobe = (tree) => findAll(tree, (n) => n.type === 'StyleWithMyWardrobeEntry').length;
+  const purchaseOptions = [{ ...EXACT, vtoGarment: { productRef: 'exact1' } }];
+  const free = render({ purchaseOptions }).tree;
+  assert.deepEqual([wardrobe(free), tryOns(free).length], [1, 1]);
+  const held = render({ purchaseOptions, navigationHeld: true }).tree;
+  assert.deepEqual([wardrobe(held), tryOns(held).length], [0, 1], 'removing Try It On would cancel the run it owns');
+});
+
 test('a heading is shown once per tier and only for tiers that have rows', () => {
   const { tree } = render({ purchaseOptions: [SAME, OTHER, HANDOFF] });
   assert.deepEqual(headings(tree).map(n => n.props.testID), ['purchase-tier-same_brand', 'purchase-tier-similar']);

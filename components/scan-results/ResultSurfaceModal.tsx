@@ -23,6 +23,16 @@ interface ResultSurfaceModalProps {
 const RUNNING_TRY_ON = new Set(['preparing', 'generating', 'validating_result']);
 
 /**
+ * Whether buttons on the result that open another screen have to wait. On iOS the
+ * result covers that screen for as long as a try-on is running (THE ONE EXCEPTION
+ * below), so the tap would look ignored. Android shows the opened screen at once.
+ */
+export function useNavigationHeldByTryOn(): boolean {
+  const { status } = useVtoSessionStatus();
+  return Platform.OS === 'ios' && RUNNING_TRY_ON.has(status);
+}
+
+/**
  * Whether the result should be presented right now.
  *
  * A pushed route does not remove a Modal: on iOS the new screen opens underneath

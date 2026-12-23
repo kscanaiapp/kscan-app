@@ -5,6 +5,10 @@
  * try-on look) returns to that thing. It used to go Home on Android, and to the
  * conversation list on iOS, and the scan result was lost either way.
  *
+ * NG-1 (native gate): the same holds on the list itself, where a first-time customer
+ * is held by Elise's one-time question. Going Home from there closed the scan result
+ * and cancelled the try-on running in it.
+ *
  * Executes the real list screen and the real back handler over a small stack.
  */
 
@@ -47,21 +51,25 @@ function loadHeader(renderer, nav, handlers) {
 }
 
 /** Open the Elise list the way a screen does, with or without something to talk about. */
-async function openElise(nav, { handoff }) {
+async function openElise(nav, { handoff, firstTime = false, createSession = async () => ({ id: 'new' }) }) {
   const renderer = createRenderer();
+  const handlers = [];
   const sessions = [{ id: 'old' }];
   const { default: Screen } = runModule('app/style-chat/index.tsx', {
     ...renderer.runtimeModules,
     'react-native': { ...createReactNativeStub(), Alert: {}, Linking: {} },
     'expo-router': { router: nav.router, useFocusEffect: (effect) => renderer.react.useEffect(effect, [effect]) },
     'expo-status-bar': { StatusBar: 'StatusBar' },
-    '../../components/style-chat/StyleChatHeader': { StyleChatHeader: 'Header', useStyleChatHomeBackHandler() {} },
+    '../../components/style-chat/StyleChatHeader': {
+      StyleChatHeader: 'Header',
+      useStyleChatHomeBackHandler: loadHeader(renderer, nav, handlers).useStyleChatHomeBackHandler,
+    },
     '../../components/style-chat/StyleChatSessionList': { StyleChatSessionList: 'SessionList' },
     '../../components/style-chat/GenderStylingContextPrompt': { GenderStylingContextPrompt: 'Prompt' },
     '../../components/luxury': { LuxuryScreen: 'Screen', PrivacyFooter: 'Footer' },
     '../../constants/theme': { LUXURY: deepStub() },
-    '../../hooks/useStyleChatSessions': { useStyleChatSessions: () => ({ sessions, loading: false, error: null, createSession: async () => ({ id: 'new' }) }) },
-    '../../hooks/useGenderStylingContext': { useGenderStylingContext: () => ({ hasHydrated: true, isLoading: false }) },
+    '../../hooks/useStyleChatSessions': { useStyleChatSessions: () => ({ sessions, loading: false, error: null, createSession }) },
+    '../../hooks/useGenderStylingContext': { useGenderStylingContext: () => ({ hasHydrated: true, isLoading: false, needsFirstUseAnswer: firstTime }) },
     '../../services/style-chat/styleChatHandoffContext': {
       getStyleChatHandoffContext: () => (handoff ? { source: 'camera' } : null),
       scanConversationTicket: () => null,
@@ -77,7 +85,11 @@ async function openElise(nav, { handoff }) {
   });
   const tree = renderer.render(renderer.jsx(Screen, {}));
   await settle();
-  return byType(tree, 'SessionList')[0];
+  return {
+    list: byType(tree, 'SessionList')[0],
+    question: byType(tree, 'Prompt')[0],
+    pressAndroidBack() { if (!handlers.at(-1)()) nav.router.back(); },
+  };
 }
 
 /** Press Android Back on the conversation now showing, as the platform would. */
@@ -104,11 +116,35 @@ test('Back from a conversation about a scan returns to that scan result', async 
 
 test('a conversation opened from the Elise list still leaves to Home, and keeps the list behind it', async () => {
   const nav = createStack('/', '/style-chat');
-  const list = await openElise(nav, { handoff: false });
+  const { list } = await openElise(nav, { handoff: false });
   list.props.onSelectSession({ id: 'old' });
   assert.deepEqual(nav.stack, ['/', '/style-chat', '/style-chat/old']);
   pressAndroidBack(nav);
   assert.deepEqual(nav.stack, ['/']);
+});
+
+test('NG-1: Back from the one-time question returns a first-time customer to the scan result', async () => {
+  const nav = createStack('/', '/scan', '/style-chat');
+  const elise = await openElise(nav, { handoff: true, firstTime: true });
+  assert.ok(elise.question, 'the question holds the customer on the list');
+  elise.pressAndroidBack();
+  assert.deepEqual(nav.stack, ['/', '/scan'], 'the scan screen, and the try-on running in it, is never removed');
+});
+
+test('NG-1: Back before the conversation has opened, or after it could not be, returns there too', async () => {
+  for (const createSession of [() => new Promise(() => {}), async () => { throw new Error('offline'); }]) {
+    const nav = createStack('/', '/scan', '/style-chat');
+    (await openElise(nav, { handoff: true, createSession })).pressAndroidBack();
+    assert.deepEqual(nav.stack, ['/', '/scan']);
+  }
+});
+
+test('Elise opened by itself still leaves to Home, for first-time and returning customers', async () => {
+  for (const firstTime of [true, false]) {
+    const nav = createStack('/', '/library', '/style-chat');
+    (await openElise(nav, { handoff: false, firstTime })).pressAndroidBack();
+    assert.deepEqual(nav.stack, ['/']);
+  }
 });
 
 test('with nothing to return to, Back still goes Home instead of closing the app', () => {

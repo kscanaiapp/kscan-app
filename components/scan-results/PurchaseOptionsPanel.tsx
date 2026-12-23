@@ -59,6 +59,8 @@ interface PurchaseOptionsPanelProps {
   onRetry?: () => void;
   /** Verified ownership by option id, attached after secondary discovery. Never reorders rows. */
   ownershipById?: Record<string, OwnershipIdentity>;
+  /** Withholds the entry that opens Elise (see useNavigationHeldByTryOn). */
+  navigationHeld?: boolean;
 }
 
 /**
@@ -92,6 +94,7 @@ export function PurchaseOptionsPanel({
   commerceStatus = 'idle',
   onRetry,
   ownershipById,
+  navigationHeld = false,
 }: PurchaseOptionsPanelProps) {
   const hasData = Array.isArray(purchaseOptions) && purchaseOptions.length > 0;
   useOwnershipExpiryRefresh(Object.values(ownershipById ?? {}));
@@ -272,7 +275,7 @@ export function PurchaseOptionsPanel({
                     />
                   ) : null}
                   {/* VTO 2.1: renders nothing unless its journey and control are on. */}
-                  {VTO_UI_ENABLED && option.vtoGarment ? (
+                  {VTO_UI_ENABLED && option.vtoGarment && !navigationHeld ? (
                     <StyleWithMyWardrobeEntry
                       garment={option.vtoGarment}
                       garmentTitle={option.title ?? option.retailer}

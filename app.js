@@ -1861,6 +1861,7 @@ export default function App() {
               ? activeBatchSavedId ? () => router.push(SAVED_SCAN_DESTINATION.route) : () => { void persistBatchItem(activeBatchItem); }
               : savedScanId ? () => router.push(SAVED_SCAN_DESTINATION.route) : undefined}
             saveActionLabel={batchResultVisible ? activeBatchSavedId ? SAVED_SCAN_DESTINATION.label : 'Save Item' : savedScanId ? SAVED_SCAN_DESTINATION.label : undefined}
+            saveOpensScreen={Boolean(batchResultVisible ? activeBatchSavedId : savedScanId)}
             onAddToDressingRoom={dressingRoomsEnabled ? () => {
               if (batchResultVisible && !isActorRequestCurrent(batchActorRequestRef.current)) return;
               setAddAllBatchToRoom(false);
