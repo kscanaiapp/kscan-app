@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-23T14:35:36.331Z",
-    "generatedFromGitSha": "a63262ccbc6244252e5eebb406f14751518b8c54"
+    "generatedAtUtc": "2026-12-27T01:58:46.940Z",
+    "generatedFromGitSha": "14a119e806f5ec49e8ceb4cb287a4197a38fd253"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -736,7 +736,7 @@
         "bundleFileCount": 67,
         "treeFileCount": 112,
         "bundleHash": "e4ebce896932b4e948d51221ac41a40ff871b69ad0bd50859cfa8118f52289d1",
-        "treeHash": "88b5b5074335736a461abcbab8fd5b5cce08c13d06ef8160c8194acf5f621ce4",
+        "treeHash": "d9f116c9df32e39784881f1f98b52ac156775fbc02e4496eef7bca0d9c638324",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1100,7 +1100,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/phase2b4CrossPath.test.ts",
-            "sha256": "ecafff9fe1028c46a0df867d4d2be30495d94e1e7e1a783d86a31bde66f78fc4",
+            "sha256": "9ca956b7daf96d7ca0742249e3bcacc6bad18085b07ba3723dc03299ce6a41d4",
             "bundle": false
           },
           {
@@ -2993,15 +2993,37 @@
       {
         "name": "kickscrew-sneaker-description",
         "entry": "supabase/functions/kickscrew-sneaker-description/index.ts",
-        "remoteSpecifiers": [],
-        "bundleFileCount": 1,
-        "treeFileCount": 1,
-        "bundleHash": "8ace88ee508006304859bdc3293df2f8cf7dd326e89346499849390f293d3c63",
-        "treeHash": "8ace88ee508006304859bdc3293df2f8cf7dd326e89346499849390f293d3c63",
+        "remoteSpecifiers": [
+          "npm:@supabase/supabase-js@2.105.4"
+        ],
+        "bundleFileCount": 5,
+        "treeFileCount": 5,
+        "bundleHash": "eeafc0677eac7c5437cdc9d2409c15ed67699afbc52a1776237410535a1cf170",
+        "treeHash": "eeafc0677eac7c5437cdc9d2409c15ed67699afbc52a1776237410535a1cf170",
         "files": [
           {
+            "path": "supabase/functions/_shared/deletion/common.ts",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/security/customerProviderGate.ts",
+            "sha256": "b71d35bb00eea84b5581b26f281018b6b6e3fe3f8a678a34c9c518c29bc15268",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/security/quota.ts",
+            "sha256": "d1afb579b38509b9c443e752443d869835d8345674816d5637795847dd8e1028",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/kickscrew-sneaker-description/handler.ts",
+            "sha256": "76306b3464925e122eeae707cd9f5d60ac72e0ac1a59b697abcf2892ee365fcb",
+            "bundle": true
+          },
+          {
             "path": "supabase/functions/kickscrew-sneaker-description/index.ts",
-            "sha256": "8297810749043cc4fd7f3a0f558be2400d8e53eb81dd55f726cbdc6202bf5ebe",
+            "sha256": "1f19218a629ea38732075a36bad2ead2249aae56e3c26892149328c431d8753f",
             "bundle": true
           }
         ]
@@ -3207,15 +3229,37 @@
       {
         "name": "nike-shoe-details",
         "entry": "supabase/functions/nike-shoe-details/index.ts",
-        "remoteSpecifiers": [],
-        "bundleFileCount": 1,
-        "treeFileCount": 1,
-        "bundleHash": "1b693c557542753c94e90010aef62a6e4c75f87f11c73676504487a05b1f2d99",
-        "treeHash": "1b693c557542753c94e90010aef62a6e4c75f87f11c73676504487a05b1f2d99",
+        "remoteSpecifiers": [
+          "npm:@supabase/supabase-js@2.105.4"
+        ],
+        "bundleFileCount": 5,
+        "treeFileCount": 5,
+        "bundleHash": "d6962ccb6bebf3585db9025183d0770665bc79518b0e2ecd0252eff31e909490",
+        "treeHash": "d6962ccb6bebf3585db9025183d0770665bc79518b0e2ecd0252eff31e909490",
         "files": [
           {
+            "path": "supabase/functions/_shared/deletion/common.ts",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/security/customerProviderGate.ts",
+            "sha256": "b71d35bb00eea84b5581b26f281018b6b6e3fe3f8a678a34c9c518c29bc15268",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/security/quota.ts",
+            "sha256": "d1afb579b38509b9c443e752443d869835d8345674816d5637795847dd8e1028",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/nike-shoe-details/handler.ts",
+            "sha256": "73a4956074fad68d55a5b32003929ad41d8821c995b378ba6c2aaebc8947d994",
+            "bundle": true
+          },
+          {
             "path": "supabase/functions/nike-shoe-details/index.ts",
-            "sha256": "98bc2e15878ef282bf6c8cd544a1444aae8bf3da9587b7141e37d914db0bfdaa",
+            "sha256": "5d1faeac600566952cdffbfa87fa7a07b370693375ad11f00a8e058dccb99196",
             "bundle": true
           }
         ]
