@@ -625,6 +625,10 @@ const VTO_ALLOWED_IMPORTS = {
     '../../services/vto/vtoTelemetry',
     '../../types/vto', '../luxury',
     './VtoSaveToDressingRoom', './VtoSilhouetteGuide',
+    // B42 VAL-02: reports a finished result through the existing content_reports
+    // channel. Identifiers, a reason and a note only; it writes no ownership state,
+    // starts no generation, and is enrolled below in its own right.
+    './VtoReportResult',
     // P3-C LIVE VTO INTEGRATION. The sheet gains a second visualization MODE,
     // not a second entry point or a second generative path. Each of these is
     // read-only with respect to ownership: the capability router and the
@@ -818,6 +822,9 @@ const VTO_ALLOWED_IMPORTS = {
   //                      Privacy Policy through the shared https-only guard.
   'services/vto/vtoConsent.ts': [
     '../thirdPartyAiConsent',
+  ],
+  'components/vto/VtoReportResult.tsx': [
+    '../../constants/theme', '../../contexts/AiOutputReportingContext', 'react', 'react-native',
   ],
   'components/vto/VtoConsentStep.tsx': [
     '../../constants/theme', '../../services/openExternalUrl',

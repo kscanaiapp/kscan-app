@@ -58,7 +58,7 @@ function world(platform='android', opts={}) {
   stub('services/commerceDestination.ts',{selectCommerceDestination:urls=>urls.find(Boolean)||null});
   stub('services/dressingRoomCommerce.ts',{normalizePersistedCommerceUrl:url=>url,openPersistedCommerceUrl:(url,open)=>open(url)});
   stub('components/luxury/index.ts',Object.fromEntries(['PrimaryButton','SecondaryButton','TertiaryButton','InlineNotice','LuxuryScreen','KScanHeader'].map(x=>[x,x])));
-  for(const [rel,name] of [['components/icons/kscan/index.ts','KScanIcon'],['components/kplus/KPlusMarkerBadge.tsx','KPlusMarkerBadge'],['components/vto/VtoFirstUseCue.tsx','VtoFirstUseCue'],['components/vto/VtoMinimizedPill.tsx','VtoMinimizedPill'],['components/vto/VtoSaveToDressingRoom.tsx','VtoSaveToDressingRoom'],['components/vto/VtoSilhouetteGuide.tsx','VtoSilhouetteGuide'],['components/vto/VtoConsentStep.tsx','VtoConsentStep']])stub(rel,{[name]:name});
+  for(const [rel,name] of [['components/icons/kscan/index.ts','KScanIcon'],['components/kplus/KPlusMarkerBadge.tsx','KPlusMarkerBadge'],['components/vto/VtoFirstUseCue.tsx','VtoFirstUseCue'],['components/vto/VtoMinimizedPill.tsx','VtoMinimizedPill'],['components/vto/VtoSaveToDressingRoom.tsx','VtoSaveToDressingRoom'],['components/vto/VtoReportResult.tsx','VtoReportResult'],['components/vto/VtoSilhouetteGuide.tsx','VtoSilhouetteGuide'],['components/vto/VtoConsentStep.tsx','VtoConsentStep']])stub(rel,{[name]:name});
   stub('components/kplus/KPlusGate.tsx',{KPlusGate:({children})=>children({openUpgrade:()=>calls.push(['upgrade'])})});
   // VTO 2.0 outfit/looks: stubbed at their shipped default (both gates closed:
   // no tray, no bottom, no looks). Their own suite, vtoOutfitStudio, covers them.

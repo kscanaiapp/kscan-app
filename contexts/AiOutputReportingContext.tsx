@@ -138,6 +138,7 @@ export function AiOutputReportProvider({ children }: { children: ReactNode }) {
   }, [clearReport, notes, reasonId, request]);
 
   const retry = useCallback(() => setState('form'), []);
+  const isTryOn = request?.request?.feature === 'Virtual Try-On';
 
   // accessibilityLiveRegion (on the outcome panels below) is Android-only and iOS
   // has no native handler for it, so when the focused Submit button is replaced by
@@ -219,8 +220,8 @@ export function AiOutputReportProvider({ children }: { children: ReactNode }) {
             ) : (
               <ScrollView contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
                 <View style={styles.handle} />
-                <Text style={styles.eyebrow}>REPORT RESPONSE</Text>
-                <Text style={styles.title}>What&apos;s wrong with this AI response?</Text>
+                <Text style={styles.eyebrow}>{isTryOn ? 'REPORT TRY-ON' : 'REPORT RESPONSE'}</Text>
+                <Text style={styles.title}>What&apos;s wrong with this AI {isTryOn ? 'image' : 'response'}?</Text>
                 <Text style={styles.body}>
                   Your report is sent to K Scan AI for review. Please avoid including private information.
                 </Text>

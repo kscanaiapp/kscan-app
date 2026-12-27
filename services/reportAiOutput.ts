@@ -6,7 +6,7 @@ import {
   type ActorScope,
 } from './actorScope';
 
-export type AiOutputReportFeature = 'StyleChat' | 'TextScan' | 'Scan Results';
+export type AiOutputReportFeature = 'StyleChat' | 'TextScan' | 'Scan Results' | 'Virtual Try-On';
 
 export type AiOutputReportRequest = {
   feature: AiOutputReportFeature;
@@ -159,6 +159,21 @@ export async function submitAiOutputReport(
 
   if (!targetId) {
     return { ok: false, serverAccepted: false, error: new Error('This AI response cannot be reported yet.') };
+  }
+
+  // A try-on result is a generated IMAGE. The database's 'ai_output' contract names
+  // three text features only, so it is filed under the existing 'image' type, which
+  // needs no schema change. That type has no reason_detail column, so the chosen
+  // reason leads the note.
+  if (request.feature === 'Virtual Try-On') {
+    const notes = normalizeNotes(input.notes);
+    return submitContentReport({
+      targetType: 'image',
+      targetId: `virtual_try_on:${targetId}`,
+      reasonCategory: reason.reasonCategory,
+      notes: notes ? `${reason.label}: ${notes}` : reason.label,
+      expectedActorId: bound.actorId,
+    });
   }
 
   const aiOutputContext: Record<string, string> = {
