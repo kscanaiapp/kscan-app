@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-23T14:35:36.331Z",
-    "generatedFromGitSha": "a63262ccbc6244252e5eebb406f14751518b8c54"
+    "generatedAtUtc": "2026-12-27T01:04:05.454Z",
+    "generatedFromGitSha": "234f7b88356eda3e8267fa38f23809aaae86a92d"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -2773,9 +2773,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 6,
-        "treeFileCount": 7,
-        "bundleHash": "7480aa27a4b7e8f93d1df6f7c06743491100384e5c61c011112606cb9a4a92fa",
-        "treeHash": "5ce063fde4fece0414c8da428808d68f5721217c6672c1d5dd56fb108e273880",
+        "treeFileCount": 8,
+        "bundleHash": "4975e7da3dc573be555b71b5bc422ce7b7e7c64218ddfacc6404e496888b9999",
+        "treeHash": "4d966609560d8fd7eb09ee08f709a6e9949754bb3c5818a0a91422df8c79654f",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/appleRevocation.ts",
@@ -2789,7 +2789,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/userDataResources.ts",
-            "sha256": "87e5165cf751643484d94bba047c8c5a308b86cc9694063e5eb260b705b8283e",
+            "sha256": "4a77450c939d15a1ed9e924af74d892767565999cdefc0668a255417b7160322",
             "bundle": true
           },
           {
@@ -2803,8 +2803,13 @@
             "bundle": true
           },
           {
+            "path": "supabase/functions/process-account-deletions/dryRunReadOnly.test.ts",
+            "sha256": "1c4359fcde454db93fd69c1776ffdeec5799f3128ae87ba4349c08551d75d2f7",
+            "bundle": false
+          },
+          {
             "path": "supabase/functions/process-account-deletions/index.ts",
-            "sha256": "0bfae8487ef6f0b5363f9a3569f263bb088aea1d77bc6e2dc66e0a4473725c85",
+            "sha256": "599e51f0e3f1027f1f4b47e902bb0fea81b2464890070095d646cd50d835da97",
             "bundle": true
           },
           {
