@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-27T03:36:41.875Z",
-    "generatedFromGitSha": "d5e3d2ec4ac676276519a68b638e3e1434bcfa3b"
+    "generatedAtUtc": "2026-12-27T03:45:52.626Z",
+    "generatedFromGitSha": "fddb1e4e7a1ddead830d59c7e82fdd22c2ad0361"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -2774,8 +2774,8 @@
         ],
         "bundleFileCount": 6,
         "treeFileCount": 8,
-        "bundleHash": "4975e7da3dc573be555b71b5bc422ce7b7e7c64218ddfacc6404e496888b9999",
-        "treeHash": "4d966609560d8fd7eb09ee08f709a6e9949754bb3c5818a0a91422df8c79654f",
+        "bundleHash": "f73c8645d9a31d146979313dc91d57df3108d7c77007a92185f8e071c9529ab7",
+        "treeHash": "dc5887ae8c2350373211124f86cdc344798e06668a86b23e9e4f664d3817005a",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/appleRevocation.ts",
@@ -2789,7 +2789,7 @@
           },
           {
             "path": "supabase/functions/_shared/deletion/userDataResources.ts",
-            "sha256": "4a77450c939d15a1ed9e924af74d892767565999cdefc0668a255417b7160322",
+            "sha256": "87e5165cf751643484d94bba047c8c5a308b86cc9694063e5eb260b705b8283e",
             "bundle": true
           },
           {

@@ -400,34 +400,6 @@
       "notes": "B41 append-only sandbox review audit. ON DELETE CASCADE from kplus_sandbox_review_accounts, which cascades from auth.users."
     },
     {
-      "table": "elise_commerce_session_refs",
-      "column": "actor_id",
-      "action": "auth_delete_cascade",
-      "optional": true,
-      "notes": "Elise shopping context references. ON DELETE CASCADE to auth.users."
-    },
-    {
-      "table": "elise_commerce_session_refs_v2",
-      "column": "actor_id",
-      "action": "auth_delete_cascade",
-      "optional": true,
-      "notes": "Elise shopping context references, version 2. ON DELETE CASCADE to auth.users."
-    },
-    {
-      "table": "discovery_request_limits",
-      "column": "actor_id",
-      "action": "auth_delete_cascade",
-      "optional": true,
-      "notes": "Black-Owned Discovery per-customer request limits. ON DELETE CASCADE to auth.users."
-    },
-    {
-      "table": "discovery_reviewers",
-      "column": "actor_id",
-      "action": "auth_delete_cascade",
-      "optional": true,
-      "notes": "Black-Owned Discovery reviewer authorization. ON DELETE CASCADE to auth.users."
-    },
-    {
       "table": "kplus_offer_redemption_attempts",
       "column": "actor_id",
       "action": "auth_delete_cascade",
