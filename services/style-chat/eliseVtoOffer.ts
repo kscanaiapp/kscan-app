@@ -231,7 +231,7 @@ export function correlateEliseDirectImageGarments(input: {
   drafts: readonly EliseVtoSnapshotDraft[];
   sentItems: readonly EliseVtoContextItem[] | null | undefined;
   itemsOf: (draft: EliseVtoSnapshotDraft) => readonly EliseVtoContextItem[] | null;
-  isOfferableCategory: (category: string) => boolean;
+  isOfferableCategory: (category: string, subtype?: unknown) => boolean;
 }): EliseVtoSnapshotGarment[] {
   const sent = Array.isArray(input.sentItems) ? input.sentItems : null;
   if (!sent || !Array.isArray(input.drafts)) return [];
@@ -264,7 +264,7 @@ export function correlateEliseDirectImageGarments(input: {
       candidateId,
       sourceIndex: firstIndex,
       category,
-      offerable: input.isOfferableCategory(category) === true,
+      offerable: input.isOfferableCategory(category, items[0]?.identification?.subtype) === true,
     });
   }
   return garments;

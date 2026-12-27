@@ -50,7 +50,7 @@ import {
 import { createActorRequest } from '../actorContext';
 import { captureActorScope, isActorScopeCurrent } from '../actorScope';
 import { getClosetCandidate } from '../closetCandidateLibrary';
-import { evaluateVtoEligibility, toCanonicalVtoCategory } from '../vto/vtoEligibility';
+import { evaluateVtoEligibility, resolveNamedVtoCategory, toCanonicalVtoCategory } from '../vto/vtoEligibility';
 import { getVtoRemoteConfig } from '../vto/vtoFeatureControl';
 import { validateEliseFashionContextV2 } from './eliseFashionContextV2';
 import {
@@ -115,6 +115,15 @@ export function fingerprintEliseUploadCandidate(
     canonicalCategory,
     classificationVersion,
   };
+}
+
+/**
+ * Scanner files skirts under the broad group "dress" (CX-14). A photo filed there
+ * is offered as a dress only when it is named as one.
+ */
+function isUnprovenDress(category: string, subtype: unknown): boolean {
+  return toCanonicalVtoCategory(category) === 'dress'
+    && toCanonicalVtoCategory(resolveNamedVtoCategory({ category, subtype })) !== 'dress';
 }
 
 /** The candidate, read through the existing actor-scoped, expiry-enforcing
@@ -214,7 +223,8 @@ export async function prepareEliseVtoOffer(
       drafts: input.drafts,
       sentItems: sent.context.items as EliseVtoContextItem[],
       itemsOf: validatedItems,
-      isOfferableCategory,
+      isOfferableCategory: (category, subtype) =>
+        !isUnprovenDress(category, subtype) && isOfferableCategory(category),
     });
     const selection = selectEliseVtoOfferGarment({
       garments,

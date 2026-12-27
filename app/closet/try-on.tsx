@@ -39,6 +39,8 @@ function OwnedTryOnContent() {
         else setState({ loading: false, error: result.reason === 'missing_media'
           ? 'This item needs a synced garment photo before try-on.'
           : result.reason === 'unsupported_category' ? 'Try-on is not available for this category.'
+          : result.reason === 'unclear_garment' ? 'We can’t tell what kind of garment this is. Edit its name in your Closet, for example “Blue dress” or “Denim skirt”, then try again.'
+          : result.reason === 'edit_not_saved' ? 'Your latest change to this piece is still being saved. Try again in a moment.'
             : 'Unable to prepare this item. Please try again.' });
       } catch { if (current()) setState({ loading: false, error: 'Unable to prepare this item. Please try again.' }); }
     })();
