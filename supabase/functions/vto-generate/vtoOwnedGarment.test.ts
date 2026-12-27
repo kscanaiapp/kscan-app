@@ -1,5 +1,6 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { resolveOwnedVtoGarment } from './vtoOwnedGarment.ts';
+import { toCanonicalVtoCategory } from './vtoEligibility.ts';
 import { handleVtoRequest, type VtoHandlerDeps } from './vtoHandler.ts';
 import { createMockVtoProvider } from './providers/mockProvider.ts';
 
@@ -132,4 +133,62 @@ Deno.test('owned source cannot fall back to commerce or choose a storage path', 
     assertEquals(response.status, 422);
   }
   assertEquals(h.providerInputs.length, 0);
+});
+
+// CX-14 -- the Closet files skirts under the broad group "dress", so the group
+// alone cannot authorize a full-dress try-on. The garment's own name decides.
+const closet = (category: string | null, subtype: string | null = null, title: string | null = null, clothing_type: string | null = null) =>
+  row({ category, subtype, clothing_type, title });
+for (const [name, stored, expected] of [
+  ['scanned skirt', closet('dress', 'denim skirt', 'Denim Skirt'), 'skirt'],
+  ['scanned skirt with a dress clothing type', closet('dress', 'mini skirt', null, 'Dress'), 'skirt'],
+  ['skort', closet('Dresses', 'tennis skort'), 'skirt'],
+  ['older skirt named only by its title', closet('dress', null, 'Pleated Midi Skirt'), 'skirt'],
+  ['skirt filed as a bottom', closet('bottom', 'denim skirt'), 'skirt'],
+  ['older record that names nothing', closet('dress', null, 'Summer favourite'), ''],
+  ['record with no title', closet('dresses'), ''],
+  ['two-piece skirt suit', closet('dress', 'skirt suit'), ''],
+  ['name that contradicts the group', closet('dress', 'silk blouse'), ''],
+  ['dress corrected to a bottom by the customer', closet('bottoms', 'slip dress'), ''],
+  ['dress corrected to a top by the customer', closet('Tops', 'slip dress'), ''],
+  ['skirts and dresses group', closet('Skirts & Dresses'), ''],
+  ['scanned dress', closet('dress', 'wrap dress', 'Wrap Dress'), 'dress'],
+  ['blazer dress', closet('dress', 'blazer dress'), 'dress'],
+  ['gown', closet('dress', 'evening gown'), 'dress'],
+  ['shirtdress', closet('dress', 'linen shirtdress'), 'dress'],
+  ['skirted dress', closet('dress', 'full skirt dress'), 'dress'],
+  ['dress named only by its title', closet('dress', null, 'Blue summer dress'), 'dress'],
+  ['dress named by its own category', closet('Maxi dress'), 'dress'],
+  ['dress with no group', closet(null, 'wrap dress'), 'dress'],
+  ['jumpsuit', closet('dress', 'denim jumpsuit'), 'dress'],
+  ['top', closet('top', 'silk blouse'), 'top'],
+  ['jeans', closet('bottom', 'straight jeans'), 'pants'],
+  ['coat', closet('outerwear', 'trench coat'), 'outerwear'],
+  ['blazer', closet('blazer', 'wool blazer'), 'blazer'],
+] as const) {
+  Deno.test(`CX-14 owned garment role: ${name} -> ${expected || 'not offered'}`, async () => {
+    const resolved = await resolveOwnedVtoGarment(A, ITEM, {
+      rest: async () => new Response(JSON.stringify([stored])), sign: async () => 'https://storage.example.com/g.jpg',
+    });
+    assert(resolved.ok);
+    assertEquals(toCanonicalVtoCategory(resolved.garment.category), expected);
+  });
+}
+for (const [name, stored] of [
+  ['scanned skirt', closet('dress', 'denim skirt')],
+  ['older skirt', closet('dress', null, 'Pleated Midi Skirt')],
+  ['ambiguous record', closet('dress', null, 'Summer favourite')],
+] as const) {
+  Deno.test(`CX-14 a request for a ${name} is refused before allowance, reservation or provider`, async () => {
+    const h = harness({ row: stored });
+    // The forged category in the body must not override the stored garment.
+    const response = await handleVtoRequest(request(), h.deps);
+    assertEquals((await response.json()).error.code, 'unsupported_category');
+    assertEquals(h.providerInputs.length, 0); assertEquals(h.reservations, 0); assertEquals(h.keys.size, 0);
+  });
+}
+Deno.test('CX-14 a genuine Closet dress still generates as a dress', async () => {
+  const h = harness({ row: closet('dress', 'wrap dress') });
+  assertEquals((await handleVtoRequest(request(), h.deps)).status, 200);
+  assertEquals((h.providerInputs[0] as { canonicalCategory: string }).canonicalCategory, 'dress');
 });
