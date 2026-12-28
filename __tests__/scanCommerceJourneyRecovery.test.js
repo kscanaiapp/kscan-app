@@ -24,9 +24,9 @@ const types = runModule('components/scan-results/types.ts', {
   '../../services/vto/vtoCommerceGarment': { buildVtoGarmentFromCommerceRecord: () => null },
 });
 
-function panel(linking) {
+function panel(linking, alerts = []) {
   const r = createRenderer();
-  const rn = { View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', Linking: linking, StyleSheet: { create: s => s } };
+  const rn = { View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', Linking: linking, Alert: { alert: title => alerts.push(title) }, StyleSheet: { create: s => s } };
   const module = runModule('components/scan-results/PurchaseOptionsPanel.tsx', {
     ...r.runtimeModules,
     'react-native': rn,
@@ -109,7 +109,8 @@ test('A7-CM-03 price and currency are never invented', () => {
 
 test('A7-CM-04 a device that cannot open the listing does not leak an unhandled rejection from the CTA', async () => {
   const options = [types.mapRawProductToPurchaseOption(offer(1), 0)];
-  const tree = panel({ openURL: () => Promise.reject(new Error('No Activity found to handle Intent')) })({ purchaseOptions: options });
+  const alerts = [];
+  const tree = panel({ openURL: () => Promise.reject(new Error('No Activity found to handle Intent')) }, alerts)({ purchaseOptions: options });
   const leaked = [];
   const onLeak = reason => leaked.push(reason);
   process.on('unhandledRejection', onLeak);
@@ -118,6 +119,7 @@ test('A7-CM-04 a device that cannot open the listing does not leak an unhandled 
     await assert.doesNotReject(Promise.resolve(returned));
     await new Promise(setImmediate);
     assert.equal(leaked.length, 0);
+    assert.deepEqual(alerts, ['Could not open link']);
   } finally { process.off('unhandledRejection', onLeak); }
 });
 

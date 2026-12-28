@@ -14,7 +14,7 @@
 // is handed to the OS, so every commerce-ish surface shares one guard instead
 // of re-deriving it.
 
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { isSafeCommerceUrl } from './commerceDestination';
 
 /**
@@ -34,5 +34,12 @@ export async function openExternalUrl(value: unknown): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Scanner keeps the current results available when the OS cannot open a link. */
+export async function openExternalUrlFromScan(value: unknown): Promise<void> {
+  if (!(await openExternalUrl(value))) {
+    Alert.alert('Could not open link', 'Try again or choose another shopping result.');
   }
 }

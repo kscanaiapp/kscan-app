@@ -32,7 +32,7 @@ const OTHER = option('other1', 'Burgundy running sneaker', 'Nike', 'https://reta
 // therefore read as the generic tier, never as Exact or Same Brand.
 const HANDOFF = option('google1', 'Burgundy sneaker', null, 'https://www.google.com/search?q=burgundy+sneaker');
 
-function render(props) {
+function render(props, openExternalUrlFromScan = async () => {}) {
   const r = createRenderer();
   const entries = [];
   const module = runModule('components/scan-results/PurchaseOptionsPanel.tsx', {
@@ -44,7 +44,7 @@ function render(props) {
     '../luxury/InlineNotice': { InlineNotice: 'InlineNotice' },
     './types': { canWatchPurchaseOption: () => false },
     '../../services/commerceDestination': { selectCommerceDestination: urls => urls.find(Boolean) ?? null },
-    '../../services/openExternalUrl': { openExternalUrl: async () => true },
+    '../../services/openExternalUrl': { openExternalUrlFromScan },
     '../ProductShelf': { WatchThisModal: 'WatchThisModal' },
     '../kplus/KPlusGate': { KPlusGate: 'KPlusGate' },
     '../../services/watchlist/watchlistAvailability': { resolveWatchlistAvailable: () => false },
@@ -125,4 +125,12 @@ test('orderByMatchTier is stable inside a tier', () => {
   const { module } = render({ purchaseOptions: [] });
   const second = option('same2', 'New Balance 327', 'New Balance', 'https://retailer.test/p/same2');
   assert.deepEqual(module.orderByMatchTier([second, SAME, OTHER, EXACT]).map(e => e.option.id), ['exact1', 'same2', 'same1', 'other1']);
+});
+
+test('View Options and try-on shopping use the same guarded Scanner destination', () => {
+  const calls = [];
+  const { tree } = render({ purchaseOptions: [EXACT] }, url => calls.push(url));
+  findAll(tree, n => n.props?.accessibilityLabel?.startsWith('View options for'))[0].props.onPress();
+  tryOns(tree)[0].props.onShop();
+  assert.deepEqual(calls, [EXACT.productUrl, EXACT.productUrl]);
 });
