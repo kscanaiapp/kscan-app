@@ -5,7 +5,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleChatHeader, useStyleChatHomeBackHandler } from '../../components/style-chat/StyleChatHeader';
 import { StyleChatSessionList } from '../../components/style-chat/StyleChatSessionList';
@@ -47,7 +47,9 @@ export default function StyleChatIndexScreen() {
   // Read once, on opening: the first-use question, a slow connection or a failed
   // start can hold the customer here, and Back must then return to the scan (and any
   // try-on running in it) instead of Home.
-  const [returnToOrigin] = useState(openedAboutSomething);
+  // After a conversation is deleted, that conversation passes it on instead.
+  const params = useLocalSearchParams<{ returnToOrigin?: string }>();
+  const [returnToOrigin] = useState(() => params.returnToOrigin === '1' || openedAboutSomething());
   useStyleChatHomeBackHandler(isDeleteDialogOpenRef, returnToOrigin);
 
   const { sessions, loading, error, createSession, deleteSession } = useStyleChatSessions();
@@ -68,6 +70,11 @@ export default function StyleChatIndexScreen() {
       setLaunchError(null);
     }, []),
   );
+
+  /** Over the list: Back comes to the list first, and from there to where Elise was opened. */
+  const openFromList = useCallback((sessionId: string) => {
+    router.push(returnToOrigin ? `/style-chat/${sessionId}?returnToOrigin=1` : `/style-chat/${sessionId}`);
+  }, [returnToOrigin]);
 
   const handleNewSession = useCallback(async (options?: { bindProductHandoff?: boolean; scanTicket?: object; returnToOrigin?: boolean }) => {
     const guard = sessionLaunchGuardRef.current;
@@ -91,7 +98,7 @@ export default function StyleChatIndexScreen() {
           router.replace(`/style-chat/${sessionId}?returnToOrigin=1`);
           return;
         }
-        router.push(`/style-chat/${sessionId}`);
+        openFromList(sessionId);
       },
     });
     if (result.status === 'ignored') return;
@@ -99,7 +106,7 @@ export default function StyleChatIndexScreen() {
       setLaunchError("We couldn't start a conversation. Please try again.");
     }
     if (result.status !== 'navigated') setIsCreating(false);
-  }, [createSession]);
+  }, [createSession, openFromList]);
 
   useEffect(() => {
     if (
@@ -185,7 +192,7 @@ export default function StyleChatIndexScreen() {
             loading={loading}
             error={launchError ?? error}
             onNewSession={() => { void handleNewSession(); }}
-            onSelectSession={session => router.push(`/style-chat/${session.id}`)}
+            onSelectSession={session => openFromList(session.id)}
             onDeleteSession={handleDeleteSession}
             newSessionDisabled={isCreating}
           />

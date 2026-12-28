@@ -50,15 +50,21 @@ function loadHeader(renderer, nav, handlers) {
   });
 }
 
+const paramsOf = (nav) => Object.fromEntries(new URLSearchParams(nav.stack.at(-1).split('?')[1] ?? ''));
+
 /** Open the Elise list the way a screen does, with or without something to talk about. */
-async function openElise(nav, { handoff, firstTime = false, createSession = async () => ({ id: 'new' }) }) {
+async function openElise(nav, { handoff = false, firstTime = false, createSession = async () => ({ id: 'new' }) } = {}) {
   const renderer = createRenderer();
   const handlers = [];
   const sessions = [{ id: 'old' }];
   const { default: Screen } = runModule('app/style-chat/index.tsx', {
     ...renderer.runtimeModules,
     'react-native': { ...createReactNativeStub(), Alert: {}, Linking: {} },
-    'expo-router': { router: nav.router, useFocusEffect: (effect) => renderer.react.useEffect(effect, [effect]) },
+    'expo-router': {
+      router: nav.router,
+      useFocusEffect: (effect) => renderer.react.useEffect(effect, [effect]),
+      useLocalSearchParams: () => paramsOf(nav),
+    },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '../../components/style-chat/StyleChatHeader': {
       StyleChatHeader: 'Header',
@@ -97,7 +103,7 @@ function pressAndroidBack(nav) {
   const renderer = createRenderer();
   const handlers = [];
   const { useStyleChatHomeBackHandler } = loadHeader(renderer, nav, handlers);
-  const params = Object.fromEntries(new URLSearchParams(nav.stack.at(-1).split('?')[1] ?? ''));
+  const params = paramsOf(nav);
   renderer.render(renderer.jsx(function Conversation() {
     useStyleChatHomeBackHandler({ current: false }, params.returnToOrigin === '1');
     return null;
@@ -158,4 +164,52 @@ test('with nothing to return to, Back still goes Home instead of closing the app
 test('the conversation screen passes on where it was opened from', () => {
   const source = readSource('app/style-chat/[sessionId].tsx');
   assert.match(source, /useStyleChatHomeBackHandler\(isDeleteDialogOpenRef, returnToOrigin === '1'\)/);
+});
+
+/**
+ * VAL-06: deleting a conversation shows the list. The list then forgot that Elise had
+ * been opened from a scan, so Back went Home, which removed the scan screen and
+ * cancelled the try-on running in it.
+ */
+function deleteConversation(nav) {
+  const source = readSource('app/style-chat/[sessionId].tsx');
+  const [, navigate] = /await deleteStyleChatSession\(sessionId\);[\s\S]*?(router\.replace\([^;]*\);)/.exec(source);
+  // eslint-disable-next-line no-new-func
+  new Function('router', 'returnToOrigin', navigate)(nav.router, paramsOf(nav).returnToOrigin);
+}
+
+for (const firstTime of [true, false]) {
+  test(`VAL-06: after deleting a conversation about a scan, Back returns to the scan (first time: ${firstTime})`, async () => {
+    const nav = createStack('/', '/scan', '/style-chat');
+    await openElise(nav, { handoff: true });
+    deleteConversation(nav);
+    assert.match(nav.stack.at(-1), /^\/style-chat(\?|$)/, 'the list is shown');
+    (await openElise(nav, { firstTime })).pressAndroidBack();
+    assert.deepEqual(nav.stack, ['/', '/scan'], 'the scan screen, and the try-on running in it, is never removed');
+  });
+}
+
+test('VAL-06: another conversation opened from that list also leads back to the scan', async () => {
+  const nav = createStack('/', '/scan', '/style-chat');
+  await openElise(nav, { handoff: true });
+  deleteConversation(nav);
+  const { list } = await openElise(nav);
+  for (const open of [() => list.props.onSelectSession({ id: 'old' }), () => list.props.onNewSession()]) {
+    open();
+    await settle();
+    assert.equal(nav.stack.length, 4, 'the conversation opens over the list');
+    pressAndroidBack(nav);
+    assert.ok(nav.stack.includes('/scan'));
+  }
+  (await openElise(nav)).pressAndroidBack();
+  assert.deepEqual(nav.stack, ['/', '/scan']);
+});
+
+test('VAL-06: a conversation opened by itself still leaves to Home after it is deleted', async () => {
+  const nav = createStack('/', '/library', '/style-chat');
+  const { list } = await openElise(nav);
+  list.props.onSelectSession({ id: 'old' });
+  deleteConversation(nav);
+  (await openElise(nav)).pressAndroidBack();
+  assert.deepEqual(nav.stack, ['/']);
 });

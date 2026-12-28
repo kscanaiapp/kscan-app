@@ -428,7 +428,9 @@ export default function StyleChatSessionScreen() {
               void removeEliseVtoOfferBindingsForSession(sessionId);
               clearVisualContext();
               clearDraftAttachments(sessionId, { actorKey });
-              router.replace('/style-chat');
+              // The list has to know too, or Back from it goes Home and closes the
+              // scan result (and a try-on running in it) this was opened from.
+              router.replace(returnToOrigin === '1' ? '/style-chat?returnToOrigin=1' : '/style-chat');
             } catch (err: unknown) {
               console.error('Delete StyleChat session failed', err);
               setIsDeleting(false);
