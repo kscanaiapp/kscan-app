@@ -12,7 +12,7 @@ import { InlineNotice } from '../luxury/InlineNotice';
 import { canWatchPurchaseOption } from './types';
 import type { PurchaseOption, WatchCandidate } from './types';
 import { selectCommerceDestination } from '../../services/commerceDestination';
-import { openExternalUrl } from '../../services/openExternalUrl';
+import { openExternalUrlFromScan } from '../../services/openExternalUrl';
 // DEF-WL-07: the EXISTING Watch creation flow, reused rather than reimplemented.
 // ProductShelf keeps owning the modal and the createWatch call; this surface
 // only decides which rows may open it.
@@ -188,7 +188,7 @@ export function PurchaseOptionsPanel({
                   ) : null}
                   {destination ? (
                     <TouchableOpacity
-                      onPress={() => void openExternalUrl(destination)}
+                      onPress={() => void openExternalUrlFromScan(destination)}
                       activeOpacity={0.78}
                       accessibilityRole="link"
                       accessibilityLabel={`View options for ${option.title ?? option.retailer}`}
@@ -267,7 +267,7 @@ export function PurchaseOptionsPanel({
                       origin="scan_result"
                       surface="scan_result"
                       firstUseEducation
-                      onShop={destination ? () => void openExternalUrl(destination) : undefined}
+                      onShop={destination ? () => void openExternalUrlFromScan(destination) : undefined}
                       onWatch={watchlistAvailable && canWatch
                         ? () => setWatchCandidate(option.watchCandidate ?? null)
                         : undefined}

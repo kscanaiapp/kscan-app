@@ -35,11 +35,13 @@ function readSource(relativePath) {
 /** Loads a TS module with `react-native` replaced by a recording double. */
 function loadOpener() {
   const opened = [];
+  const alerts = [];
   let throwOnOpen = false;
 
   const requireFn = (id) => {
     if (id === 'react-native') {
       return {
+        Alert: { alert: (...args) => alerts.push(args) },
         Linking: {
           openURL: async (url) => {
             opened.push(url);
@@ -58,7 +60,7 @@ function loadOpener() {
   const exports = loadPlain('services/openExternalUrl.ts', requireFn);
   return {
     openExternalUrl: exports.openExternalUrl,
-    opened,
+    opened, alerts, openScan: exports.openExternalUrlFromScan,
     setThrowOnOpen: (value) => {
       throwOnOpen = value;
     },
@@ -168,4 +170,18 @@ test('GP-001: the guard itself is the only commerce surface calling Linking.open
   const source = readSource('services/openExternalUrl.ts');
   assert.match(source, /isSafeCommerceUrl/);
   assert.match(source, /Linking\.openURL/);
+});
+
+test('Scanner explains rejected and failed opens without retrying or disclosing the URL', async () => {
+  const { openScan, opened, alerts, setThrowOnOpen } = loadOpener();
+  const url = 'https://www.google.com/shopping/product/123';
+  await openScan(url);
+  assert.deepEqual(opened, [url]);
+  assert.equal(alerts.length, 0);
+  await openScan('file:///private');
+  assert.deepEqual(opened, [url]);
+  setThrowOnOpen(true);
+  await openScan(url);
+  assert.deepEqual(opened, [url, url]);
+  assert.deepEqual(alerts, Array(2).fill(['Could not open link', 'Try again or choose another shopping result.']));
 });
