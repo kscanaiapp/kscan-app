@@ -66,6 +66,7 @@ import {
   loadVtoConsent,
   VTO_CONSENT_COPY,
 } from '../../services/vto/vtoConsent';
+import { VtoReportResult } from './VtoReportResult';
 import { VtoSaveToDressingRoom } from './VtoSaveToDressingRoom';
 import { VtoSilhouetteGuide } from './VtoSilhouetteGuide';
 import { VtoConsentStep } from './VtoConsentStep';
@@ -715,6 +716,11 @@ export function VirtualTryOnSheet({
 
             {resultOnScreen && displayUri ? (
               <View style={styles.resultBlock}>
+                {/* Above the picture on purpose (VAL-11): the picture is taller than
+                    the visible area, so a label under it was cut off. */}
+                <Text style={styles.aiLabel} testID="vto-ai-label">
+                  AI VISUALIZATION — NOT A PHOTO, AND NOT A FIT PREDICTION
+                </Text>
                 <Image
                   source={{ uri: displayUri }}
                   style={styles.resultImage}
@@ -728,9 +734,6 @@ export function VirtualTryOnSheet({
                   }
                   testID="vto-result-image"
                 />
-                <Text style={styles.aiLabel}>
-                  AI VISUALIZATION — NOT A PHOTO, AND NOT A FIT PREDICTION
-                </Text>
                 {vto.result?.reviewed && <Text style={styles.disclaimer}>
                   Check colors, details and the pieces you wanted to keep. Change your selection if needed.
                 </Text>}
@@ -770,6 +773,7 @@ export function VirtualTryOnSheet({
                   origin={origin}
                   onLeaveForDressingRoom={handleClose}
                 />
+                <VtoReportResult requestId={vto.result?.requestId ?? null} />
                 {comparisonAvailable ? (
                   <Pressable
                     onPress={handleToggleCompare}
@@ -1151,7 +1155,7 @@ const styles = StyleSheet.create({
   },
   aiLabel: {
     ...LUXURY.typography.caption,
-    marginTop: SPACING.sm,
+    marginBottom: SPACING.sm,
     textAlign: 'center',
   },
   disclaimer: {

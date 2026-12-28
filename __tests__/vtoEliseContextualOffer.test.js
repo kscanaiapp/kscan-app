@@ -350,7 +350,11 @@ function createWorld(o = {}) {
             sourceIndex: 0,
             state,
             ...(groundable
-              ? { identification: { category: input.category ?? candidate.category, subtype: input.subtype ?? null } }
+              ? { identification: {
+                  category: input.category ?? candidate.category,
+                  // A photo filed under the broad group "dress" carries the garment's own name (CX-14).
+                  subtype: input.subtype === undefined ? (candidate.category === 'dress' ? 'slip dress' : null) : input.subtype,
+                } }
               : {}),
           }],
         },
@@ -995,6 +999,17 @@ test('P1-05: a PARTIAL identification with a canonical category is offerable -- 
   const empty = createWorld();
   const unknown = empty.addCandidate({ category: 'garment' });
   assert.equal(await empty.prepare([empty.draft(unknown, { itemState: 'partial', category: '', subtype: '' })]), null);
+});
+
+test('CX-14 a photo filed under "dress" is offered only when it is named as one', async () => {
+  for (const [subtype, offered] of [
+    ['denim skirt', false], ['skirt suit', false], ['midi', false], [null, false], ['wrap dress', true], ['jumpsuit', true],
+  ]) {
+    const world = createWorld();
+    const candidate = world.addCandidate({ category: 'dress' });
+    const block = await world.prepare([world.draft(candidate, { subtype })]);
+    assert.equal(block !== null, offered, String(subtype));
+  }
 });
 
 test('offerability is about the GARMENT: it never asks about K+, and every other gap means no offer', async () => {

@@ -90,6 +90,57 @@ export function toCanonicalVtoCategory(input: string | null | undefined): string
   return lower;
 }
 
+/** Garment words that mean a one-piece, including compounds such as "shirtdress". */
+const VTO_ONE_PIECE_PATTERN =
+  /(?:dress|gown|frock)(?:es|s)?\b|\b(?:jumpsuits?|playsuits?|rompers?|catsuits?|unitards?|overalls|dungarees|kaftans?|caftans?|abayas?|cheongsams?|qipaos?|saris?|sarees?)\b/;
+
+export interface VtoNamedGarment {
+  subtype?: unknown;
+  clothingType?: unknown;
+  category?: unknown;
+  title?: unknown;
+}
+
+/** What one label says the garment is: a dress, a skirt, something else, or nothing. */
+function namedVtoRole(value: unknown): 'dress' | 'skirt' | 'other' | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const canonical = toCanonicalVtoCategory(value);
+  if (canonical === 'dress' || canonical === 'skirt') return canonical;
+  if (CANONICAL_PATTERNS.some(({ token }) => token === canonical)) return 'other';
+  if (VTO_SKIRT_PATTERN.test(canonical) || /\bbottoms?\b/.test(canonical)) return 'other';
+  return VTO_ONE_PIECE_PATTERN.test(canonical) ? 'dress' : null;
+}
+
+/**
+ * The try-on category of a garment described by several labels (CX-14).
+ *
+ * Scanner and Closet file skirts under the broad group "dress". The group alone
+ * therefore cannot say that a garment is worn as a full dress, and a skirt
+ * generated as one is a wrong, billable result. When the labels together read as
+ * a dress, the most specific label that names a garment decides instead.
+ *
+ * Returns '' (no try-on) when nothing names the garment, or when its name and
+ * its group disagree. Every other category is returned exactly as before.
+ * The server (supabase/functions/vto-generate/vtoEligibility.ts) applies the same rule.
+ */
+export function resolveNamedVtoCategory(garment: VtoNamedGarment): string {
+  const joined = [garment.subtype, garment.clothingType, garment.category]
+    .filter((v): v is string => typeof v === 'string' && !!v.trim()).join(' ');
+  if (toCanonicalVtoCategory(joined) !== 'dress') return joined;
+
+  const group = typeof garment.category === 'string' ? garment.category.toLowerCase().trim() : '';
+  const groupRole = namedVtoRole(group);
+  // The customer or the scanner filed it as something other than a dress.
+  if (groupRole === 'other' || groupRole === 'skirt') return '';
+  // "Maxi dress" names a garment; "dress" and "Skirts & Dresses" are only groups.
+  const groupIsName = !/^(?:dress|dresses)$/.test(group) && !VTO_SKIRT_PATTERN.test(group);
+  for (const label of [garment.subtype, garment.clothingType, groupIsName ? garment.category : null, garment.title]) {
+    const role = namedVtoRole(label);
+    if (role) return role === 'other' ? '' : role;
+  }
+  return '';
+}
+
 /** Which body region a canonical garment token occupies, or null if the token
  *  is not a wearable garment VTO can visualize (footwear, bags, accessories). */
 const SLOT_BY_CANONICAL: Readonly<Record<string, VtoGarmentSlot>> = {
