@@ -34,6 +34,7 @@ on:
         type: choice
         options:
           - contract
+          - staging-readiness
           - staging-dryrun
           - staging-full-certification
           - cleanup
@@ -72,6 +73,28 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  staging-readiness:
+    name: Read Staging VTO and receipt gates without media
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'staging-readiness'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "20"
+      - run: node --test __tests__/act01HostedGates.test.js
+      - run: node scripts/vto-e2e/read-gates.mjs
+        env:
+          SUPABASE_STAGING_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+          SUPABASE_STAGING_URL: ${{ vars.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+          STAGING_SYNTHETIC_ACTIVE_EMAIL: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_EMAIL }}
+          STAGING_SYNTHETIC_ACTIVE_PASSWORD: ${{ secrets.STAGING_SYNTHETIC_ACTIVE_PASSWORD }}
+
   # No live staging mutation. Runs on every push/PR, and on a manual dispatch
   # with mode=contract (the default).
   contract:
