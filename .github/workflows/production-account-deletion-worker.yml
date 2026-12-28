@@ -146,6 +146,12 @@ jobs:
             exit 1
           fi
 
+          # The worker honours a dry-run request even if the database flags allow
+          # live mode, so a dry_run dispatch cannot purge (DEL-DRY-01). Live mode
+          # is never requested here; it stays with the database flags.
+          REQUEST_BODY='{}'
+          if [ "${DRY_RUN_REQUESTED}" = "true" ]; then REQUEST_BODY='{"dry_run":true}'; fi
+
           umask 077
           HDR="$(mktemp)"
           trap 'rm -f "${HDR}"' EXIT
@@ -160,7 +166,7 @@ jobs:
             --request POST \
             --header @"${HDR}" \
             --header 'Content-Type: application/json' \
-            --data '{}' \
+            --data "${REQUEST_BODY}" \
             "https://${PRODUCTION_REF}.supabase.co/functions/v1/${FUNCTION_SLUG}")" || {
               echo "::error::Worker invocation failed at the transport layer."
               exit 1

@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-27T03:37:05.869Z",
-    "generatedFromGitSha": "5db2e108770124a49d05f8d8b0fb393d3fdca1e7"
+    "generatedAtUtc": "2026-12-28T00:15:47.628Z",
+    "generatedFromGitSha": "22f7961b96581348e76a877435fc6f0309891e83"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -2773,9 +2773,9 @@
           "npm:@supabase/supabase-js@2.105.4"
         ],
         "bundleFileCount": 6,
-        "treeFileCount": 7,
-        "bundleHash": "7480aa27a4b7e8f93d1df6f7c06743491100384e5c61c011112606cb9a4a92fa",
-        "treeHash": "5ce063fde4fece0414c8da428808d68f5721217c6672c1d5dd56fb108e273880",
+        "treeFileCount": 8,
+        "bundleHash": "f73c8645d9a31d146979313dc91d57df3108d7c77007a92185f8e071c9529ab7",
+        "treeHash": "dc5887ae8c2350373211124f86cdc344798e06668a86b23e9e4f664d3817005a",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/appleRevocation.ts",
@@ -2803,8 +2803,13 @@
             "bundle": true
           },
           {
+            "path": "supabase/functions/process-account-deletions/dryRunReadOnly.test.ts",
+            "sha256": "1c4359fcde454db93fd69c1776ffdeec5799f3128ae87ba4349c08551d75d2f7",
+            "bundle": false
+          },
+          {
             "path": "supabase/functions/process-account-deletions/index.ts",
-            "sha256": "0bfae8487ef6f0b5363f9a3569f263bb088aea1d77bc6e2dc66e0a4473725c85",
+            "sha256": "599e51f0e3f1027f1f4b47e902bb0fea81b2464890070095d646cd50d835da97",
             "bundle": true
           },
           {
