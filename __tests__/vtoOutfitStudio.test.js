@@ -72,13 +72,27 @@ const INLINE_SKIRT = { ...INLINE_TOP, category: 'pleated skirt', source: { ...IN
 
 // ── Build flag ───────────────────────────────────────────────────────────────
 
-test('build flag: outfit is OFF unless exactly "true", and set in no EAS profile', () => {
+test('build flag: outfit is OFF unless exactly "true", and scoped to Staging certification', () => {
   assert.equal(flags.resolveVtoOutfitEnabled(undefined), false);
   assert.equal(flags.resolveVtoOutfitEnabled('TRUE'), false);
   assert.equal(flags.resolveVtoOutfitEnabled('1'), false);
   assert.equal(flags.resolveVtoOutfitEnabled('true'), true);
   const eas = fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8');
-  assert.ok(!eas.includes('EXPO_PUBLIC_VTO_OUTFIT_ENABLED'), 'no release profile may carry the outfit flag');
+  const profiles = JSON.parse(eas).build;
+  const key = 'EXPO_PUBLIC_VTO_OUTFIT_ENABLED';
+  const target = profiles['staging-certification'];
+  assert.equal(target.extends, 'staging');
+  assert.equal(target.env.EXPO_PUBLIC_VTO_UI_ENABLED, 'true');
+  assert.equal(target.env[key], 'true');
+  const effective = { ...profiles.staging.env, ...target.env };
+  assert.equal(effective.EXPO_PUBLIC_ENVIRONMENT, 'staging');
+  assert.equal(effective.EXPO_PUBLIC_SUPABASE_URL, profiles.staging.env.EXPO_PUBLIC_SUPABASE_URL);
+  assert.notEqual(effective.EXPO_PUBLIC_SUPABASE_URL, profiles.production.env.EXPO_PUBLIC_SUPABASE_URL);
+  for (const [name, profile] of Object.entries(profiles)) {
+    if (name === 'staging-certification') continue;
+    assert.equal(profile.env?.[key], undefined, name);
+    assert.notEqual(profile.extends, 'staging-certification', name);
+  }
 });
 
 test('remote control: outfit is a nested, default-off switch that cannot enable generation', () => {

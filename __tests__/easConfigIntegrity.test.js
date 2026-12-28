@@ -259,7 +259,7 @@ test('staging-certification defines an env, but only the approved matrix overrid
   assert.ok(cert.env && typeof cert.env === 'object', 'staging-certification must define its matrix overrides');
   assert.deepEqual(
     Object.keys(cert.env).sort(),
-    [...CERT_MATRIX_ENABLED, ...CERT_MATRIX_DISABLED, ...CERT_NATIVE_SELECTORS, ...TODAY_HELD].sort(),
+    ['EXPO_PUBLIC_VTO_OUTFIT_ENABLED', ...CERT_MATRIX_ENABLED, ...CERT_MATRIX_DISABLED, ...CERT_NATIVE_SELECTORS, ...TODAY_HELD].sort(),
     'staging-certification env must contain exactly the approved enabled-flag overrides and native selectors, nothing else',
   );
   for (const key of BACKEND_IDENTITY_KEYS) {

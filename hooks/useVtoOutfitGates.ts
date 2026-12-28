@@ -2,7 +2,7 @@
 // Try-On Studio) can ask "is outfit on?" without loading the Closet readers.
 //
 // Closed until the remote row has been read, and closed whenever the build
-// flag (EXPO_PUBLIC_VTO_OUTFIT_ENABLED, set in no EAS profile) is off -- in
+// flag (EXPO_PUBLIC_VTO_OUTFIT_ENABLED, Staging certification only) is off -- in
 // which case the remote row is not even read.
 
 import { useEffect, useState } from 'react';
