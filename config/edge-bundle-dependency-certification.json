@@ -190,9 +190,21 @@
       "npmContent": "@supabase/supabase-js@2.105.4"
     },
     "kickscrew-sneaker-description": {
-      "npmRoots": [],
-      "npmPackages": [],
-      "npmContent": null
+      "npmRoots": [
+        "@supabase/supabase-js@2.105.4"
+      ],
+      "npmPackages": [
+        "@supabase/auth-js@2.105.4",
+        "@supabase/functions-js@2.105.4",
+        "@supabase/phoenix@0.4.5",
+        "@supabase/postgrest-js@2.105.4",
+        "@supabase/realtime-js@2.105.4",
+        "@supabase/storage-js@2.105.4",
+        "@supabase/supabase-js@2.105.4",
+        "iceberg-js@0.8.1",
+        "tslib@2.8.1"
+      ],
+      "npmContent": "@supabase/supabase-js@2.105.4"
     },
     "kplus-activate": {
       "npmRoots": [
@@ -268,9 +280,21 @@
       "npmContent": null
     },
     "nike-shoe-details": {
-      "npmRoots": [],
-      "npmPackages": [],
-      "npmContent": null
+      "npmRoots": [
+        "@supabase/supabase-js@2.105.4"
+      ],
+      "npmPackages": [
+        "@supabase/auth-js@2.105.4",
+        "@supabase/functions-js@2.105.4",
+        "@supabase/phoenix@0.4.5",
+        "@supabase/postgrest-js@2.105.4",
+        "@supabase/realtime-js@2.105.4",
+        "@supabase/storage-js@2.105.4",
+        "@supabase/supabase-js@2.105.4",
+        "iceberg-js@0.8.1",
+        "tslib@2.8.1"
+      ],
+      "npmContent": "@supabase/supabase-js@2.105.4"
     },
     "option-c-confirmation": {
       "npmRoots": [
@@ -590,5 +614,5 @@
       "npmContent": "@supabase/supabase-js@2.105.4"
     }
   },
-  "certifiedFromCandidate": "20037fbef164fa72f6f1cdb46ac0316e98b725e9"
+  "certifiedFromCandidate": "8045898fcdcbb2cf8c91e12ac2233000a75e3cb2"
 }

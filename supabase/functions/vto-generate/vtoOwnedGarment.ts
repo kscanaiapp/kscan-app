@@ -1,4 +1,5 @@
 import { env, isValidUuid, rest } from '../_shared/deletion/common.ts';
+import { resolveNamedVtoCategory } from './vtoEligibility.ts';
 
 export type OwnedVtoGarment = {
   productRef: string; imageUrl: string; category: string;
@@ -36,7 +37,7 @@ export async function resolveOwnedVtoGarment(
   }
   try {
     const response = await (deps.rest ?? rest)(
-      `user_closet_items?select=id,user_id,category,clothing_type,subtype,storage_bucket,storage_path,media_status,deleted_at&id=eq.${itemId}&user_id=eq.${actorId}&deleted_at=is.null&limit=1`,
+      `user_closet_items?select=id,user_id,title,category,clothing_type,subtype,storage_bucket,storage_path,media_status,deleted_at&id=eq.${itemId}&user_id=eq.${actorId}&deleted_at=is.null&limit=1`,
     );
     if (!response.ok) return { ok: false, code: 'provider_unavailable' };
     const rows = await response.json();
@@ -49,8 +50,11 @@ export async function resolveOwnedVtoGarment(
     }
     const imageUrl = await (deps.sign ?? signOwnedMedia)(bucket, path);
     if (!imageUrl) return { ok: false, code: 'invalid_garment_input' };
-    const category = [row.subtype, row.clothing_type, row.category]
-      .filter(v => typeof v === 'string' && v.trim()).join(' ');
+    // '' when the stored garment cannot be told apart (CX-14): eligibility then
+    // refuses it before any allowance, reservation or provider work.
+    const category = resolveNamedVtoCategory({
+      subtype: row.subtype, clothingType: row.clothing_type, category: row.category, title: row.title,
+    });
     return { ok: true, garment: {
       productRef: `closet_item:${itemId}`, imageUrl, category, mediaIdentity: `${bucket}/${path}`,
       source: { type: 'closet_item', closetItemId: itemId },
