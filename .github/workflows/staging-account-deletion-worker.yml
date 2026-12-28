@@ -1,0 +1,87 @@
+# ACT-01 manual verification on backend authority. No schedule or live mode.
+# Only dispatch after verifying DEL-DRY-01 in the deployed Staging bundle.
+name: Staging Account Deletion Worker
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Reason for read-only verification
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # The worker claims rows with a lease, so a concurrent run is safe by design.
+  # Serialising anyway keeps the audit trail one-run-at-a-time and avoids two
+  # runs racing for the same small candidate set.
+  group: staging-account-deletion-worker
+  cancel-in-progress: false
+
+jobs:
+  invoke-worker:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/b42-act01-staging-deletion-check'
+    name: Verify Staging deletion dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      # Literals, not inputs. See header.
+      STAGING_REF: yzqjvdfgefveprobvvyw
+      PRODUCTION_REF: wyyuqfdxucjksghsmhry
+      FUNCTION_SLUG: process-account-deletions
+    steps:
+      - name: Assert staging authority and refuse production
+        run: |
+          set -euo pipefail
+          if [ "${STAGING_REF}" = "${PRODUCTION_REF}" ]; then
+            echo "::error::Target ref equals the production ref. Refusing."
+            exit 1
+          fi
+          case "${STAGING_REF}" in
+            yzqjvdfgefveprobvvyw) : ;;
+            *) echo "::error::Unrecognised target project ref. Refusing."; exit 1 ;;
+          esac
+          echo "Target project: ${STAGING_REF} (staging)"
+          echo "Function: ${FUNCTION_SLUG}"
+
+      - name: Invoke worker
+        id: invoke
+        env:
+          WORKER_SECRET: ${{ secrets.ACCOUNT_DELETION_WORKER_SECRET }}
+        run: |
+          set -euo pipefail
+
+          # FAIL CLOSED: an absent secret must stop the run, never fall through
+          # to an unauthenticated call that a 401 would make look like a code
+          # regression.
+          if [ -z "${WORKER_SECRET:-}" ]; then
+            echo "::error::ACCOUNT_DELETION_WORKER_SECRET is not set in the staging environment. Refusing to invoke."
+            exit 1
+          fi
+
+          umask 077
+          HDR="$(mktemp)"
+          trap 'rm -f "${HDR}" response.json' EXIT
+          # The secret reaches curl through @file so it never appears in a
+          # process listing or in the workflow log.
+          printf 'x-deletion-worker-secret: %s\n' "${WORKER_SECRET}" > "${HDR}"
+
+          HTTP_CODE="$(curl --silent --show-error \
+            --output response.json \
+            --write-out '%{http_code}' \
+            --max-time 300 \
+            --request POST \
+            --header @"${HDR}" \
+            --header 'Content-Type: application/json' \
+            --data '{"dry_run":true}' \
+            "https://${STAGING_REF}.supabase.co/functions/v1/${FUNCTION_SLUG}")" || {
+              echo "::error::Worker invocation failed at the transport layer."
+              exit 1
+            }
+
+
+          test "${HTTP_CODE}" = '200'
+          jq -e '.mode == "dry_run" and .dryRun == true and (.summary | type == "object")' response.json > /dev/null
+          echo "Staging confirmed read-only mode. Response contents withheld." >> "$GITHUB_STEP_SUMMARY"
