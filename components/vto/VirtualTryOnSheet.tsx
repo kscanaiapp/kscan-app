@@ -992,6 +992,11 @@ export function VirtualTryOnSheet({
                   />
                 ) : null}
                 {vto.status !== 'failed' || vtoFailureOffersRetry(vto.failure) ? (
+                  <Text style={styles.privacyNote} testID="vto-whole-photo-notice">
+                    Try-on uses the whole garment picture. Other pieces in it may appear in your result.
+                  </Text>
+                ) : null}
+                {vto.status !== 'failed' || vtoFailureOffersRetry(vto.failure) ? (
                   <PrimaryButton
                     title={vto.status === 'failed' ? 'Try again' : 'Try it on'}
                     onPress={vto.status === 'failed' ? requestRetry : requestGenerate}
