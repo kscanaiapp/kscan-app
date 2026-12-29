@@ -82,7 +82,7 @@ function createStore(actorRequest) {
     batchQueueLockRef: { current: false },
     batchActorRequestRef: { current: actorRequest },
     batchSavedIdsRef: { current: {} },
-    batchSavingItemIdsRef: { current: new Set() },
+    batchSavingItemIdsRef: { current: new Map() },
     batchGroupIdRef: { current: 'multi-test-1' },
     batchSessionKeyRef: { current: null },
     batchCommerceFlightsRef: { current: new Map() },
@@ -683,6 +683,7 @@ function runEliseHandoff(store, m, itemIndex, { actorCurrent = true } = {}) {
     activeResultImageUri: item.sourceImageUri,
     displayAnalysis: item.analysis,
     setStyleChatHandoffContext: (context) => handoffs.push(context),
+    scanGarmentDetails: () => [], // covered by scannerEliseContinuity.test.js
     router: { push: (route) => pushed.push(route) },
   }, ['askElise']);
   askElise();

@@ -51,7 +51,11 @@ export type StyleChatHandoffContext = {
   identificationV2?: unknown;
 };
 
+/** An unclaimed handoff goes stale after this long, like a pending scan conversation below. */
+const HANDOFF_LIFETIME_MS = 120_000;
+
 let currentHandoff: StyleChatHandoffContext | null = null;
+let handoffExpiresAt = 0;
 
 /**
  * Set a one-time handoff context for StyleChat.
@@ -59,12 +63,14 @@ let currentHandoff: StyleChatHandoffContext | null = null;
  */
 export function setStyleChatHandoffContext(context: StyleChatHandoffContext): void {
   currentHandoff = context;
+  handoffExpiresAt = Date.now() + HANDOFF_LIFETIME_MS;
 }
 
 /**
  * Get the current handoff context, if any.
  */
 export function getStyleChatHandoffContext(): StyleChatHandoffContext | null {
+  if (currentHandoff && Date.now() >= handoffExpiresAt) currentHandoff = null;
   return currentHandoff;
 }
 
@@ -82,7 +88,7 @@ let pendingScan: {ticket:object; actor:string; expires:number; session?:string;
 export function prepareScanConversation(input:{actor:string; context:StyleChatHandoffContext; text:string}) {
   if (!input.actor || !input.text) return false;
   currentHandoff = null;
-  pendingScan = {...input, ticket:{}, text:input.text.slice(0,500), expires:Date.now()+120000};
+  pendingScan = {...input, ticket:{}, text:input.text.slice(0,500), expires:Date.now()+HANDOFF_LIFETIME_MS};
   return true;
 }
 export function scanConversationTicket(actor:string) {

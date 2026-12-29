@@ -17,7 +17,7 @@ function harness(save = async (input) => ({ id: input.analysis.multiScan.itemId 
   }));
   const context = {
     useCallback: (callback) => callback,
-    savedBatchScanIds: {}, batchSavingItemIdsRef: { current: new Set() },
+    savedBatchScanIds: {}, batchSavingItemIdsRef: { current: new Map() },
     batchSavedIdsRef: { current: {} }, batchGenerationRef: { current: 1 },
     batchGroupIdRef: { current: 'batch-group' }, batchActorRequestRef: { current: actorRequest },
     isActorRequestCurrent: (request) => current && request === actorRequest,
@@ -56,10 +56,11 @@ test('saving twice while media persistence is pending spends only one write', as
   const pending = new Promise((resolve) => { done = resolve; });
   const h = harness(async () => pending);
   const first = h.persist(h.items[0]);
-  assert.equal(await h.persist(h.items[0]), null);
+  const second = h.persist(h.items[0]);
   assert.equal(h.calls.length, 1);
   done({ id: 'saved-first' });
-  await first;
+  assert.equal(await first, 'saved-first');
+  assert.equal(await second, 'saved-first');
 });
 
 test('actor switch in Save All prevents the remaining item and rejects the late saved ID', async () => {

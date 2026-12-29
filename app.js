@@ -48,6 +48,7 @@ import { readScannerMediaChoices } from './services/scannerMediaChoices';
 import { resolveSavedScanDestination } from './services/savedScanDestination';
 import { hasUsableAnalyzedItem } from './services/failedScanActions';
 import { setStyleChatHandoffContext } from './services/style-chat/styleChatHandoffContext';
+import { scanGarmentDetails, scanPatternDetail } from './services/style-chat/scanGarmentDetails';
 import { AnalysisCard } from './components/AnalysisCard';
 import { ScanResultV2 } from './components/scan-results/ScanResultV2';
 import { AddScanToClosetButton } from './components/scan-results/AddScanToClosetButton';
@@ -411,7 +412,7 @@ export default function App() {
   const batchSessionKeyRef = useRef(null);
   const batchGroupIdRef = useRef(null);
   const batchGenerationRef = useRef(0);
-  const batchSavingItemIdsRef = useRef(new Set());
+  const batchSavingItemIdsRef = useRef(new Map());
   const batchActorRequestRef = useRef(null);
   const batchQueueLockRef = useRef(false);
   const batchSavedIdsRef = useRef({});
@@ -482,8 +483,11 @@ export default function App() {
   const params = useLocalSearchParams();
   const returnToSessionId = params?.returnToSessionId ? String(params.returnToSessionId) : null;
   const visualContextIntentId = params?.visualContextIntentId ? String(params.visualContextIntentId) : null;
-  const isReturningToElise = Boolean(returnToSessionId);
-  const eligibleBatchSession = trueMultiPhotoSession && !isReturningToElise;
+  // A photo with several garments stays on the picker until one is chosen; only then
+  // does the scan go back to the conversation that asked for it.
+  const isReturningToElise = Boolean(returnToSessionId) &&
+    !(analysis?.confirmationCandidates?.length > 1 && !analysis.selectedItemResult);
+  const eligibleBatchSession = trueMultiPhotoSession && !returnToSessionId;
 
   // A source/candidate identity change is a genuinely new batch. Reset only on
   // that boundary (or when leaving the batch path), never because commerce or
@@ -765,14 +769,13 @@ export default function App() {
     const actorRequest = item.actorRequest;
     if (!isActorRequestCurrent(actorRequest)) return null;
     if (batchSavedIdsRef.current[item.id]) return batchSavedIdsRef.current[item.id];
-    if (batchSavingItemIdsRef.current.has(item.id)) return null;
+    if (batchSavingItemIdsRef.current.has(item.id)) return batchSavingItemIdsRef.current.get(item.id);
 
-    batchSavingItemIdsRef.current.add(item.id);
     const generation = batchGenerationRef.current;
     const groupId = batchGroupIdRef.current
       ?? `multi-${Date.now().toString(36)}-${generation}`;
     batchGroupIdRef.current = groupId;
-    try {
+    const write = async () => {
       const saved = await saveScan({
         photoUri: item.sourceImageUri,
         analysis: {
@@ -808,11 +811,17 @@ export default function App() {
         setBatchQueueNotice('This item could not be saved. Please try again.');
       }
       return null;
-    } catch {
+    };
+    // Closet may join an automatic save. Both callers need the same saved ID.
+    const pending = write().catch(() => {
       if (generation === batchGenerationRef.current && isActorRequestCurrent(actorRequest)) {
         setBatchQueueNotice('This item could not be saved. Please try again.');
       }
       return null;
+    });
+    batchSavingItemIdsRef.current.set(item.id, pending);
+    try {
+      return await pending;
     } finally {
       if (generation === batchGenerationRef.current) batchSavingItemIdsRef.current.delete(item.id);
     }
@@ -1121,7 +1130,7 @@ export default function App() {
   // visual context to the originating session once analysis completes.
   const hasReturnedRef = useRef(false);
   useEffect(() => {
-    if (status !== 'result' || !returnToSessionId || !analysis || hasReturnedRef.current) return;
+    if (status !== 'result' || !isReturningToElise || !returnToSessionId || !analysis || hasReturnedRef.current) return;
     hasReturnedRef.current = true;
 
     void (async () => {
@@ -1172,7 +1181,10 @@ export default function App() {
         colors: meta.color ? meta.color.split(', ').map((s) => s.trim()).filter(Boolean) : undefined,
         materials: meta.material || meta.materialEstimate ? [meta.material || meta.materialEstimate] : undefined,
         silhouette: meta.silhouette || null,
-        styleAttributes: meta.styleTags || meta.styleDescriptors || undefined,
+        styleAttributes: [
+          ...scanPatternDetail(meta),
+          ...(meta.styleTags || meta.styleDescriptors || []),
+        ],
         brand: meta.brand || null,
         confidence: typeof meta.confidenceScore === 'number' ? meta.confidenceScore : undefined,
         ...(scannerIdentificationV2
@@ -1186,7 +1198,7 @@ export default function App() {
 
       router.replace(`/style-chat/${returnToSessionId}`);
     })();
-  }, [status, analysis, returnToSessionId, visualContextIntentId, photo?.source, router]);
+  }, [status, analysis, isReturningToElise, returnToSessionId, visualContextIntentId, photo?.source, router]);
 
   // Android hardware back button — handle non-modal screens where React
   // Native's default behavior would exit the app instead of resetting state.
@@ -1929,7 +1941,10 @@ export default function App() {
                 color: meta.color || null,
                 silhouette: meta.silhouette || null,
                 material: meta.material || null,
-                descriptors: Array.isArray(meta.styleTags) ? meta.styleTags : undefined,
+                descriptors: [
+                  ...scanGarmentDetails(meta),
+                  ...(Array.isArray(meta.styleTags) ? meta.styleTags : []),
+                ],
                 analysisText: displayAnalysis?.result || null,
                 createdAt: new Date().toISOString(),
               });
