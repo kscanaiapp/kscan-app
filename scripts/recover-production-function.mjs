@@ -6,14 +6,18 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { managedRecoveryStore, unpackRecovery } from './lib/production-recovery.mjs';
-import { assertProductionTarget } from './lib/production-helpers.mjs';
+import { assertProductionTarget, PRODUCTION_PROJECT_REF } from './lib/production-helpers.mjs';
+import { restoreExactArtifact } from './lib/certified-artifact.mjs';
 import { ensureArtifactsDir, writeJsonArtifact } from './lib/staging-helpers.mjs';
 
-export async function recover(reference, { store, destination, rollback } = {}) {
+export async function recover(reference, { store, destination, rollback, restoreExact } = {}) {
   const bytes = await store.download(reference);
   const recovered = unpackRecovery(bytes, destination, reference);
-  await rollback(recovered.manifestPath);
-  return { ok: true, restored: true, source_commit: reference.source_commit };
+  // The saved serving bytes go back as they were. Packages from before they were kept, and an
+  // upload the platform does not confirm, still have the captured source, which is built again.
+  const exact = Boolean(recovered.exact && restoreExact && await restoreExact(recovered.exact));
+  if (!exact) await rollback(recovered.manifestPath);
+  return { ok: true, restored: true, method: exact ? 'exact_prior_artifact' : 'captured_source', source_commit: reference.source_commit };
 }
 
 async function main() {
@@ -29,6 +33,7 @@ async function main() {
   try {
     const result = await recover(reference, {
       store, destination,
+      restoreExact: (exact) => restoreExactArtifact({ projectRef: PRODUCTION_PROJECT_REF, token: process.env.SUPABASE_ACCESS_TOKEN, ...exact }),
       rollback: (manifestPath) => execFileSync(process.execPath,
         [path.join('scripts', 'rollback-production-function.mjs'), '--manifest', manifestPath],
         { encoding: 'utf8', env: process.env, stdio: 'inherit' }),

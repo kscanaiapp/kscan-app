@@ -84,6 +84,11 @@ verify_jwt = true
 [functions.search-vinted-secondhand]
 verify_jwt = true
 
+# Public by design: a shallow Staging probe that returns no private data. This states the
+# setting it has always been deployed with, so a deploy cannot fall back to the default.
+[functions.staging-health]
+verify_jwt = false
+
 [functions.tryon-clothes-pro]
 verify_jwt = true
 

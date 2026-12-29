@@ -120,9 +120,22 @@ export async function uploadArtifact({ projectRef, token, functionName, body, ez
   if (response.status !== (exists ? 200 : 201)) throw new Error(`Artifact upload answered ${response.status}`);
 }
 
+/** Puts exact bytes back. True only when the platform then reports those bytes and settings as active. */
+export async function restoreExactArtifact({ fetchImpl = fetch, ...artifact }) {
+  const { projectRef, token, functionName, ezbrSha256, verifyJwt, entrypointPath, importMapPath } = artifact;
+  try { await uploadArtifact({ ...artifact, exists: true, fetchImpl }); } catch { /* The platform's record decides. */ }
+  try {
+    const response = await fetchImpl(endpoint(projectRef, ''), {
+      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+    const live = response.status === 200 && (await response.json()).find((row) => row.slug === functionName);
+    return Boolean(live) && live.status === 'ACTIVE' && live.ezbr_sha256 === ezbrSha256 && live.verify_jwt === verifyJwt &&
+      live.entrypoint_path === entrypointPath && (live.import_map_path ?? null) === (importMapPath ?? null);
+  } catch { return false; }
+}
+
 /**
  * The bytes serving now, for an exact restore. Null unless they hash to the digest the
- * platform reports, in which case the captured source remains the way back.
+ * platform reports: a digest alone cannot be put back.
  */
 export async function fetchServedArtifact({ projectRef, token, functionName, ezbrSha256, fetchImpl = fetch }) {
   if (!SLUG.test(functionName || '') || !SHA256.test(ezbrSha256 || '')) return null;

@@ -46,12 +46,13 @@ try {
     assert.equal(init.method, 'PATCH');
     const restoring = Buffer.compare(init.body, priorBody) === 0 && events.includes('upload');
     events.push(restoring ? 'restore' : 'upload');
+    if (mode === 'restore-refused' && restoring) return new Response('{}', { status: 500 });
     if (mode === 'stale-candidate' && !restoring) return new Response('{}');
     if (mode === 'unknown-outcome' && !restoring) { serving = init.body; live = { ...live, version: 173, ezbr_sha256: sha(init.body) }; throw new Error('socket'); }
     const unchanged = sha(init.body) === live.ezbr_sha256;
     serving = init.body;
     live = { ...live, version: unchanged ? live.version : live.version + 1, verify_jwt: searchParams.get('verify_jwt') === 'true',
-      ezbr_sha256: !restoring && ['artifact-mismatch', 'recapture'].includes(mode) ? 'e'.repeat(64) : sha(init.body) };
+      ezbr_sha256: !restoring && ['artifact-mismatch', 'restore-refused'].includes(mode) ? 'e'.repeat(64) : sha(init.body) };
     return new Response('{}');
   };
   const makeCapture = (dir, files, live) => {
@@ -124,12 +125,15 @@ try {
     assert.match(error || '', mode === 'missing-digest' ? /EXPECTED_EZBR_SHA256/ : /Candidate refused before any Production call/);
     assert.equal(rollbacks, 0); assert.equal(calls.length + events.length, 0, 'refused before any Production call');
     assert.equal(records.length, 0); assert.equal(live.version, 172);
-  } else if (['stale-candidate', 'artifact-mismatch', 'recapture', 'unknown-outcome'].includes(mode)) {
+  } else if (mode === 'recapture') {
+    assert.match(error || '', /exact serving bytes .* could not be read; replacement refused/);
+    assert.equal(uploads + rollbacks, 0); assert.equal(live.version, 172); assert.equal(records.length, 0);
+  } else if (['stale-candidate', 'artifact-mismatch', 'restore-refused', 'unknown-outcome'].includes(mode)) {
     assert.match(error || '', /original bundle restored/);
     assert.equal(uploads, 1, 'an unclear upload is never repeated');
-    // The exact serving bytes go back; only when they could not be held is captured source used.
-    const exact = mode !== 'recapture';
-    assert.equal(events.includes('restore'), exact); assert.equal(rollbacks, exact ? 0 : 1);
+    // The exact serving bytes go back; captured source is used only when the platform refuses them.
+    const exact = mode !== 'restore-refused';
+    assert.equal(events.includes('restore'), true); assert.equal(rollbacks, exact ? 0 : 1);
     if (exact) assert.deepEqual([live.ezbr_sha256, live.verify_jwt, sha(serving)], [prior.ezbr_sha256, false, prior.ezbr_sha256]);
     const failure = records.find(({ obj }) => obj.rollback_required)?.obj;
     assert.equal(failure.ok, false); assert.equal(failure.rollback_succeeded, true);

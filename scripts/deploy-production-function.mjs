@@ -234,9 +234,10 @@ async function main() {
   const upload = (options) => uploadArtifact({ projectRef: PRODUCTION_PROJECT_REF,
     token: process.env.SUPABASE_ACCESS_TOKEN, functionName: fnName, ...options });
   // Rebuilding captured source only matches on the host that built it, so keep the
-  // serving bytes themselves. When they cannot be read exactly, the capture still applies.
+  // serving bytes themselves. Without them there is no exact way back, so nothing is replaced.
   const priorBody = prior ? await fetchServedArtifact({ projectRef: PRODUCTION_PROJECT_REF,
     token: process.env.SUPABASE_ACCESS_TOKEN, functionName: fnName, ezbrSha256: priorBundleHash }) : null;
+  if (prior && !priorBody) fail(`The exact serving bytes of ${fnName} could not be read; replacement refused`);
 
   console.log(JSON.stringify({
     phase: 'deploy',
@@ -263,7 +264,8 @@ async function main() {
   const run = process.env.GITHUB_RUN_ID;
   const attempt = process.env.GITHUB_RUN_ATTEMPT;
   if (!/^[0-9]+$/.test(run || '') || !/^[0-9]+$/.test(attempt || '')) fail('Governed run identity required for private recovery');
-  const bytes = packRecovery(priorManifest, capturePath);
+  const bytes = packRecovery(priorManifest, capturePath, prior ? { body: priorBody, verify_jwt: prior.verify_jwt,
+    entrypoint_path: prior.entrypoint_path, import_map_path: prior.import_map_path } : null);
   const reference = { bucket: RECOVERY_BUCKET, object: `controlled/${run}-${attempt}/${commit}.json`,
     sha256: recoveryHash(bytes), function_name: fnName, source_commit: commit, target: PRODUCTION_PROJECT_REF };
   const store = await managedRecoveryStore({ token: process.env.SUPABASE_ACCESS_TOKEN,
