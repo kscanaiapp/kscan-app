@@ -40,6 +40,7 @@ import { STYLECHAT_ATTACHMENT_CONTRACT_VERSION } from '../../types/styleChatAtta
 import { useFeatureFreeze } from '../../hooks/useFeatureFreeze';
 import { deleteLook, getLookDetail, updateLook } from '../../services/styleObjects';
 import { AskMyRoomModal } from '../../components/looks/AskMyRoomModal';
+import { ReportOutfitReason } from '../../components/stylist/ReportOutfitReason';
 import type { Look, LookItem } from '../../types/styleObjects';
 
 const OCCASION_LABELS: Record<string, string> = {
@@ -242,6 +243,7 @@ function LookDetailContent() {
               <View style={styles.whyCard}>
                 <Text style={styles.whyLabel}>WHY IT WORKS</Text>
                 <Text style={styles.whyText}>{look.explanation}</Text>
+                <ReportOutfitReason targetId={`look:${look.id}`} />
               </View>
             ) : null}
             <SecondaryButton

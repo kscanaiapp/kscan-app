@@ -147,3 +147,26 @@ test('GP-002: the AI surfaces excluded above still render no provider prose', ()
     'the greeting must not call a model provider',
   );
 });
+
+test('ST-12: every screen that shows the Stylist model reason for an outfit can report it', () => {
+  // style-outfit-generate writes this sentence with a model. It is shown on the
+  // suggestion, stored on the saved Look, and copied into a room outfit vote.
+  const surfaces = [
+    ['app/stylist/index.tsx', '{suggestion.reason}', 'targetId={`stylist_outfit:${suggestion.suggestionId}`}'],
+    ['app/looks/[id].tsx', '{look.explanation}', 'targetId={`look:${look.id}`}'],
+    ['components/dressing-rooms/OutfitDecisionSection.tsx', '{option.explanation}', 'targetId={`outfit_decision_option:${option.id}`}'],
+  ];
+  for (const [file, prose, target] of surfaces) {
+    const code = readCode(file);
+    const proseAt = code.indexOf(prose);
+    const controlAt = code.indexOf('<ReportOutfitReason', proseAt);
+    assert.ok(proseAt > -1, `${file} still renders the model reason`);
+    assert.ok(controlAt > proseAt && controlAt - proseAt < 200, `${file}: the control must sit directly under the reason`);
+    assert.ok(code.slice(controlAt, controlAt + 200).includes(target), `${file}: the report must name what was reported`);
+  }
+  // 'StyleChat' is the feature the content_reports CHECK already admits for Elise text.
+  assert.match(
+    readCode('components/stylist/ReportOutfitReason.tsx'),
+    /openAiOutputReport\(\{ feature: 'StyleChat', itemId: targetId \}\)/,
+  );
+});

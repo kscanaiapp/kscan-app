@@ -30,6 +30,7 @@ function harness(route, httpLimit) {
     '../../components/FeatureFreezeFallback': { FeatureFreezeFallback: 'Fallback' },
     '../../components/StyleObjectCards': { TextField: 'TextField' },
     '../../components/looks/AskMyRoomModal': { AskMyRoomModal: 'RoomModal' },
+    '../../components/stylist/ReportOutfitReason': { ReportOutfitReason: 'ReportOutfitReason' },
     '../../components/luxury': Object.fromEntries(['LuxuryScreen','KScanHeader','SectionHeader','EmptyStateCard','InlineNotice','PrimaryButton','SecondaryButton'].map(x => [x,x])),
     '../../constants/theme': { LUXURY: deepStub(), SPACING: deepStub() },
     '../../services/responsiveLayout': { MODAL_MAX_WIDTH: 600 },
