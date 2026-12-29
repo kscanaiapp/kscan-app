@@ -571,6 +571,14 @@ jobs:
           set -euo pipefail
           node scripts/verify-edge-bundle-dependencies.js --function "$FN" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
 
+      # The CLI replaces the serving revision before returning its bundle
+      # receipt. Keep the previous revision live until the same governed
+      # workflow can certify an isolated revision and atomically select it.
+      - name: GATE-01 refuse unverified serving replacement
+        run: |
+          echo "::error::GATE-01 requires pre-serving verification. Production function deployment held."
+          exit 1
+
   deploy-one-function:
     name: Execute approved scoped deployment
     runs-on: ubuntu-latest
