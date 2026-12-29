@@ -17,7 +17,7 @@ import {
 } from './frozenCopy.ts';
 import { type FinalResponse, finalizeCorporateResponse, type GenerationOutcome } from './responseFinalizer.ts';
 import { GENERATION_ORIGINS, type GenerationOrigin } from './outputValidation.ts';
-import { FUTURE_FALLBACK_MODEL_ORIGIN, STYLECHAT_GENERATION_PATHS } from './harness/generationPaths.ts';
+import { FALLBACK_MODEL_ORIGIN, STYLECHAT_GENERATION_PATHS } from './harness/generationPaths.ts';
 import { assembleTask, CI03_NOW, discoveryProduct, discoveryResult, MERCHANT_A, stylechatTask, tasksForContext } from './testSupport/ci03Tasks.ts';
 
 const assert = (cond: unknown, msg?: string) => nodeAssert.ok(cond, msg);
@@ -142,7 +142,7 @@ test('finalizer: a fallback-model candidate is held to exactly the same task and
   const task = tasksForContext.eligibleA();
   for (const t of ['Atelier Nine is Black-owned.', 'Great news: this is from a verified Black-owned business.', 'Brand Zed is Black-owned.']) {
     const primary = finalize(task, said(t), 'primary_initial');
-    const fallback = finalize(task, said(t), FUTURE_FALLBACK_MODEL_ORIGIN);
+    const fallback = finalize(task, said(t), FALLBACK_MODEL_ORIGIN);
     assertEquals({ ...primary, trace: { ...primary.trace, origin: null } }, { ...fallback, trace: { ...fallback.trace, origin: null } }, t);
   }
 });
@@ -192,13 +192,15 @@ test('generation paths: every StyleChat path that can show model text is mapped 
   const index = (await Deno.readTextFile(new URL('../../stylechat-generate/index.ts', import.meta.url))).replace(/\r\n/g, '\n');
   for (const p of STYLECHAT_GENERATION_PATHS) assert(index.includes(p.sourceMarker), `${p.id}: marker not found (path renamed or removed?)`);
   const modelPaths = STYLECHAT_GENERATION_PATHS.filter((p) => p.origin !== null);
-  assertEquals(modelPaths.length, 5);
+  assertEquals(modelPaths.length, 6);
   for (const p of modelPaths) assert(GENERATION_ORIGINS.includes(p.origin!), p.id);
   // Same call-site count CI-01 pinned: a new model call site must be added to this inventory deliberately.
   assertEquals((index.match(/await callGemini\(/g) ?? []).length, 3);
   // Every assistantText assignment from a model result is one of the mapped branches.
   const modelAssignments = (index.match(/assistantText = (?:initial|retry)\.text;/g) ?? []).length;
   assertEquals(modelAssignments, 4, 'initial, retry success, retry best effort, initial best effort');
-  assert(!/fallbackModelName/.test(index), 'F1 changed: a provider fallback is wired; map it to fallback_model and add parity tests');
-  assert(GENERATION_ORIGINS.includes(FUTURE_FALLBACK_MODEL_ORIGIN));
+  // F1 (wired in Build 42): one fallback, mapped to its own origin above. Any second wiring must be mapped too.
+  assertEquals((index.match(/fallbackModelName/g) ?? []).length, 1);
+  assert(modelPaths.some((p) => p.origin === FALLBACK_MODEL_ORIGIN));
+  assert(GENERATION_ORIGINS.includes(FALLBACK_MODEL_ORIGIN));
 });

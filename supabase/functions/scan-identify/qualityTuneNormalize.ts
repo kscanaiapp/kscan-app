@@ -66,19 +66,6 @@ const COLOR_DISPLAY: Record<string, string> = {
   'dark gray': 'Charcoal',
 };
 
-/** Subtype → category when subtype is reliable. */
-const SUBTYPE_TO_CATEGORY: Array<{ pattern: RegExp; category: string }> = [
-  { pattern: /\b(moto|biker|bomber|puffer|parka|trench|peacoat|raincoat|windbreaker|anorak|overcoat)\b/i, category: 'outerwear' },
-  { pattern: /\b(blazer|sport\s?coat|suit\s?jacket)\b/i, category: 'blazer' },
-  { pattern: /\b(dress|gown|frock|sundress)\b/i, category: 'dress' },
-  { pattern: /\b(skirt|pleated\s+skirt|mini\s+skirt|midi\s+skirt|maxi\s+skirt)\b/i, category: 'dress' },
-  { pattern: /\b(trouser|pants|jeans|chino|jogger|legging|short|culotte|wide-?leg)\b/i, category: 'pants' },
-  { pattern: /\b(sneaker|trainer|loafer|heel|sandal|boot|pump|flat)\b/i, category: 'footwear' },
-  { pattern: /\b(handbag|tote|clutch|backpack|satchel|crossbody|purse)\b/i, category: 'bag' },
-  { pattern: /\b(sweater|hoodie|tee|t-?shirt|blouse|polo|cardigan|tank|shirt)\b/i, category: 'top' },
-  { pattern: /\b(belt|scarf|hat|cap|sunglass|watch|jewelry|earring|necklace)\b/i, category: 'accessory' },
-];
-
 /** Category → incompatible subtype patterns (force subtype clear or remap). */
 const CATEGORY_SUBTYPE_CONFLICTS: Array<{ category: string; badSubtype: RegExp; resolveSubtype?: string }> = [
   { category: 'dress', badSubtype: /\b(trouser|pants|jeans|sneaker|boot|blazer|jacket)\b/i },
@@ -150,9 +137,25 @@ function canonicalizeColorDisplay(raw: string): { value: string; ruleId?: string
   return { value: collapseSpaces(raw) };
 }
 
+const KNOWN_CATEGORIES = new Set(['outerwear', 'blazer', 'dress', 'pants', 'top', 'footwear', 'bag', 'accessory']);
+
+/**
+ * The last garment word names the item: "short-sleeve shirt" is a shirt, "dress
+ * shoes" are shoes, a "shirt dress" is a dress. Reads from the end and stops at
+ * the first word that names a known category.
+ */
 function categoryFromSubtype(subtype: string): string | null {
-  for (const row of SUBTYPE_TO_CATEGORY) {
-    if (row.pattern.test(subtype)) return row.category;
+  const name = subtype.toLowerCase().split(/,|\swith\s/)[0]!.trim();
+  const words = name.split(/\s+/);
+  for (let i = words.length - 1; i >= 0; i -= 1) {
+    const tail = words.slice(i).join(' ');
+    // The catalog files skirts and one-pieces with dresses.
+    if (/^(skirts?|jumpsuits?|playsuits?|rompers?)\b/.test(tail)) return 'dress';
+    if (/^wallets?\b/.test(tail)) return null; // sold as a bag and as an accessory; keep the answer given
+    const category = normalizeCategory(tail);
+    // "Suit jacket" is a blazer, though "jacket" alone is outerwear.
+    if (category === 'outerwear' && normalizeCategory(name) === 'blazer') return 'blazer';
+    if (KNOWN_CATEGORIES.has(category)) return category;
   }
   return null;
 }
@@ -358,7 +361,11 @@ export function applyQualityTaxonomyTune(
   const subtypeStr = typeof identification.subtype === 'string' ? identification.subtype : '';
   if (canonCat && subtypeStr && !isGenericLabel(subtypeStr)) {
     const subtypeCat = categoryFromSubtype(subtypeStr);
-    if (subtypeCat && subtypeCat !== canonCat && !isGenericLabel(canonCat)) {
+    // "Tuxedo jacket" is a reasonable name for a blazer; a trench coat is not.
+    const jacketAsBlazer = canonCat === 'blazer' && subtypeCat === 'outerwear' && /\bjackets?$/i.test(subtypeStr.trim());
+    // "Eyewear" says more than "accessory", so it stays.
+    const alreadySpecific = subtypeCat === 'accessory' && /^(eyewear|accessories)$/.test(canonCat);
+    if (subtypeCat && subtypeCat !== canonCat && !jacketAsBlazer && !alreadySpecific && !isGenericLabel(canonCat)) {
       // Conflicting structured pair — prefer subtype-derived category when it is concrete.
       identification.item_type = subtypeCat;
       mark('resolve_category_subtype_conflict', 'item_type');
@@ -366,6 +373,7 @@ export function applyQualityTaxonomyTune(
       canonCat = subtypeCat;
     }
     for (const rule of CATEGORY_SUBTYPE_CONFLICTS) {
+      if (subtypeCat === canonCat) break; // the name agrees, so its other words only describe it
       if (rule.category === canonCat && rule.badSubtype.test(subtypeStr)) {
         const fromSubtype = categoryFromSubtype(subtypeStr);
         if (fromSubtype && fromSubtype !== canonCat) {

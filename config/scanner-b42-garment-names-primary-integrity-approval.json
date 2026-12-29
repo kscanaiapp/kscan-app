@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "scanner-b42-garment-names-primary-integrity-approval-v1",
+  "issue": "B42-REF-02 recognition quality: garment names lost before the shopping search, and photo answers emptied by the provider",
+  "baseCommit": "e531cc3ac336d0a53f250e0c6eba5268f07ff337",
+  "authority": "The management conditional integration approval for B42-REF-02 (2026-12-22), section 8, directs engineering to continue targeted repairs found during the expanded evaluation. It did not review these exact edits. This record makes them reviewable; the exact edits still require reviewer approval before merge, and the record does not itself approve merge, deployment or activation.",
+  "note": "Additive exact-digest record. It chains AFTER the recognition-recovery record for the entrypoint and AFTER the customer-experience record for the commerce router. No earlier record is rewritten. Reversing exactly the edits below (each once) reproduces the previously approved bytes.",
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "89d50e078747da087cb95496accc274012516aeebf7535795986a69983033f73",
+    "approvedConsentStrippedSha256": "51bcea0f729fbb904a0929f859b82621b932b803023d98feed0ec45918e0fe73"
+  },
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "68017c8321d81ecff87e09504a388bbd07ca06c923874a9eb4258acd1ca2a9f5",
+      "approvedSha256": "71745fa016ec100216bb903cf4281ddfba51f2127c086f469edbd159371b215a",
+      "reason": "A photo answer that the provider emptied because it resembled published text is now sent once to the already approved fallback model, exactly like an answer cut off at the output limit. The two-attempt maximum and the shared deadline are unchanged, and answers stopped for safety stay final.",
+      "edits": [
+        {
+          "from": "/** The provider stopped at the output limit and what it sent is not a usable answer. */\nfunction isTruncatedAnswer(raw: string): boolean {\n  try {\n    const data = JSON.parse(raw) as GeminiResponse;\n    if (data.candidates?.[0]?.finishReason !== 'MAX_TOKENS') return false;\n",
+          "to": "/**\n * The provider stopped early and what it sent is not a usable answer: it reached\n * the output limit, or emptied the answer because it resembled published text.\n * An answer stopped for safety is final and never counts.\n */\nfunction isCutShortAnswer(raw: string): boolean {\n  try {\n    const data = JSON.parse(raw) as GeminiResponse;\n    const reason = data.candidates?.[0]?.finishReason;\n    if (reason !== 'MAX_TOKENS' && reason !== 'RECITATION') return false;\n"
+        },
+        {
+          "from": "        if (res.ok && isTruncatedAnswer(raw)) recoverable = 'truncated';\n",
+          "to": "        if (res.ok && isCutShortAnswer(raw)) recoverable = 'truncated';\n"
+        }
+      ]
+    },
+    "supabase/functions/scan-identify/scanCommerceRouter.ts": {
+      "priorSha256": "bce6fa63d944079be71578b14e570cd87608acd9978641fbe0554d4de847928f",
+      "approvedSha256": "161a131a15ecf5aca508a8d6c0e1e167982ab347d3df837fd490ed241ad6937e",
+      "reason": "More garment names count as naming a garment (sweatshirt, eyeglasses, henley and others), and a query that carries the identified name but is still too weak gets the category added instead of being dropped, so the customer is not told nothing matched for a search that never ran. The number of searches does not change.",
+      "edits": [
+        {
+          "from": "  'suit', 'suits', 'tuxedo', 'tuxedos',\n]);\n",
+          "to": "  'suit', 'suits', 'tuxedo', 'tuxedos',\n  'sweatshirt', 'sweatshirts', 'crewneck', 'henley', 'tunic', 'tunics', 'jersey', 'corset', 'corsets',\n  'kurta', 'kaftan', 'caftan', 'sari', 'saree', 'kilt', 'kilts', 'skort', 'skorts', 'capris', 'shacket',\n  'slippers', 'slides', 'flip-flops', 'moccasins', 'brogues', 'stilettos', 'wedges',\n  'eyeglasses', 'fedora', 'beret', 'headscarf', 'bandana', 'necktie', 'neckties', 'cufflinks', 'brooch',\n  'wristwatch',\n]);\n"
+        },
+        {
+          "from": "    query = buildScanCommerceQuery(input);\n  }\n",
+          "to": "    query = buildScanCommerceQuery(input);\n  }\n\n  // The lists above cannot name every garment. When a query already carries the\n  // identified name, adding the category makes it searchable; dropping it would\n  // tell the customer nothing matched for a search that never ran.\n  const name = str(input.identification?.subtype).toLowerCase();\n  if (name && query.toLowerCase().includes(name) && isWeakQuery(query)) {\n    query = cleanQuery(`${query} ${str(input.identification?.item_type)}`);\n  }\n"
+        }
+      ]
+    }
+  },
+  "evidence": [
+    "supabase/functions/scan-identify/providerRecovery.handler.test.ts",
+    "supabase/functions/scan-identify/weakQueryGarmentVocabulary.test.ts",
+    "supabase/functions/scan-identify/scannerQualityGate.subtypeRetention.test.ts",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "Exact edits require reviewer approval before merge",
+    "No deployment or activation approval",
+    "SCAN_GEMINI_THINKING_LEVEL stays unset; this record does not change it",
+    "Synchronize cross-path parity manifests with the mobile line before release promotion"
+  ]
+}

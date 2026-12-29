@@ -64,7 +64,7 @@ function loadTsModule(relativePath, requireMap = {}) {
 const watchCurrency = loadTsModule(`${FN_DIR}/watchCurrency.ts`);
 const changeEngine = loadTsModule(`${FN_DIR}/changeEngine.ts`);
 
-/** Exactly how farfetch3Provider.ts / kicksCrewProvider.ts format a price. */
+/** Exactly how kicksCrewProvider.ts formats a price. */
 const adapterPrice = (amount, currency) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
 
@@ -131,10 +131,9 @@ test('WL-01: the longer display prefix wins over the bare sigil', () => {
 
 test('WL-01: a foreign-currency observation reaches the change engine as currency_mismatch', () => {
   const observationModule = loadTsModule(`${FN_DIR}/watchRefreshObservation.ts`, {
-    '../scan-identify/farfetch3Provider.ts': {
-      enrichFarfetchProductByUrl: async () => ({ product: { price: adapterPrice(400, 'CAD') } }),
+    '../scan-identify/kicksCrewProvider.ts': {
+      enrichKicksCrewProductByUrl: async () => ({ product: { price: adapterPrice(400, 'CAD') } }),
     },
-    '../scan-identify/kicksCrewProvider.ts': { enrichKicksCrewProductByUrl: async () => ({ product: null }) },
     '../scan-identify/canonicalCommerce.ts': {
       parseOfferPrice: () => ({ value: 400, currency: 'USD' }), // the shared parser's wrong answer
     },
@@ -142,7 +141,7 @@ test('WL-01: a foreign-currency observation reaches the change engine as currenc
   });
 
   return observationModule
-    .refreshWatchObservation({ source: 'farfetch', canonicalUrl: 'https://x', currency: 'USD' })
+    .refreshWatchObservation({ source: 'kickscrew', canonicalUrl: 'https://x', currency: 'USD' })
     .then((outcome) => {
       assert.equal(
         outcome.observation.status,
@@ -171,15 +170,14 @@ test('WL-01: a foreign-currency observation reaches the change engine as currenc
 
 test('WL-01: an unreadable currency is a mismatch, not an assumed match', () => {
   const observationModule = loadTsModule(`${FN_DIR}/watchRefreshObservation.ts`, {
-    '../scan-identify/farfetch3Provider.ts': {
-      enrichFarfetchProductByUrl: async () => ({ product: { price: '1299.99' } }),
+    '../scan-identify/kicksCrewProvider.ts': {
+      enrichKicksCrewProductByUrl: async () => ({ product: { price: '1299.99' } }),
     },
-    '../scan-identify/kicksCrewProvider.ts': { enrichKicksCrewProductByUrl: async () => ({ product: null }) },
     '../scan-identify/canonicalCommerce.ts': { parseOfferPrice: () => ({ value: 1299.99, currency: null }) },
     './watchCurrency.ts': watchCurrency,
   });
   return observationModule
-    .refreshWatchObservation({ source: 'farfetch', canonicalUrl: 'https://x', currency: 'USD' })
+    .refreshWatchObservation({ source: 'kickscrew', canonicalUrl: 'https://x', currency: 'USD' })
     .then((outcome) => {
       assert.equal(outcome.observation.status, 'currency_mismatch');
       assert.equal(outcome.metadata.errorCode, 'unresolved_currency');
@@ -382,7 +380,6 @@ test('WL-06: MIN_REFRESH_INTERVAL_MS cannot be tuned below a provider cycle', ()
 
 test('WL-06: the adapters really do enforce the deadline the floor is reasoned against', () => {
   for (const rel of [
-    'supabase/functions/scan-identify/farfetch3Provider.ts',
     'supabase/functions/scan-identify/kicksCrewProvider.ts',
   ]) {
     const src = read(rel);

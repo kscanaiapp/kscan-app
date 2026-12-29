@@ -28,11 +28,17 @@ export const STYLECHAT_GENERATION_PATHS: readonly StyleChatGenerationPath[] = Ob
     id: 'provider_retry',
     sourceMarker: '`${attemptLabel}-provider-retry`',
     origin: 'primary_provider_retry',
-    description: 'One provider-error retry inside callGeminiWithOptionalRetry (same model, same body).',
+    description: 'One provider-error retry inside callGeminiWithOptionalRetry (same body), when the configured fallback is the primary model itself.',
+  },
+  {
+    id: 'fallback_model',
+    sourceMarker: ": servedModel === modelName ? 'primary_provider_retry' : 'fallback_model';",
+    origin: 'fallback_model',
+    description: 'The same provider-error retry (same body), served by the approved fallback model (finding F1, wired in Build 42).',
   },
   {
     id: 'completeness_retry',
-    sourceMarker: "callGemini(geminiUrl, retryBody, 'retry', modelName)",
+    sourceMarker: "callGemini(providerUrl(servedModel), retryBody, 'retry', servedModel)",
     origin: 'completeness_retry',
     description: 'Same-model retry after the completeness heuristic flags the initial reply.',
   },
@@ -56,8 +62,5 @@ export const STYLECHAT_GENERATION_PATHS: readonly StyleChatGenerationPath[] = Ob
   },
 ]);
 
-/**
- * Not present in index.ts today (finding F1: `fallbackModelName` is configured but never invoked). Listed so that a
- * future provider fallback has a mapped origin and is validated identically by construction.
- */
-export const FUTURE_FALLBACK_MODEL_ORIGIN: GenerationOrigin = 'fallback_model';
+/** Origin of text served by the approved fallback model; validated identically to the primary (parity tests use it). */
+export const FALLBACK_MODEL_ORIGIN: GenerationOrigin = 'fallback_model';

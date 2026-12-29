@@ -305,11 +305,12 @@ export function assignRecommendationRole(
   candidate: EliseWardrobeCandidate,
   index: number,
 ): EliseRecommendationRole {
-  if (intent === 'shoe_pairing' || candidate.layeringRole === 'shoe') return 'shoe';
-  if (intent === 'accessory_pairing' || candidate.layeringRole === 'accessory') return 'accessory';
-  if (intent === 'layering_advice' || candidate.layeringRole === 'outer' || candidate.layeringRole === 'mid') {
-    return 'layer';
-  }
+  // What the garment is decides its role. The question decides only when the garment
+  // type is unknown: asking about shoes does not turn a blazer into one.
+  const garment = candidate.layeringRole;
+  if (garment === 'shoe' || (!garment && intent === 'shoe_pairing')) return 'shoe';
+  if (garment === 'accessory' || (!garment && intent === 'accessory_pairing')) return 'accessory';
+  if (garment === 'outer' || garment === 'mid' || (!garment && intent === 'layering_advice')) return 'layer';
   if (intent === 'find_owned_alternative' || intent === 'find_saved_alternative') return 'substitute';
   if (intent === 'wardrobe_gap') return index === 0 ? 'primary' : 'gap';
   return index === 0 ? 'primary' : 'alternative';

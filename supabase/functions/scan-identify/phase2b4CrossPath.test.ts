@@ -351,9 +351,12 @@ const GOVERNED_PRIVILEGE_INVENTORY: Record<string, PrivilegeProfile> = {
     serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
     privilegedBackend: false, actorBoundary: true,
   },
+  // VAL-01: the customer gate imports _shared/deletion/common.ts for its account
+  // checks, so this records that module's full footprint. The function itself only
+  // validates the account, reserves as the customer, and settles that reservation.
   'kickscrew-sneaker-description': {
-    serviceRole: false, dbRead: false, dbWrite: false, rpc: false, authAdmin: false, storage: false,
-    privilegedBackend: true, actorBoundary: false,
+    serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
+    privilegedBackend: true, actorBoundary: true,
   },
   'kplus-activate': {
     serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
@@ -389,9 +392,10 @@ const GOVERNED_PRIVILEGE_INVENTORY: Record<string, PrivilegeProfile> = {
     serviceRole: true, dbRead: true, dbWrite: false, rpc: true, authAdmin: false, storage: false,
     privilegedBackend: true, actorBoundary: true,
   },
+  // VAL-01: as kickscrew-sneaker-description above.
   'nike-shoe-details': {
-    serviceRole: false, dbRead: false, dbWrite: false, rpc: false, authAdmin: false, storage: false,
-    privilegedBackend: true, actorBoundary: false,
+    serviceRole: true, dbRead: true, dbWrite: true, rpc: true, authAdmin: true, storage: false,
+    privilegedBackend: true, actorBoundary: true,
   },
   // authAdmin true since RP-06C: both functions now call assertAccountActive
   // from _shared/deletion/common.ts (the account-state gate restored from
@@ -665,6 +669,11 @@ const SERVICE_ROLE_ALLOWLIST: Record<string, string> = {
   'supabase/functions/_shared/privacyRequestRateLimit.ts':
     'Shared authenticated privacy-request rate-limit RPC; receives only the already '
     + 'verified caller id from its owning request handler.',
+  'supabase/functions/_shared/security/customerProviderGate.ts':
+    'VAL-01: the verified customer reserves with their own bearer client. A separate '
+    + 'server client only invokes settle_provider_request_for_actor with that '
+    + 'customer, function and reservation, as purchase-import-extract does. No table, '
+    + 'Storage or Auth administration call is made with it.',
   'supabase/functions/deletion-status/index.ts':
     'verify_jwt = false; the opaque 256-bit status receipt is the credential. '
     + 'Service role is required only because the caller is, by design, no longer '

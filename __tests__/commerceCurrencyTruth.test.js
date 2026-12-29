@@ -176,7 +176,7 @@ test('RP-110: a numeric provider price with no declared currency is published ba
 });
 
 test('RP-110: no shipping provider formatter carries a USD fallback any more', () => {
-  for (const file of ['shoppingProvider.ts', 'poshmarkProvider.ts', 'farfetch3Provider.ts', 'kicksCrewProvider.ts']) {
+  for (const file of ['shoppingProvider.ts', 'poshmarkProvider.ts', 'kicksCrewProvider.ts']) {
     const src = codeOf(path.join(FUNCTION_DIR, file));
     assert.ok(
       !/\|\|\s*'USD'/.test(src) && !/\?\?\s*'USD'/.test(src) && !/=\s*'USD'/.test(src),

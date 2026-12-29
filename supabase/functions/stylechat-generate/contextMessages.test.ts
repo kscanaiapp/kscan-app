@@ -172,3 +172,23 @@ Deno.test('stylechat query selects markers and buffers before filtering', async 
   );
   assertEquals(source.includes('selectRecentModelContextMessages('), true);
 });
+
+Deno.test('older replies are shortened at a word boundary; the customer\'s words never are', () => {
+  const long = 'navy wool blazer '.repeat(40).trim();
+  // Newest first, alternating assistant/user.
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    sender: i % 2 === 0 ? 'assistant' : 'user',
+    content: `${i} ${long}`,
+  }));
+  const result = selectRecentModelContextMessages(rows, 12, { fullCount: 6, olderReplyChars: 240 });
+  assertEquals(result.length, 12);
+  const byAge = [...result].reverse();
+  byAge.forEach((message, i) => {
+    if (i >= 6 && message.sender === 'assistant') {
+      assertEquals(message.content.length <= 241 && message.content.endsWith('…'), true);
+      assertEquals(rows[i].content.startsWith(message.content.slice(0, -1) + ' '), true);
+    } else {
+      assertEquals(message.content, rows[i].content);
+    }
+  });
+});

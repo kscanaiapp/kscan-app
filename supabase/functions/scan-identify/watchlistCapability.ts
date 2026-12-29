@@ -16,7 +16,6 @@
 // Nothing here creates a Watch; that is K5-C2.
 
 import type { RecommendedProduct } from './shoppingProvider.ts';
-import { isFarfetchProductUrl, isFarfetch3Enabled } from './farfetch3Provider.ts';
 import { isKicksCrewProductUrl, isKicksCrewEnabled } from './kicksCrewProvider.ts';
 import { normalizeUrl } from './shoppingProvider.ts';
 
@@ -41,10 +40,10 @@ function readWatchableFields(product: unknown): { type: unknown; productUrl: unk
 
 /**
  * Provider registry (§18): only providers with a proven, trustworthy
- * listing-level re-observation path are watch-eligible in V1. Both current
- * entries are URL-enrichment adapters (`enrichFarfetchProductByUrl`,
- * `enrichKicksCrewProductByUrl`) — a real "re-read this exact listing" call,
- * not a keyword re-search that could silently resolve to a different item.
+ * listing-level re-observation path are watch-eligible in V1. The current
+ * entry is a URL-enrichment adapter (`enrichKicksCrewProductByUrl`) — a real
+ * "re-read this exact listing" call, not a keyword re-search that could
+ * silently resolve to a different item. Farfetch was retired in Build 42.
  * Serper, Brave and Poshmark have no refresh-by-identity path at all (§21,
  * §65) and stay unsupported until a trustworthy adapter exists for them.
  *
@@ -56,7 +55,6 @@ const WATCH_PROVIDER_REGISTRY: ReadonlyArray<{
   matchesUrl: (url: string) => boolean;
   isEnabled: () => boolean;
 }> = [
-  { retailer: 'farfetch', matchesUrl: isFarfetchProductUrl, isEnabled: isFarfetch3Enabled },
   { retailer: 'kickscrew', matchesUrl: isKicksCrewProductUrl, isEnabled: isKicksCrewEnabled },
 ];
 

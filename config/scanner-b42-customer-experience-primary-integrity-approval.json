@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "scanner-b42-customer-experience-primary-integrity-approval-v1",
+  "issue": "Build 42 management course correction: Scanner empty-shelf recovery, model depth control, Farfetch retirement",
+  "baseCommit": "88d831b92c461daddb434820137848f6f37d6886",
+  "authority": "Build 42 management course correction (2026-12-22) directs this engineering work: investigate empty shopping results and scan processing time, and \"Retire its direct integration through controlled dependency remediation\" for Farfetch. That directive did not review these exact edits. This record makes them reviewable; the exact edits still require reviewer approval before merge, and the record does not itself approve merge, deployment or activation.",
+  "note": "Additive exact-digest record. The entrypoint chains AFTER the contextual-intelligence-v2 record and the commerce router chains AFTER the BOBSE record. No earlier record is rewritten. Reversing exactly the edits below (each once) reproduces the previously approved bytes.",
+  "approvedFiles": {
+    "supabase/functions/scan-identify/index.ts": {
+      "priorSha256": "1e48dd4826e0d74e1b02f59a484f58adda245a47949417d8ea11965cd94c7625",
+      "approvedSha256": "28186fb5851ebbfaf32795dc180b419cf7e03f42aaf3960b3cd22d3554febe9c",
+      "reason": "The provider request body passes through withThinkingLevel, which returns the same object unless SCAN_GEMINI_THINKING_LEVEL holds a supported level and the serving model is the primary Flash model. With the variable unset the request bytes are unchanged. No prompt, schema, consent, quota, routing or response change.",
+      "edits": [
+        {
+          "from": "import { classifyCommerceMatch } from './matchTier.ts';",
+          "to": "import { withThinkingLevel } from '../_shared/geminiThinking.ts';\nimport { classifyCommerceMatch } from './matchTier.ts';"
+        },
+        {
+          "from": "        body: JSON.stringify(geminiBody),\n        signal: controller.signal,",
+          "to": "        body: JSON.stringify(withThinkingLevel(geminiBody, attemptModel, Deno.env.get('SCAN_GEMINI_THINKING_LEVEL'))),\n        signal: controller.signal,"
+        }
+      ]
+    },
+    "supabase/functions/scan-identify/scanCommerceRouter.ts": {
+      "priorSha256": "49623b0ddc7910a01b73cd3548d320efd6a34304556020c53e769d2524ac9286",
+      "approvedSha256": "bce6fa63d944079be71578b14e570cd87608acd9978641fbe0554d4de847928f",
+      "reason": "Two changes. (1) When nothing usable has arrived at the first-paint deadline, the already-running provider calls are waited for up to a bounded grace period instead of being aborted; no additional provider request is made and a shelf with any usable offer is never delayed. (2) The retired Farfetch URL-enrichment adapter is removed; Farfetch listings found by retailer-neutral search still appear unchanged. Ranking, filtering, queries and discovery providers are unchanged.",
+      "edits": [
+        {
+          "from": "//   live during Phase 3 contract discovery, see farfetch3Provider.ts and\n//   kicksCrewProvider.ts headers):\n//     - Farfetch3, for any discovered farfetch.com product URL\n//     - KicksCrew,",
+          "to": "//   live during Phase 3 contract discovery, see the kicksCrewProvider.ts\n//   header):\n//     - KicksCrew,"
+        },
+        {
+          "from": "import type { Expansion } from '../_shared/brandSearchExpansion.ts';\nimport {\n  enrichFarfetchProductByUrl,\n  isFarfetchProductUrl,\n  type Farfetch3Product,\n} from './farfetch3Provider.ts';\n",
+          "to": "import type { Expansion } from '../_shared/brandSearchExpansion.ts';\n"
+        },
+        {
+          "from": "import { collectBounded } from './commerceFastPath.ts';",
+          "to": "import { collectBounded, EMPTY_SHELF_GRACE_MS } from './commerceFastPath.ts';"
+        },
+        {
+          "from": "export type ScanCommerceProvider = 'kickscrew' | 'farfetch' | 'poshmark'",
+          "to": "export type ScanCommerceProvider = 'kickscrew' | 'poshmark'"
+        },
+        {
+          "from": "// matching retailer's domain.\nconst MAX_FARFETCH_ENRICH = 2;\n",
+          "to": "// matching retailer's domain.\n"
+        },
+        {
+          "from": "  p: Farfetch3Product | KicksCrewProduct | PoshmarkProduct,",
+          "to": "  p: KicksCrewProduct | PoshmarkProduct,"
+        },
+        {
+          "from": "    const p = result.value.product as unknown as Farfetch3Product | KicksCrewProduct;",
+          "to": "    const p = result.value.product as unknown as KicksCrewProduct;"
+        },
+        {
+          "from": "  retailer: 'farfetch' | 'kickscrew';",
+          "to": "  retailer: 'kickscrew';"
+        },
+        {
+          "from": " *      candidate list for a deferred hop, because Farfetch3 (~3.0s) and\n *      KicksCrew (~2.6s) each cost more than this entire budget.",
+          "to": " *      candidate list for a deferred hop, because KicksCrew (~2.6s) costs\n *      most of this entire budget."
+        },
+        {
+          "from": "  const perProviderMs = providerDeadlineMs(remaining(), FAST_COMMERCE_DEADLINE_MS);\n\n  providersTried.push('serper');\n  const outcome",
+          "to": "  const perProviderMs = providerDeadlineMs(remaining(), FAST_COMMERCE_DEADLINE_MS);\n  // The calls below may outlive the first-paint deadline only by the empty-shelf\n  // grace, and are only waited for while there is nothing to show.\n  const providerCallMs = perProviderMs + EMPTY_SHELF_GRACE_MS;\n\n  providersTried.push('serper');\n  const outcome"
+        },
+        {
+          "from": "promise: getShoppingResults({ query, limit, timeoutMs: perProviderMs, ...(expansion",
+          "to": "promise: getShoppingResults({ query, limit, timeoutMs: providerCallMs, ...(expansion"
+        },
+        {
+          "from": "promise: searchPoshmarkProducts(query, { limit, timeoutMs: perProviderMs })",
+          "to": "promise: searchPoshmarkProducts(query, { limit, timeoutMs: providerCallMs })"
+        },
+        {
+          "from": "    {\n      deadlineMs: perProviderMs,\n      // Counts candidates",
+          "to": "    {\n      deadlineMs: perProviderMs,\n      graceMs: EMPTY_SHELF_GRACE_MS,\n      hasUsable: (settled) => settled.some((s) =>\n        s.value.products.some((p) => hasValidPurchaseUrl(p) && hasUsableImage(p))\n      ),\n      // Counts candidates"
+        },
+        {
+          "from": "): ScanCommerceProvider {\n  if (p.source === 'KicksCrew') return 'kickscrew';\n  if (p.source === 'Farfetch') return 'farfetch';\n",
+          "to": "): ScanCommerceProvider {\n  if (p.source === 'KicksCrew') return 'kickscrew';\n"
+        },
+        {
+          "from": "  const out: EnrichmentCandidate[] = [];\n  for (const p of products) {\n    if (out.length >= MAX_ENRICHMENT_CANDIDATES) break;\n    if (isFarfetchProductUrl(p.productUrl)) {\n      out.push({ productUrl: p.productUrl as string, retailer: 'farfetch' });\n    }\n  }\n",
+          "to": "  const out: EnrichmentCandidate[] = [];\n"
+        },
+        {
+          "from": "      promise: (c.retailer === 'farfetch'\n        ? enrichFarfetchProductByUrl(c.productUrl)\n        : enrichKicksCrewProductByUrl(c.productUrl)\n      ).then((r) => ({",
+          "to": "      promise: enrichKicksCrewProductByUrl(c.productUrl).then((r) => ({"
+        },
+        {
+          "from": "            r.product as unknown as Farfetch3Product | KicksCrewProduct,",
+          "to": "            r.product as unknown as KicksCrewProduct,"
+        },
+        {
+          "from": " *   2. Any discovered farfetch.com product URL is enriched via Farfetch3\n *      (bounded count). Any discovered kickscrew.com product URL is enriched\n *      via KicksCrew (bounded count, sneaker scans only — unchanged gate).\n *      Neither provider can discover candidates from a query; both are\n *      URL-driven enrichment only (proven live, not assumed).",
+          "to": " *   2. Any discovered kickscrew.com product URL is enriched via KicksCrew\n *      (bounded count, sneaker scans only — unchanged gate). It cannot\n *      discover candidates from a query; it is URL-driven enrichment only\n *      (proven live, not assumed)."
+        },
+        {
+          "from": "  // Neither Farfetch3 nor KicksCrew offers keyword search (proven live — see\n  // their provider files), so discovery",
+          "to": "  // KicksCrew offers no keyword search (proven live — see its provider\n  // file), so discovery"
+        },
+        {
+          "from": "  // Farfetch3 and KicksCrew cannot discover candidates from a query — they can\n  // only enrich a product URL K Scan already has. Scan the discovered pool for\n  // matching-domain URLs (bounded) and enrich in place; enrichment never\n  // removes a candidate, it only strengthens one already present.\n  const farfetchCandidateCount = pool.filter((p) => isFarfetchProductUrl(p.productUrl)).length;\n  if (farfetchCandidateCount > 0) providersTried.push('farfetch');\n  pool = await enrichDiscoveredUrls(pool, {\n    matchesDomain: isFarfetchProductUrl,\n    enrich: enrichFarfetchProductByUrl,\n    cap: MAX_FARFETCH_ENRICH,\n    includeBrand: identityEnabled,\n  });\n\n",
+          "to": "  // KicksCrew cannot discover candidates from a query — it can only enrich a\n  // product URL K Scan already has. Scan the discovered pool for matching-domain\n  // URLs (bounded) and enrich in place; enrichment never removes a candidate,\n  // it only strengthens one already present.\n  //\n"
+        },
+        {
+          "from": "  function labelProvider(p: RecommendedProduct): ScanCommerceProvider {\n    if (p.source === 'KicksCrew') return 'kickscrew';\n    if (p.source === 'Farfetch') return 'farfetch';\n",
+          "to": "  function labelProvider(p: RecommendedProduct): ScanCommerceProvider {\n    if (p.source === 'KicksCrew') return 'kickscrew';\n"
+        }
+      ]
+    }
+  },
+  "consentPromotion": {
+    "priorConsentStrippedSha256": "662d9072aae750db6cfea367419fd7d3c0315e1c4d3b22ebd9b00a86faacd41c",
+    "approvedConsentStrippedSha256": "f8509bc1a5f68646916a6bc4c7322316ce4dc0ae064c53618f67d805afb83d31"
+  },
+  "evidence": [
+    "supabase/functions/scan-identify/commerceFastPathGrace.test.ts",
+    "supabase/functions/_shared/geminiThinking.test.ts",
+    "supabase/functions/scan-identify/farfetchRetirement.test.ts",
+    "__tests__/blackOwnedPrimaryInvariants.test.js"
+  ],
+  "restrictions": [
+    "SCAN_GEMINI_THINKING_LEVEL stays unset until a quality comparison is authorized and passes",
+    "Exact edits require reviewer approval before merge",
+    "No deployment or activation approval",
+    "Synchronize cross-path parity manifests with the mobile line before release promotion"
+  ]
+}

@@ -201,10 +201,23 @@ export function colorTermsForQuery(
   return [];
 }
 
+const FAUX_MATERIAL_RE = /\b(?:faux|vegan|pu|synthetic|imitation|artificial)[\s-]+(leather|suede)\b/;
+const PLAIN_FABRIC_RE = /\b(satin|silk|linen|velvet|corduroy|cashmere|tweed|chiffon|jersey|nylon|polyester|knit)\b/;
+
+/**
+ * The main material of a description: what comes before the trim, the sole or a
+ * second material. "canvas with leather trim" is canvas. A hedged description
+ * keeps every word, because the hedge may stand anywhere in it.
+ */
+function mainMaterial(lower: string): string {
+  if (LIKELY_MATERIAL_RE.test(lower)) return lower;
+  return collapseSpaces(lower.split(/,|;|\bwith\b|\band\b/)[0]!) || lower;
+}
+
 export function resolveMaterialCertainty(rawMaterial: unknown): ResolvedMaterial | null {
   const display = usable(rawMaterial);
   if (!display) return null;
-  const lower = display.toLowerCase();
+  const lower = mainMaterial(display.toLowerCase());
 
   if (APPEARANCE_MATERIAL_RE.test(lower) || APPEARANCE_SYNONYMS.has(lower)) {
     const synonym = APPEARANCE_SYNONYMS.get(lower) ||
@@ -245,7 +258,8 @@ export function resolveMaterialCertainty(rawMaterial: unknown): ResolvedMaterial
   if (isSupported) {
     // Prefer a concise supported token
     let search = lower;
-    if (/\bfaux leather\b/.test(lower) || /\bvegan leather\b/.test(lower)) search = 'faux leather';
+    const faux = lower.match(FAUX_MATERIAL_RE)?.[1];
+    if (faux) search = `faux ${faux}`;
     else if (/\bleather\b/.test(lower)) search = 'leather';
     else if (/\bsuede\b/.test(lower)) search = 'suede';
     else if (/\bdenim\b/.test(lower)) search = 'denim';
@@ -254,6 +268,8 @@ export function resolveMaterialCertainty(rawMaterial: unknown): ResolvedMaterial
     else if (/\bcotton\b/.test(lower)) search = 'cotton';
     else if (/\bacetate\b/.test(lower)) search = 'acetate';
     else if (/\bwool\b/.test(lower)) search = 'wool';
+    // A longer description ("satin-finish woven fabric") is searched by its fabric.
+    else if (lower.split(' ').length > 2) search = lower.match(PLAIN_FABRIC_RE)?.[1] ?? lower;
 
     return {
       displayMaterial: display,

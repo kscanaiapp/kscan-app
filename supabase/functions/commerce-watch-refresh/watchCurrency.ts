@@ -7,7 +7,7 @@
 //
 // Both adapters format their price with
 // `Intl.NumberFormat('en-US', { style: 'currency', currency: CODE })`
-// (farfetch3Provider.ts / kicksCrewProvider.ts). In that locale the currency
+// (kicksCrewProvider.ts). In that locale the currency
 // part is NOT a bare sigil for most codes:
 //
 //     USD "$"      EUR "€"      GBP "£"      JPY "¥"

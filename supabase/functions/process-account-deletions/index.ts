@@ -5,6 +5,7 @@ import {
   envOptional,
   json,
   logEvent,
+  rest,
   revokeAllSessions,
   rpc,
   shortUserId,
@@ -31,7 +32,8 @@ import {
 /**
  * Internal protected worker for automatic account purges.
  * Requires x-deletion-worker-secret (or Authorization: Bearer <worker secret>).
- * Kill switch + dry-run are server-config controlled (app_config), not request body.
+ * Kill switch + dry-run are server-config controlled (app_config). The request
+ * body can force a dry run, never live mode.
  */
 
 const BACKOFF_NOTE = 'Worker purge attempt';
@@ -100,6 +102,25 @@ function requireWorkerAuth(req: Request): void {
   if (mismatch !== 0) {
     logEvent('worker_auth_rejected', {});
     throw json({ error: 'Unauthorized' }, 401);
+  }
+}
+
+/**
+ * DEL-DRY-01 -- whether the caller asked for a dry run.
+ *
+ * Like the environment override, a request may only FORCE SAFETY: there is no
+ * request value that selects live mode, which stays with the database flags. A
+ * body that cannot be read counts as asking for a dry run.
+ */
+async function requestAsksForDryRun(req: Request): Promise<boolean> {
+  try {
+    const text = await req.text();
+    if (!text.trim()) return false;
+    const body = JSON.parse(text) as { dry_run?: unknown } | null;
+    if (!body || typeof body !== 'object') return true;
+    return body.dry_run !== undefined && body.dry_run !== false;
+  } catch {
+    return true;
   }
 }
 
@@ -371,11 +392,18 @@ async function sweepOrphanedOwnerMedia(
 }> {
   const summary = { claimed: 0, removed: 0, stillReferenced: 0, cleared: 0, skipped: 0 };
 
-  const claimResponse = await rpc('claim_retained_owner_media_for_sweep', {
-    p_limit: options.limit ?? 25,
-  });
+  // DEL-DRY-01 -- the claim RPC UPDATES last_swept_at and sweep_attempts, so a
+  // dry run reads the same rows in the same order instead of claiming them.
+  const limit = options.limit ?? 25;
+  const claimResponse = options.dryRun
+    ? await rest(
+      'deleted_owner_retained_media?select=storage_bucket,storage_prefix&cleared_at=is.null' +
+        `&order=last_swept_at.asc.nullsfirst,first_retained_at.asc&limit=${limit}`,
+      { method: 'GET' },
+    )
+    : await rpc('claim_retained_owner_media_for_sweep', { p_limit: limit });
   if (!claimResponse.ok) {
-    logEvent('orphan_sweep_claim_failed', { status: claimResponse.status });
+    logEvent('orphan_sweep_claim_failed', { status: claimResponse.status, dryRun: options.dryRun });
     return summary;
   }
   const rows = (await claimResponse.json()) as Array<{
@@ -881,12 +909,14 @@ Deno.serve(async (req) => {
     // Env override for emergency dry-run (server-controlled; not request body).
     // It can only force SAFETY -- there is no environment path to live mode.
     const envDryRun = (Deno.env.get('DELETION_WORKER_DRY_RUN') ?? '').toLowerCase() === 'true';
+    // The request can force safety in the same way (DEL-DRY-01).
+    const requestedDryRun = await requestAsksForDryRun(req);
     const enabled = enabledState === 'explicit_true';
     const dryRun =
       resolveDeletionWorkerMode({
         enabled: enabledState,
         dryRun: dryRunState,
-        envDryRun,
+        envDryRun: envDryRun || requestedDryRun,
       }) === 'dry_run';
 
     if (!enabled) {
@@ -973,6 +1003,7 @@ Deno.serve(async (req) => {
         dryRunState,
         enabledState,
         envDryRun,
+        requestedDryRun,
       });
       return json({
         mode: 'dry_run',

@@ -15,6 +15,13 @@ import {
   FAST_COMMERCE_POLL_INTERVAL_MS,
 } from './commerceFunnelConfig.ts';
 
+/**
+ * How long past the first-paint deadline an EMPTY shelf keeps waiting for provider
+ * calls that are already running. Slowest observed successful answer: 3.47 s against
+ * the 3.0 s deadline. Together they equal the shopping provider's own 4.5 s timeout.
+ */
+export const EMPTY_SHELF_GRACE_MS = 1_500;
+
 export type BoundedTask<T> = {
   /** Stable identifier used for per-provider telemetry. */
   key: string;
@@ -41,7 +48,9 @@ export type BoundedOutcome<T> = {
  * Run tasks concurrently and stop waiting at the first of:
  *   1. every task settled,
  *   2. `isSufficient` accepts what has settled so far, or
- *   3. the deadline elapses.
+ *   3. the deadline elapses with something usable in hand, or
+ *   4. the deadline plus `graceMs` elapses with nothing usable. During the grace
+ *      period the first usable value closes the gate immediately.
  *
  * Unsettled tasks are recorded as their `onTimeout` value. Their promises are
  * left to settle on their own — this returns early, it does not cancel — so a
@@ -56,6 +65,10 @@ export async function collectBounded<T>(
     deadlineMs: number;
     /** Given the values that have settled so far, is the shelf good enough? */
     isSufficient?: (settled: T[]) => boolean;
+    /** Extra wait past the deadline, used only while `hasUsable` is false. */
+    graceMs?: number;
+    /** Is there anything at all worth showing among the settled values? */
+    hasUsable?: (settled: T[]) => boolean;
     /** Injectable clock for deterministic tests. */
     now?: () => number;
   },
@@ -84,6 +97,7 @@ export async function collectBounded<T>(
     resolveGate = resolve;
   });
   let closed = false;
+  let inGrace = false;
   const close = () => {
     if (closed) return;
     closed = true;
@@ -105,7 +119,9 @@ export async function collectBounded<T>(
     if (opts.isSufficient && opts.isSufficient(settledValues)) {
       earlyExit = true;
       close();
+      return;
     }
+    if (inGrace && opts.hasUsable?.(settledValues)) close();
   };
 
   for (const task of tasks) {
@@ -121,7 +137,15 @@ export async function collectBounded<T>(
   // Deliberately NOT unref'd. This timer is the only thing guaranteed to close
   // the gate when every provider hangs, so unref'ing it lets the runtime decide
   // the event loop is idle while we are still waiting on the deadline.
-  const timer = setTimeout(close, deadlineMs);
+  const graceMs = opts.hasUsable ? Math.max(0, opts.graceMs ?? 0) : 0;
+  let timer = setTimeout(() => {
+    if (graceMs === 0 || opts.hasUsable!(settledValues)) {
+      close();
+      return;
+    }
+    inGrace = true;
+    timer = setTimeout(close, graceMs);
+  }, deadlineMs);
 
   // Yield so that already-resolved promises can record before the first check,
   // which keeps a fully-cached fan-out from paying a poll interval.

@@ -433,6 +433,70 @@ function splitSentences(text: string): string[] {
 }
 
 /**
+ * B42-REF-02 -- the scanned item in an OPENING clause is not part of the claim.
+ *
+ * "To style the brown jacket you scanned, it pairs with pieces you already own,
+ * such as your white shirt" claims a shirt. It says the jacket was scanned, yet
+ * "jacket" used to condemn the sentence, and with it the whole outfit advice.
+ *
+ * Narrow on purpose. The clause must open the sentence, end in a comma and make
+ * no ownership claim itself. In the rest, EVERY ownership phrase must be tied
+ * directly to a garment it names ("the jeans you already own"). Anything looser
+ * ("it is in your closet", "you own the same one") may reach back to the scanned
+ * item, so the full sentence is checked, exactly as before.
+ */
+const SCANNED_OPENING =
+  /^(?:to|for|with|around|alongside)\b([^,.!?;:]*)\byou(?:'ve|\s+have)?\s+(?:just\s+)?(?:scanned|photographed|uploaded)\s*,/i;
+const GARMENT_WORD = `(?:\\w+-)?(?:${GARMENT_NOUNS.join('|')})(?:e?s)?\\b`;
+/** Up to four describing words, none of which could stand for another item. */
+const DESCRIBED_GARMENT =
+  `(?:(?!(?:it|its|that|this|these|those|them|one|ones|same|similar|both|which|and|or|plus|with|in|from|to)\\b)[\\w'-]+\\s+){0,4}${GARMENT_WORD}`;
+const YOU_OWN = "you\\s+(?:already\\s+)?(?:own|have)\\b";
+const NAMED_OWNERSHIP = new RegExp(
+  [
+    `\\b(?:pieces|items)\\s+(?:that\\s+)?${YOU_OWN},?\\s+(?:such\\s+as|like|including)\\s+${DESCRIBED_GARMENT}`,
+    `\\b${YOU_OWN}\\s+${DESCRIBED_GARMENT}`,
+    `\\byour\\s+(?:existing|current)\\s+${DESCRIBED_GARMENT}`,
+    `\\b${GARMENT_WORD}\\s+(?:that\\s+)?${YOU_OWN}`,
+    `\\b${GARMENT_WORD}\\s+(?:in|from)\\s+your\\s+(?:closet|wardrobe)\\b`,
+  ].join('|'),
+  'gi',
+);
+
+/**
+ * The garments a text names. In "oxford shirt", "dress shoes" or "low-top
+ * sneakers" the last word is the garment and the one right before it describes
+ * it -- the same head-noun rule titles follow. Words in a list stay separate.
+ */
+function garmentsNamedIn(text: string): string[] {
+  const words = [...text.matchAll(/[A-Za-z0-9]+/g)];
+  return words.flatMap((match, index) => {
+    const garment = garmentClassOf(match[0]);
+    if (!garment) return [];
+    const next = words[index + 1];
+    const adjacent = next && /^[ -]$/.test(text.slice(match.index! + match[0].length, next.index));
+    return adjacent && garmentClassOf(next[0]) ? [] : [garment];
+  });
+}
+
+function claimPartOf(sentence: string): string {
+  const probe = foldApostrophes(sentence);
+  const opening = probe.match(SCANNED_OPENING);
+  if (!opening || OWNERSHIP_ASSERTIONS.some((pattern) => pattern.test(opening[1]))) return sentence;
+  const rest = probe.slice(opening[0].length);
+  const loose = rest.replace(NAMED_OWNERSHIP, ' ');
+  return OWNERSHIP_ASSERTIONS.some((pattern) => pattern.test(loose)) ? sentence : rest;
+}
+
+/**
+ * B42-REF-02 -- an ownership claim about "it" is a claim about the garment named
+ * just before. "Try a red trench. It is already in your closet" names no garment in
+ * its second sentence, so it used to pass this guard unexamined.
+ */
+const PRONOUN_OWNERSHIP =
+  /\b(?:it|they)(?:'s|'re|\s+is|\s+are)\s+(?:already\s+)?in\s+your\s+(?:closet|wardrobe)\b|\byou\s+(?:already\s+)?(?:own|have)\s+(?:it|them)\b/i;
+
+/**
  * Enforce the ownership boundary on generated prose.
  *
  * A sentence is removed when it BOTH asserts ownership AND names a garment the
@@ -473,11 +537,24 @@ export function enforceOwnershipProseSafety(input: {
   const sentences = splitSentences(text);
   const kept: string[] = [];
   const conflictCodes = new Set<string>();
+  let lastNamed: string[] = [];
+  let lastNamedIn = '';
+  const seen = [
+    ...input.shortlist.map(({ candidate }) => candidate),
+    ...(input.focus?.candidate ? [input.focus.candidate] : []),
+    ...(input.focus?.ambiguousCandidates ?? []),
+  ];
+  const owned = seen.filter((candidate) => candidate.actorRelationship === 'owned');
+  const unowned = seen.filter((candidate) => candidate.actorRelationship !== 'owned');
 
   for (const sentence of sentences) {
     // Matched against the apostrophe-folded copy; `sentence` itself is what is
     // kept or dropped, never a rewritten version of it.
     const probe = foldApostrophes(sentence);
+    const before = lastNamed;
+    const previous = lastNamedIn;
+    const namedHere = garmentsNamedIn(sentence);
+    if (namedHere.length) [lastNamed, lastNamedIn] = [namedHere, sentence];
     const assertsOwnership = OWNERSHIP_ASSERTIONS.some((pattern) => pattern.test(probe));
     if (!assertsOwnership) {
       const possessed = input.possessiveClaims ? possessedGarmentsIn(probe) : [];
@@ -493,10 +570,8 @@ export function enforceOwnershipProseSafety(input: {
     // One word -> at most one garment class, via the SAME resolver the
     // vocabulary was built with, so "shoes" here and "Shoes" in an owned item's
     // title can never resolve differently.
-    const namedGarments = sentence
-      .split(/[^A-Za-z0-9]+/)
-      .map(garmentClassOf)
-      .filter((garment): garment is string => garment !== null);
+    const ownNames = garmentsNamedIn(claimPartOf(sentence));
+    const namedGarments = ownNames.length || !PRONOUN_OWNERSHIP.test(probe) ? ownNames : before;
 
     // Ownership language with no specific garment named is not a checkable
     // claim about an item ("you already have a good foundation"). Leaving it is
@@ -506,7 +581,12 @@ export function enforceOwnershipProseSafety(input: {
       continue;
     }
 
-    const unsupported = namedGarments.filter((garment) => !vocabulary.has(garment));
+    // Owning black loafers does not make a saved pair of tan loafers theirs.
+    const claimText = ownNames.length ? sentence : previous;
+    const namesOnlyUnowned = new Set(namedGarments).size === 1 &&
+      unowned.some((candidate) => namesCandidate(claimText, candidate)) &&
+      !owned.some((candidate) => namesCandidate(claimText, candidate));
+    const unsupported = namesOnlyUnowned ? namedGarments : namedGarments.filter((garment) => !vocabulary.has(garment));
     if (!unsupported.length) {
       kept.push(sentence);
       continue;
@@ -622,4 +702,69 @@ export function enforceClosetAbsenceProseSafety(input: {
     safeText: surviving || input.neutralFallback,
     conflictCodes: [...conflictCodes].slice(0, 6),
   };
+}
+
+const PHRASE_START = /^(?:a|an|the|your|my|this|that|these|those|some|with|and|or|in|for|to|of|own|have)$/;
+
+/**
+ * Does the text name a garment this candidate could be? Every word describing the
+ * garment must fit the item: "navy blazer" is the "Navy wool blazer", while "tan suede
+ * loafers" are not the "Black leather loafers".
+ */
+function namesCandidate(text: string, candidate: EliseWardrobeCandidate): boolean {
+  const known = new Set(
+    [candidate.title, candidate.category, candidate.subcategory, ...candidate.colors, ...candidate.materials]
+      .flatMap((value) => (value ?? '').split(/[^A-Za-z0-9]+/)).flatMap(wordVariants),
+  );
+  const fits = (word: string) => wordVariants(word).some((variant) => known.has(variant));
+  const words = [...text.matchAll(/[A-Za-z0-9]+/g)].map((match) => match[0]);
+  return words.some((word, index) => {
+    if (!garmentClassOf(word) || (words[index + 1] && garmentClassOf(words[index + 1]))) return false;
+    let start = index;
+    while (start > 0 && !PHRASE_START.test(words[start - 1].toLowerCase())) start -= 1;
+    return words.slice(start, index + 1).every(fits);
+  });
+}
+
+const CLOSET_PRONOUN_CLAIM = /\b(?:it|they)(?:'s|'re|\s+is|\s+are)\s+(?:already\s+in\s+your\s+closet|in\s+your\s+closet\s+already)\b/gi;
+/** Joins a second item to the first, so "it" could mean either. */
+const JOINS_ANOTHER_ITEM = /\b(?:with|and|or|plus|over|under|alongside|beside|instead)\b/i;
+/** Introduces an item, so "it" is that item and no longer the one in focus. */
+const INTRODUCES_ITEM = /\b(?:try|buy|buying|purchase|order|shop|get|grab|add|consider|choose|pick|wear|pair|swap|recommend|suggest|go for|opt for)\b/i;
+
+/**
+ * Is "it is already in your closet" about a garment the server loaded from this
+ * customer's own Closet?
+ *
+ * Owning something is not enough: the answer must NAME the owned garment right before
+ * "it". Only an owned item in focus may go unnamed, and only until the answer introduces
+ * another one. An item the customer attached but does not own never borrows evidence.
+ * Anything unclear is no evidence, and every such claim in the answer must pass.
+ */
+export function hasOwnedClosetEvidence(input: {
+  texts: string[];
+  focus: EliseFocusedItem | null | undefined;
+  shortlist: EliseScoredCandidate[];
+  itemAttached: boolean;
+}): boolean {
+  const focused = input.focus?.candidate ?? null;
+  if (focused ? focused.actorRelationship !== 'owned' : input.itemAttached) return false;
+  const seen = (focused ? [focused] : input.focus?.ambiguousCandidates ?? [])
+    .concat(input.shortlist.map(({ candidate }) => candidate));
+  const isOwned = ({ actorRelationship, sourceType }: EliseWardrobeCandidate) =>
+    actorRelationship === 'owned' && sourceType === 'closet';
+
+  return input.texts.every((raw) => {
+    const text = foldApostrophes(raw);
+    return [...text.matchAll(CLOSET_PRONOUN_CLAIM)].every((claim) => {
+      const sentences = splitSentences(text.slice(0, claim.index));
+      const opensSentence = /(?:^|[.!?]\s+)(?:(?:since|because|as|and|plus)\s+)?$/i.test(text.slice(0, claim.index));
+      // "Since it's already..." opens its sentence: the item is in the one before.
+      const own = opensSentence && /[.!?]$/.test(sentences.at(-1) ?? '.') ? sentences.at(-1) : sentences.at(opensSentence ? -2 : -1);
+      const before = (own ?? '').replace(/,?\s*(?:since|because|as|and|but)\s*$/i, '');
+      const named = seen.filter((candidate) => namesCandidate(before, candidate));
+      if (named.length) return named.every(isOwned) && !JOINS_ANOTHER_ITEM.test(before);
+      return focused !== null && !INTRODUCES_ITEM.test(before) && !garmentsNamedIn(before).length;
+    });
+  });
 }

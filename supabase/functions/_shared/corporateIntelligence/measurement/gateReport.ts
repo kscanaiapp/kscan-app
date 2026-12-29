@@ -84,7 +84,9 @@ export function measureG6(indexSource: string) {
   return {
     callGeminiSites: (indexSource.match(/await callGemini\(/g) ?? []).length,
     sharedSystemTextBodies: (indexSource.match(/buildGeminiBody\(geminiSystemText,/g) ?? []).length,
-    fallbackModelWired: /fallbackModelName|isDirectFallbackFailure/.test(indexSource),
+    // A wired fallback model is allowed only when its text carries its own validator origin.
+    fallbackModelUnmapped: /fallbackModelName|isDirectFallbackFailure/.test(indexSource)
+      && !/ciV2Origin = [^;]*'fallback_model';/.test(indexSource),
     finalizerAtPersistence: indexSource.includes('const finalized = ciV2Finalize(assistantText, usedFallback'),
     finalizerOnDisplayedText: indexSource.includes('const refinalized = ciV2Finalize(assistantTextSafe, false)'),
     deterministicReturnsThroughFinalizer: (indexSource.match(/content: ciV2FallbackText\(\),/g) ?? []).length,
@@ -173,7 +175,7 @@ export function buildGateReport(input: {
   const g5 = gov(['corporateIntelligenceV2.handler.test.ts']);
   push('G5', g5.status, `22 scenarios x {unset,false,kill switch}; ${g5.detail}`);
   const g6 = input.g6;
-  const g6ok = g6.callGeminiSites === 3 && g6.sharedSystemTextBodies === 2 && !g6.fallbackModelWired && g6.finalizerAtPersistence && g6.finalizerOnDisplayedText && g6.deterministicReturnsThroughFinalizer === 3;
+  const g6ok = g6.callGeminiSites === 3 && g6.sharedSystemTextBodies === 2 && !g6.fallbackModelUnmapped && g6.finalizerAtPersistence && g6.finalizerOnDisplayedText && g6.deterministicReturnsThroughFinalizer === 3;
   const g6Gov = gov(['corporateIntelligenceV2.handler.test.ts']);
   push('G6', !g6ok ? 'FAIL' : g6Gov.status, `${JSON.stringify(g6)}; ${g6Gov.detail}`);
   const g7 = input.g7;

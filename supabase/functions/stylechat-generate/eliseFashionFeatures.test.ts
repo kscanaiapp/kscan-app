@@ -104,3 +104,44 @@ Deno.test('DEF-CON-002: pre-existing classifications are unchanged, except sweat
     assert.equal(inferLayeringRole(token, null), role, `${token} must still resolve to ${role}`);
   }
 });
+
+// Build 42. Labels the Scanner really produces, with the slot each garment fills.
+Deno.test('the garment a label names decides its role, not the first word that looks like one', () => {
+  const cases: Array<[string | null, string | null, string | null]> = [
+    ['footwear', 'low-top sneaker', 'shoe'], ['footwear', 'low-top sneakers', 'shoe'],
+    ['footwear', 'high-top sneakers', 'shoe'], ['footwear', 'sneaker', 'shoe'], ['footwear', null, 'shoe'],
+    ['shoes', 'high tops', 'shoe'], ['footwear', 'ankle boot', 'shoe'], ['dress shoes', null, 'shoe'],
+    ['dress', 'high-waisted denim skirt', 'bottom'], ['dress pants', null, 'bottom'],
+    ['shirt dress', null, 'one_piece'], ['sweater dress', null, 'one_piece'], ['dress', 'tunic dress', 'one_piece'],
+    ['top', 'zip-up hoodie', 'mid'], ['tops', 'turtleneck sweater', 'mid'], ['tops', 'crew neck', 'base'],
+    ['dress shirt', null, 'base'], ['tunic', 'printed tunic', 'base'], ['bodysuit', 'scoop neck bodysuit', 'base'],
+    ['laptop bag', null, 'accessory'], ['top handle bag', null, 'accessory'], ['cap', 'baseball cap', 'accessory'],
+    ['scarves', 'embroidered scarf', 'accessory'], ['scarves', null, 'accessory'], ['eyewear', null, 'accessory'],
+    ['outerwear', null, 'outer'], ['bottoms', null, 'bottom'],
+    ['jacket with belt', null, 'outer'], ['dress in watch plaid', null, 'one_piece'], ['cape dress', null, 'one_piece'],
+    ['swim trunks', null, null], ['unknown', 'unknown', null],
+  ];
+  for (const [category, subtype, role] of cases) {
+    assert.equal(inferLayeringRole(category, subtype), role, `${category} / ${subtype}`);
+  }
+});
+
+// The app and the backend are tested on the same labels, so a garment cannot fill one
+// slot in Closet and another in Elise. Unclear labels stay unsorted, never guessed.
+Deno.test('misleading, layered, accessory and ambiguous labels (shared with the app test)', () => {
+  const cases: Record<string, string | null> = {
+    "sock boots": "shoe", "dress boots": "shoe", "slip-on mules": "shoe", "ballet flats": "shoe",
+    "espadrilles": "shoe", "slippers": "shoe", "stilettos": "shoe", "pleated midi skirt": "bottom",
+    "skort": "bottom", "boot cut jeans": "bottom", "flat-front pants": "bottom", "tank dress": "one_piece",
+    "blazer dress": "one_piece", "button-down dress": "one_piece", "jersey dress": "one_piece", "playsuit": "one_piece",
+    "overalls": "one_piece", "shirt jacket": "outer", "shacket": "outer", "half-zip jacket": "outer",
+    "windbreaker": "outer", "poncho": "outer", "cape": "outer", "puffer vest": "mid",
+    "waistcoat": "mid", "fleece pullover": "mid", "quarter-zip": "mid", "button-down": "base",
+    "tie-dye shirt": "base", "tie-front blouse": "base", "corset": "base", "satchel": "accessory",
+    "belt bag": "accessory", "tie": "accessory", "bow tie": "accessory", "boot socks": "accessory",
+    "signet ring": "accessory", "hoop earrings": "accessory", "necklace": "accessory", "eyeglasses": "accessory",
+    "wallet": "accessory", "beret": "accessory", "tie-dye": null, "drawstring": null,
+    "clogs": null, "suit": null,
+  };
+  for (const [label, role] of Object.entries(cases)) assert.equal(inferLayeringRole(null, label), role, label);
+});

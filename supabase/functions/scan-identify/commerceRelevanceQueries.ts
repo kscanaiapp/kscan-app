@@ -78,6 +78,9 @@ const APPAREL_ONLY_ATTRS: ReadonlySet<string> = new Set([
   'fit', 'neckline', 'neckline_or_lapel', 'sleeve', 'sleeve_length', 'waist', 'waist_treatment',
 ]);
 
+/** Words that mean nothing on their own once the word before them is already in the query. */
+const DANGLING_WORDS: ReadonlySet<string> = new Set(['tone', 'tones', 'finish', 'trim', 'blend']);
+
 function collapseSpaces(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -140,7 +143,8 @@ function finalizeQuery(parts: string[], maxTerms = TARGET_QUERY_KEY_TERMS_MAX, b
     // An earlier, already-selected phrase is never edited; only a later,
     // overlapping one is trimmed to the tokens it newly contributes.
     const residual = tokens.filter((t) => !seen.has(t.toLowerCase()));
-    if (!residual.length) continue;
+    // "gold tone" after "gold" would leave a lone "tone": the phrase adds nothing.
+    if (residual.every((t) => DANGLING_WORDS.has(t.toLowerCase()))) continue;
     for (const t of residual) seen.add(t.toLowerCase());
     phrases.push(residual.join(' '));
   }
@@ -370,6 +374,13 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
   const category = usable(id.item_type) || usable(attrs.category);
   const silhouette = usable(id.silhouette) || usable(attrs.silhouette);
   const pattern = usable(id.pattern) || usable(attrs.pattern);
+  // What a shopper would type: "floral", not the whole description. "Solid with
+  // striped trim" is a solid garment, and a "plaid coat" already names its pattern.
+  const patternToken = /^solid\b/i.test(pattern) || patternForQuery(subtype)
+    ? ''
+    : patternForQuery(pattern).toLowerCase().split(/[\s,;]+/)
+      .find((w) => w !== 'logo' && DISCRIMINATING_PATTERN_TOKENS.has(w)) ?? '';
+  const patternWord = patternToken === 'polka' ? 'polka dot' : patternToken === 'animal' ? 'animal print' : patternToken;
   const brand = brandIfAllowed(id, input.brandAllowed);
 
   let primaryParts: string[] = [];
@@ -382,6 +393,7 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
     primaryParts = [
       ...colorTerms,
       subtype,
+      patternWord,
       silhouette && !/\b(oversized|minimalist)\b/i.test(silhouette) ? silhouette : '',
       primaryMaterial,
       // fit/length only when strongly useful (cropped/wide-leg style signals)
@@ -413,6 +425,7 @@ export function buildCategoryCommerceQueries(input: RelevanceQueryInput): Releva
     primaryParts = [
       ...colorTerms,
       subtype || 'bag',
+      patternWord,
       shape && shape !== subtype ? shape : '',
       carry && !subtype.toLowerCase().includes(carry) ? carry : '',
       primaryMaterial,

@@ -1,6 +1,6 @@
 // End-to-end behavioral regression for the Watchlist provider-dispatch entitlement guard (#524) through
 // the REAL commerce-watch-refresh entrypoint. Every network call is stubbed; nothing leaves the process.
-// The "provider" is recognised by host (farfetch3.p.rapidapi.com).
+// The "provider" is recognised by host (kickscrew-sneakers-data.p.rapidapi.com).
 //
 // Why this exists: watchEntitlementGuard.test.ts proves the guard unit in isolation, but nothing exercised
 // the call site in runRefreshCycle or the claim -> dispatch ordering. Mutants that bypass the guard, make
@@ -35,8 +35,8 @@ let entitlementAnswer: (userId: string, entitlementKey: string, callNumber: numb
 
 function watchRow(id: string, userId: string) {
   return {
-    id, user_id: userId, source: 'farfetch',
-    canonical_url: 'https://www.farfetch.com/shopping/women/test-item-12345.aspx',
+    id, user_id: userId, source: 'kickscrew',
+    canonical_url: 'https://www.kickscrew.com/products/test-sneaker',
     currency: 'USD', current_price_amount: 100, target_price_amount: 90, watch_intent: 'buy_under',
     target_reached_at: null, last_status: 'available', consecutive_failures: 0,
     last_checked_at: '2026-10-08T00:00:00Z', status: 'active', display_title: 'Test item', push_enabled: true,
@@ -63,7 +63,7 @@ globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) =>
     return Response.json(claimRows);
   }
   if (url.includes('/rest/v1/app_config')) return Response.json([{ value: { enabled: true } }]);
-  if (url.includes('farfetch3.p.rapidapi.com')) return new Response('{"stub":"provider"}', { status: 500 });
+  if (url.includes('kickscrew-sneakers-data.p.rapidapi.com')) return new Response('{"stub":"provider"}', { status: 500 });
   if (url.includes('/rpc/append_user_commerce_watch_event')) return Response.json(null);
   if (url.includes('/rest/v1/user_commerce_watches') && method === 'PATCH') return new Response(null, { status: 204 });
   if (url.includes('/rest/v1/')) return Response.json([]);
@@ -74,18 +74,18 @@ Deno.env.set('SUPABASE_URL', 'https://stub.invalid');
 Deno.env.set('SUPABASE_ANON_KEY', 'anon');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'service');
 Deno.env.set('WATCHLIST_WORKER_SECRET', WORKER_SECRET);
-Deno.env.set('FARFETCH3_ENABLED', 'true');
+Deno.env.set('KICKSCREW_ENABLED', 'true');
 Deno.env.set('RAPIDAPI_KEY', 'stub-key');
 
 await import('./index.ts');
 if (!handler) throw new Error('commerce-watch-refresh did not register a handler');
 const worker = handler as Handler;
 
-const providerCalls = () => recorded.filter((r) => r.url.includes('farfetch3.p.rapidapi.com')).length;
+const providerCalls = () => recorded.filter((r) => r.url.includes('kickscrew-sneakers-data.p.rapidapi.com')).length;
 const rowWrites = () => recorded.filter((r) => r.method === 'PATCH' && r.url.includes('user_commerce_watches')).length;
 const eventAppends = () => recorded.filter((r) => r.url.includes('append_user_commerce_watch_event')).length;
 const pushLookups = () => recorded.filter((r) => r.url.includes('user_device_push_tokens') || r.url.includes('exp.host')).length;
-const unexpectedHosts = () => recorded.filter((r) => !r.url.startsWith('https://stub.invalid') && !r.url.includes('farfetch3.p.rapidapi.com')).map((r) => r.url);
+const unexpectedHosts = () => recorded.filter((r) => !r.url.startsWith('https://stub.invalid') && !r.url.includes('kickscrew-sneakers-data.p.rapidapi.com')).map((r) => r.url);
 
 type SweepBody = { claimed: number; results: Array<Record<string, unknown>> };
 async function sweep() {

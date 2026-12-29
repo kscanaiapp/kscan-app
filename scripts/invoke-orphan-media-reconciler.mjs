@@ -49,11 +49,13 @@ export class InvokerError extends Error {
   }
 }
 
-export function targetUrl(ref = STAGING_REF) {
-  if (ref === PRODUCTION_REF) {
+// Production is refused unless the caller opts in explicitly. The opt-in selects a
+// target only: the dry-run invariant below applies to it unchanged.
+export function targetUrl(ref = STAGING_REF, { allowProduction = false } = {}) {
+  if (ref === PRODUCTION_REF && allowProduction !== true) {
     throw new InvokerError(EXIT.CONFIG, 'Target ref is the production project. Refusing.');
   }
-  if (ref !== STAGING_REF) {
+  if (ref !== STAGING_REF && ref !== PRODUCTION_REF) {
     throw new InvokerError(EXIT.CONFIG, 'Unrecognised target project ref. Refusing.');
   }
   return `https://${ref}.supabase.co/functions/v1/${FUNCTION_SLUG}`;
@@ -107,11 +109,12 @@ export function projectDryRunResponse(body) {
 export async function invokeReconciler({
   secret,
   ref = STAGING_REF,
+  allowProduction = false,
   fetchImpl = globalThis.fetch,
   timeoutMs = REQUEST_TIMEOUT_MS,
 } = {}) {
   // Target first: a production ref is refused even when no secret is present.
-  const url = targetUrl(ref);
+  const url = targetUrl(ref, { allowProduction });
   if (typeof secret !== 'string' || secret.trim() === '') {
     throw new InvokerError(EXIT.CONFIG, 'ORPHAN_MEDIA_SWEEP_SECRET is not set. Refusing to invoke.');
   }
@@ -148,11 +151,13 @@ export async function invokeReconciler({
 }
 
 function parseArgs(argv) {
-  const args = { summaryFile: null };
+  const args = { summaryFile: null, production: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--summary-file' && argv[i + 1]) {
       args.summaryFile = argv[i + 1];
       i += 1;
+    } else if (argv[i] === '--production-dry-run') {
+      args.production = true;
     } else {
       throw new InvokerError(EXIT.CONFIG, `Unknown argument: ${argv[i]}`);
     }
@@ -162,8 +167,11 @@ function parseArgs(argv) {
 
 export async function main(argv = process.argv.slice(2), env = process.env) {
   try {
-    const { summaryFile } = parseArgs(argv);
-    const summary = await invokeReconciler({ secret: env.ORPHAN_MEDIA_SWEEP_SECRET });
+    const { summaryFile, production } = parseArgs(argv);
+    const summary = await invokeReconciler({
+      secret: env.ORPHAN_MEDIA_SWEEP_SECRET,
+      ...(production ? { ref: PRODUCTION_REF, allowProduction: true } : {}),
+    });
     const line = JSON.stringify(summary);
     console.log(line);
     if (summaryFile) fs.writeFileSync(summaryFile, `${JSON.stringify(summary, null, 2)}\n`);

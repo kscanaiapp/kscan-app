@@ -136,11 +136,13 @@ export function isValidTaxonomyCategory(category: string | null | undefined): bo
 
 function routeFromSubtype(subtype: string | null | undefined): ScannerCategoryRoute | null {
   if (!subtype || isGenericToken(subtype)) return null;
+  // The shared category reads the whole name; the word patterns only cover names it does not know.
+  const fromCategory = categoryToScannerRoute(normalizeCategory(subtype));
+  if (fromCategory) return fromCategory;
   for (const row of SUBTYPE_ROUTE_PATTERNS) {
     if (row.pattern.test(subtype)) return row.route;
   }
-  const cat = normalizeCategory(subtype);
-  return categoryToScannerRoute(cat);
+  return null;
 }
 
 function routeFromLabelHeuristic(label: string | null | undefined): ScannerCategoryRoute | null {

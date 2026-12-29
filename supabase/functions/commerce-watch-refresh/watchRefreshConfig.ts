@@ -61,7 +61,7 @@ export const REFRESH_CONCURRENCY = readIntEnv('WATCHLIST_REFRESH_CONCURRENCY', 4
  *
  * NOTE (WL-09): this is DOCUMENTATION, not an enforced control. Nothing imports
  * it -- the real deadline is each adapter's own PROVIDER_TIMEOUT_MS (4000ms,
- * enforced with an AbortController in farfetch3Provider.ts / kicksCrewProvider.ts),
+ * enforced with an AbortController in kicksCrewProvider.ts),
  * so setting WATCHLIST_REFRESH_CALL_DEADLINE_MS changes nothing. It is retained
  * only because MIN_REFRESH_INTERVAL_MS's floor is reasoned against a bound on how
  * long one cycle can last; an operator must not mistake it for a live control.
