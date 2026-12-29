@@ -79,7 +79,7 @@ function createStore(actorRequest, { groupId = 'live-multi-1' } = {}) {
     batchQueueLockRef: { current: false },
     batchActorRequestRef: { current: actorRequest },
     batchSavedIdsRef: { current: {} },
-    batchSavingItemIdsRef: { current: new Set() },
+    batchSavingItemIdsRef: { current: new Map() },
     batchGroupIdRef: { current: groupId },
     batchSessionKeyRef: { current: 'live-session-1' },
     batchCommerceFlightsRef: { current: new Map() },
