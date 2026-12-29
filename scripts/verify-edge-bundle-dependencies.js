@@ -25,15 +25,11 @@
  * governed-version, source-identity and bundler-identity checks, so it cannot
  * certify a graph the test suite never ran. Review its diff like a lock change.
  *
- * LIMITATION (recorded, not hidden): `supabase functions deploy` re-bundles on
- * its own after this gate. This gate proves what the governed bundler produces
- * from this exact source at gate time, on the same runner, immediately before
- * deploy. On its own it does not prove the uploaded artifact is byte-identical
- * to the verified one. For that, each passing result reports
- * facts.expectedEzbrSha256: the `ezbr_sha256` the platform reports for an
- * upload of exactly the certified bundle (B42-GATE-01). The Production deployer
- * requires the deployed function's digest to equal it, after the upload, and
- * restores the captured prior bundle when it does not.
+ * SCOPE: this gate proves what the governed bundler produced from this exact source
+ * on this runner. The Production deployer uploads that same file (--keep-bundles), after
+ * starting it in isolation, so nothing is bundled again (B42-GATE-01). Each passing result
+ * reports facts.expectedEzbrSha256, the `ezbr_sha256` the platform must report for it.
+ * The Staging deployer still uses `supabase functions deploy`, which bundles again.
  *
  * Exit codes: 0 pass, 1 verification failure, 2 usage error, 3 tooling failure.
  */

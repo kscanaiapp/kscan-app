@@ -138,3 +138,32 @@ test('the workflow proves the certified bundle before any credential, migration 
   assert.ok(steps.slice(0, proof).every((step) => !JSON.stringify(step).includes('secrets.')), 'nothing before it holds a secret');
   assert.match(steps[at('Deploy function')].env.CERTIFIED_BUNDLE_PATH, /runner\.temp.*certified-bundle/);
 });
+
+test('the Staging proof promotes and restores exact bytes, never touches Production, and changes nothing it cannot undo', async (t) => {
+  const { proveOnStaging } = await import(pathToFileURL(path.join(ROOT, 'scripts/prove-staging-certified-promotion.mjs')).href);
+  const held = await artifact(t);
+  const old = ezbrBody(Buffer.from('OLD ESZIP'));
+  const run = async ({ readable = true, wrongDigest = false, outage = false } = {}) => {
+    let serving = old; const uploads = [];
+    const fetchImpl = async (url, init = {}) => {
+      assert.equal(url.includes(PRODUCTION), false);
+      if (init.method === 'OPTIONS') return new Response('ok', { status: outage && serving !== old ? 503 : 200 });
+      if (url.endsWith('/body')) return new Response(readable ? serving : 'other');
+      if (init.method === 'PATCH') { serving = init.body; uploads.push(sha(init.body)); return new Response('{}'); }
+      return Response.json({ status: 'ACTIVE', verify_jwt: true, entrypoint_path: 'file:///old',
+        ezbr_sha256: wrongDigest && serving !== old && sha(serving) !== sha(old) ? 'f'.repeat(64) : sha(serving) });
+    };
+    const result = await proveOnStaging({ functionName: 'f', artifact: held, runtime: RUNTIME, token: 't', fetchImpl,
+      isolate: async () => {}, wait: () => new Promise((resolve) => { setImmediate(resolve); }) });
+    return { result, uploads, restored: sha(serving) === sha(old) };
+  };
+  const good = await run();
+  assert.equal(good.result.ok, true);
+  assert.deepEqual(good.uploads, [held.ezbrSha256, sha(old)]);
+  const unreadable = await run({ readable: false });
+  assert.deepEqual([unreadable.result.ok, unreadable.result.changed, unreadable.uploads.length], [false, false, 0]);
+  for (const options of [{ wrongDigest: true }, { outage: true }]) {
+    const bad = await run(options);
+    assert.deepEqual([bad.result.ok, bad.restored], [false, true]);
+  }
+});
