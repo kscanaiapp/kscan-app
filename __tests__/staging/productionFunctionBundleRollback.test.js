@@ -414,7 +414,7 @@ test('an existing function cannot be replaced without a capture', () => {
   assert.match(src, /rollback_strategy: priorVersion \? 'restore_captured_bundle'/);
 
   // The capture runs only for an EXISTING function, and BEFORE the deploy.
-  assert.ok(src.indexOf('if (prior) {') < src.indexOf('runSupabaseProduction(deployArgs)'));
+  assert.ok(src.indexOf('if (prior) {') < src.indexOf('await upload({ body: artifact.body'));
 
   // Automatic rollback carries the capture through.
   assert.match(src, /\.\.\.\(capturePath \? \['--capture', capturePath\] : \[\]\)/);
@@ -426,7 +426,7 @@ test('the chain is capture -> verify -> deploy -> validate -> restore -> validat
 
   const order = [
     deploy.indexOf('const captured = runPrivateCapture(fnName)'),
-    deploy.indexOf('runSupabaseProduction(deployArgs)'),
+    deploy.indexOf('await upload({ body: artifact.body'),
     deploy.indexOf('await shallowHealthCheck(fnName'),
     deploy.indexOf('rollback-production-function.mjs'),
   ];

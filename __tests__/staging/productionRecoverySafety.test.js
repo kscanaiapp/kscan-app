@@ -511,7 +511,8 @@ test('actual deployment rejects stale candidate and rolls back; exact same sourc
   // B42-GATE-01: a deployed artifact that is not the gate-certified bundle is
   // rolled back even when its source matches, and no deployment starts
   // without the certified digest.
-  for (const mode of ['stale-candidate', 'same-source', 'changed-success', 'artifact-mismatch', 'missing-digest']) {
+  for (const mode of ['stale-candidate', 'same-source', 'changed-success', 'artifact-mismatch', 'missing-digest',
+    'isolation-failure', 'unknown-outcome', 'recapture']) {
     const result = spawnSync(process.execPath, ['--experimental-vm-modules',
       path.join(ROOT, '__tests__/helpers/productionDeployMainProbe.mjs'), ROOT, mode], { encoding: 'utf8' });
     assert.equal(result.status, 0, `${mode}: ${result.stdout}\n${result.stderr}`);

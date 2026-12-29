@@ -585,7 +585,7 @@ test('the governed production workflow runs the gate twice, before any write, wi
     const names = job.steps.map((s) => s.name);
     const step = job.steps.find((s) => s.name === stepName);
     assert.ok(step, `${jobName} must run "${stepName}"`);
-    assert.match(step.run, /node scripts\/verify-edge-bundle-dependencies\.js --function "\$FN" --report "\$RUNNER_TEMP\//);
+    assert.match(step.run, /node scripts\/verify-edge-bundle-dependencies\.js --function "\$FN" (?:--keep-bundles "\$RUNNER_TEMP\/certified-bundle" )?--report "\$RUNNER_TEMP\//);
     assert.equal(step.env.FN, '${{ needs.preflight.outputs.function_name }}');
     assert.ok(!step['continue-on-error'], 'the gate may not be advisory');
     assert.ok(!('if' in step), 'the gate may not be conditional');

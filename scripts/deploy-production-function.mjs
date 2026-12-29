@@ -25,6 +25,8 @@
  *   EXPECTED_EZBR_SHA256        (B42-GATE-01: the artifact digest the deploy-bundle
  *                               gate derived from the bundle it certified on this
  *                               runner; the deployed ezbr_sha256 must equal it)
+ *   CERTIFIED_BUNDLE_PATH       (the bundle that gate retained; it is started in
+ *                               isolation first, and these bytes are what is uploaded)
  */
 
 import fs from 'node:fs';
@@ -45,13 +47,13 @@ import {
   PRODUCTION_PROJECT_REF,
 } from './lib/production-helpers.mjs';
 import { assertGovernedCommit } from './production-deploy-preflight.mjs';
-import { runWithTransientEdgeRuntimePullRetry } from './lib/supabase-deploy-retry.mjs';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { packRecovery, unpackRecovery, recoveryHash, managedRecoveryStore, recoverAfterFailure, RECOVERY_BUCKET } from './lib/production-recovery.mjs';
 import { checkProductionContract } from './lib/production-contract-check.mjs';
 import { runPrivateCapture } from './lib/private-function-capture.mjs';
 import { verifyCandidateIdentity } from './lib/production-candidate-identity.mjs';
+import { loadCertifiedArtifact, proveInIsolation, uploadArtifact, fetchServedArtifact } from './lib/certified-artifact.mjs';
 
 const DEFAULT_GOVERNED_BRANCH = 'rebuild/backend-authority-v2';
 const BUNDLE_HASH_FIELDS = ['ezbr_sha256', 'sha256', 'bundle_sha256', 'hash'];
@@ -168,6 +170,18 @@ async function main() {
   if (!/^[a-f0-9]{64}$/.test(expectedEzbrSha256)) {
     fail('EXPECTED_EZBR_SHA256 (the deploy-bundle gate artifact digest from this runner) is required');
   }
+  // The certified bytes must start and answer their contract with no network and no
+  // credentials before anything reads or writes Production. They are then the upload.
+  const { bundler } = JSON.parse(fs.readFileSync(path.join('config', 'edge-bundle-dependency-certification.json'), 'utf8'));
+  let artifact;
+  let isolation;
+  try {
+    artifact = loadCertifiedArtifact({ bundlePath: process.env.CERTIFIED_BUNDLE_PATH, expectedEzbrSha256 });
+    isolation = await proveInIsolation({ artifact, functionName: fnName, verifyJwt,
+      image: bundler.image, imageDigest: bundler.imageRepoDigest });
+  } catch (err) {
+    fail(`Candidate refused before any Production call: ${err.message}`);
+  }
 
   if (process.env.SKIP_PRODUCTION_PREFLIGHT !== 'true') {
     execFileSync(process.execPath, [
@@ -217,8 +231,12 @@ async function main() {
   }
 
   const commit = gitHeadSha();
-  const deployArgs = ['functions', 'deploy', fnName, '--project-ref', PRODUCTION_PROJECT_REF];
-  if (!verifyJwt) deployArgs.push('--no-verify-jwt');
+  const upload = (options) => uploadArtifact({ projectRef: PRODUCTION_PROJECT_REF,
+    token: process.env.SUPABASE_ACCESS_TOKEN, functionName: fnName, ...options });
+  // Rebuilding captured source only matches on the host that built it, so keep the
+  // serving bytes themselves. When they cannot be read exactly, the capture still applies.
+  const priorBody = prior ? await fetchServedArtifact({ projectRef: PRODUCTION_PROJECT_REF,
+    token: process.env.SUPABASE_ACCESS_TOKEN, functionName: fnName, ezbrSha256: priorBundleHash }) : null;
 
   console.log(JSON.stringify({
     phase: 'deploy',
@@ -230,6 +248,8 @@ async function main() {
     sourceCommit: commit,
     sourceHash,
     verifyJwt,
+    isolation,
+    exactPriorArtifactHeld: Boolean(priorBody),
   }, null, 2));
 
   const dir = ensureArtifactsDir('production-deployments');
@@ -271,17 +291,8 @@ async function main() {
       }
       replacementAttempted = true;
       writeJsonArtifact(manifestPath, { ...priorManifest, recovery: reference, replacement_attempted: true });
-        await runWithTransientEdgeRuntimePullRetry(
-          () => runSupabaseProduction(deployArgs),
-          {
-            onRetry: ({ attempt, nextAttempt, attempts, delayMs }) => {
-              console.warn(
-                `Transient GHCR Edge Runtime pull throttle on deploy attempt ${attempt}; ` +
-                  `retrying attempt ${nextAttempt}/${attempts} in ${delayMs}ms.`,
-              );
-            },
-          },
-        );
+      await upload({ body: artifact.body, ezbrSha256: artifact.ezbrSha256, verifyJwt, exists: Boolean(prior),
+        entrypointPath: pathToFileURL(path.join(process.cwd(), 'supabase', 'functions', fnName, 'index.ts')).href });
 
       const afterList = listFunctions();
       const deployed = findFunction(afterList, fnName);
@@ -331,6 +342,7 @@ async function main() {
         contract,
         identity_verified: identityVerified,
         candidate_identity: candidateIdentity,
+        isolation,
         replacement_attempted: true,
         recovery: reference,
         rollback_strategy: priorVersion ? 'restore_captured_bundle' : 'remove_or_disable_new_function',
@@ -346,6 +358,18 @@ async function main() {
         '__tests__/staging/productionRecoverySafety.test.js'], { encoding: 'utf8', stdio: 'inherit' });
     },
     recover: async () => {
+      if (priorBody) {
+        try {
+          await upload({ body: priorBody, ezbrSha256: priorBundleHash, verifyJwt: prior.verify_jwt, exists: true,
+            entrypointPath: prior.entrypoint_path, importMapPath: prior.import_map_path });
+          const restored = findFunction(listFunctions(), fnName);
+          if (readBundleHash(restored) === priorBundleHash && restored.verify_jwt === prior.verify_jwt &&
+              restored.status === 'ACTIVE' && (await shallowHealthCheck(fnName, prior.verify_jwt)).ok) {
+            console.log(JSON.stringify({ phase: 'recovered', method: 'exact_prior_artifact', ezbr_sha256: priorBundleHash }));
+            return;
+          }
+        } catch { /* The captured source below is the independent way back. */ }
+      }
       execFileSync(process.execPath, [
         path.join('scripts', 'rollback-production-function.mjs'), '--manifest', manifestPath,
         ...(capturePath ? ['--capture', capturePath] : []),
