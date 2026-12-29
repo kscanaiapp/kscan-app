@@ -52,6 +52,8 @@ export function clampPolls(value: unknown): number {
 }
 
 export async function handleVtoReconcile(req: Request, deps: VtoReconcileEntrypointDeps): Promise<Response> {
+  // The governed deployer requires a 2xx here before it keeps a deployment. No CORS: nothing in a browser may call this.
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
 
   const expected = await deps.expectedSecretDigest().catch(() => null);

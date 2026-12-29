@@ -130,3 +130,11 @@ Deno.test('RECON-9 the entrypoint wires the dedicated secret, the OFF-by-default
   assert(source.includes('enabled: value?.enabled === true'));
   assert(!/\.generate\(|settle_vto|reserve_vto|SERVICE_ROLE/.test(source));
 });
+
+Deno.test('RECON-10 the deployment probe is answered without reading the secret, the control or an attempt', async () => {
+  const untouched = () => { throw new Error('must not be read'); };
+  const response = await handleVtoReconcile(new Request('https://example.invalid/', { method: 'OPTIONS' }),
+    { expectedSecretDigest: untouched, readControl: untouched, reconcilerDeps: untouched });
+  assertEquals(response.status, 204);
+  assertEquals([...response.headers.keys()].some((name) => name.startsWith('access-control-')), false);
+});
