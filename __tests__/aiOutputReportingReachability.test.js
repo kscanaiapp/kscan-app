@@ -164,6 +164,9 @@ test('ST-12: every screen that shows the Stylist model reason for an outfit can 
     assert.ok(controlAt > proseAt && controlAt - proseAt < 200, `${file}: the control must sit directly under the reason`);
     assert.ok(code.slice(controlAt, controlAt + 200).includes(target), `${file}: the report must name what was reported`);
   }
+  // Packing shows several model reasons per plan; one control covers the plan.
+  const plan = readCode('components/packing/PackingPlanView.tsx');
+  assert.match(plan, /<ReportOutfitReason targetId=\{`packing_plan:\$\{plan\.planId\}`\} \/>/);
   // 'StyleChat' is the feature the content_reports CHECK already admits for Elise text.
   assert.match(
     readCode('components/stylist/ReportOutfitReason.tsx'),

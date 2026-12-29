@@ -1,7 +1,7 @@
 /**
  * "Report this suggestion" (ST-12).
  *
- * The Stylist's reason for an outfit is written by a model, so every screen that
+ * The reasons for an outfit or packing plan are written by a model, so every screen that
  * shows it needs the in-app report route Elise and Scan Results already have.
  * Opens the shared report sheet; sends an identifier, never the text or a photo.
  */

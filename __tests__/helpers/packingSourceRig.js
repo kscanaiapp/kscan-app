@@ -76,6 +76,7 @@ function rig(os = 'ios', seed = {}) {
         ...renderer.runtimeModules, 'react-native': rn, '../../constants/theme': h.deepStub(), '../luxury': { PrimaryButton: 'PrimaryButton' }, './packingDates': dates, './PackingDateRangePicker': picker, '../../types/packing': types
     });
     const views = h.runModule('components/packing/PackingPlanView.tsx', {
+        '../stylist/ReportOutfitReason': { ReportOutfitReason: 'ReportOutfitReason' },
         ...renderer.runtimeModules, 'react-native': rn, '../../constants/theme': h.deepStub(), '../../services/haptics': { selectionTick() { } }, '../luxury': { SectionHeader: 'SectionHeader' }, '../../types/packing': types
     });
     const chips = h.runModule('services/refinementChips.ts', {});
