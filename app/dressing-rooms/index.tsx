@@ -38,6 +38,7 @@ import {
 } from '../../components/luxury';
 import { COLORS, LUXURY, MOTION, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../services/responsiveLayout';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useAuthSession } from '../../contexts/AuthSessionContext';
 import { useFeatureFreeze } from '../../hooks/useFeatureFreeze';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -316,6 +317,12 @@ function SharedRoomSkeletonCard({ style }: { style?: any }) {
   );
 }
 
+/** Room tile width: the certified two-up phone grid, three-up on regular widths. */
+function useRoomGridItemStyle() {
+  const { isRegular } = useResponsiveLayout();
+  return isRegular ? styles.gridItemRegular : styles.gridItem;
+}
+
 function SharedWithMeSection({
   rooms,
   loading,
@@ -343,6 +350,7 @@ function SharedWithMeSection({
     return null;
   }
 
+  const gridItemStyle = useRoomGridItemStyle();
   const presentation = getSharedWithMeSectionPresentation({
     phase,
     rooms,
@@ -391,8 +399,8 @@ function SharedWithMeSection({
             <Text style={styles.sharedLoadingLabel}>Loading shared rooms…</Text>
           </View>
           <View style={styles.roomGrid}>
-            <SharedRoomSkeletonCard style={styles.gridItem} />
-            <SharedRoomSkeletonCard style={styles.gridItem} />
+            <SharedRoomSkeletonCard style={gridItemStyle} />
+            <SharedRoomSkeletonCard style={gridItemStyle} />
           </View>
         </>
       ) : null}
@@ -416,7 +424,7 @@ function SharedWithMeSection({
               removing={removingToken === room.shareToken}
               onOpen={onOpen}
               onRemove={onRemove}
-              style={styles.gridItem}
+              style={gridItemStyle}
               index={index}
             />
           ))}
@@ -515,6 +523,7 @@ function CreateRoomModal({
                 multiline
               />
               {error ? <Text style={styles.error}>{error}</Text> : null}
+              <View style={styles.modalActions}>
               <PrimaryButton
                 title={saving ? 'Creating' : 'Create Room'}
                 onPress={handleSave}
@@ -528,6 +537,7 @@ function CreateRoomModal({
                 disabled={saving}
                 accessibilityLabel="Cancel create room"
               />
+              </View>
             </View>
           </ScrollView>
         </View>
@@ -537,6 +547,7 @@ function CreateRoomModal({
 }
 
 function DressingRoomsContent() {
+  const gridItemStyle = useRoomGridItemStyle();
   const { rooms, loading, error, reload } = useDressingRooms();
   const shared = useSharedRoomMemberships();
   const [creating, setCreating] = useState(false);
@@ -654,7 +665,7 @@ function DressingRoomsContent() {
         {!loading && !error && rooms.length > 0 ? (
           <View style={styles.roomGrid}>
             {rooms.map((room) => (
-              <RoomCard key={room.id} room={room} style={styles.gridItem} />
+              <RoomCard key={room.id} room={room} style={gridItemStyle} />
             ))}
           </View>
         ) : null}
@@ -775,6 +786,12 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     width: '50%',
+    padding: SPACING.sm,
+  },
+  // Regular-width windows only: three boards per row instead of two
+  // phone tiles stretched across the content column.
+  gridItemRegular: {
+    width: '33.333%',
     padding: SPACING.sm,
   },
   homeButton: {
@@ -924,6 +941,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
     padding: SPACING.xl,
+  },
+  modalActions: {
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
   },
   modalCard: {
     borderRadius: RADIUS.xl,

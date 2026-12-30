@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { LUXURY, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { VOICESCAN_ENABLED } from '../../constants/featureFlags';
 import { KPlusGate } from '../kplus/KPlusGate';
 
@@ -51,8 +52,9 @@ function FeatureBlockContent({ feature }: { feature: FeatureBlock }) {
 }
 
 function FeatureBlockView({ feature }: { feature: FeatureBlock }) {
+  const { isRegular } = useResponsiveLayout();
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, isRegular && styles.blockRegular]}>
       <FeatureBlockContent feature={feature} />
     </View>
   );
@@ -152,6 +154,10 @@ const styles = StyleSheet.create({
     borderColor: LUXURY.colors.border,
     padding: SPACING.lg,
     ...SHADOWS.editorialSmall,
+  },
+  // Regular widths: the pair fills the row instead of leaving a gap at the end.
+  blockRegular: {
+    flexGrow: 1,
   },
   blockHeader: {
     flexDirection: 'row',

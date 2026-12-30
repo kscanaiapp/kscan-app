@@ -9,6 +9,7 @@ import {
   Pressable,
 } from 'react-native';
 import { LUXURY, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { CONTENT_MAX_WIDTH, FORM_MAX_WIDTH } from '../../services/responsiveLayout';
 import { LuxuryButton } from '../luxury/LuxuryButton';
 import { PrivacyFooter } from '../luxury/PrivacyFooter';
 import { ScanRoomHeader } from './ScanRoomHeader';
@@ -149,11 +150,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: LUXURY.colors.ivory,
   },
+  // Centered column: inert on phones, caps the landing on regular widths.
   content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.xxxl,
   },
   heroCard: {
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
     borderRadius: RADIUS.xl,
     borderWidth: 1,
     borderColor: 'rgba(198, 161, 91, 0.24)',
@@ -210,6 +218,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   ctaStack: {
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
     gap: SPACING.md,
     marginTop: SPACING.xl,
   },

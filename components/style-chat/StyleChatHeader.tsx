@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
+import { CONTENT_MAX_WIDTH } from '../../services/responsiveLayout';
 import { STYLE_CHAT_COPY } from '../../constants/styleChat';
 import { ELISE_IDENTITY } from '../../constants/elise';
 import { useStylistIdentity } from '../../hooks/useStylistIdentity';
@@ -183,8 +184,11 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 4,
   },
+  // Capped to the shared content column on regular widths; inert on phones.
   topRow: {
     width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
