@@ -140,6 +140,7 @@ function Chips<T extends string>({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               accessibilityLabel={`${label}: ${option.label}`}
+              hitSlop={{ top: 7, bottom: 7 }}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
             </TouchableOpacity>

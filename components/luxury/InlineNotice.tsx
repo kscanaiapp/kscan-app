@@ -128,6 +128,8 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.sm,
     ...SHADOWS.editorialSmall,
+    // Android paints elevation through the translucent background as a grey slab.
+    elevation: 0,
   },
   textBlock: {
     flex: 1,

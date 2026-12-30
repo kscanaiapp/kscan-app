@@ -401,6 +401,7 @@ export default function AuthScreen() {
           <View style={styles.tabRow}>
             <Pressable
               testID="auth-mode-signin"
+              hitSlop={{ top: 5, bottom: 5 }}
               style={styles.tab}
               onPress={() => switchMode('sign-in')}
               disabled={busy}
@@ -415,6 +416,7 @@ export default function AuthScreen() {
             </Pressable>
             <Pressable
               testID="auth-mode-create-account"
+              hitSlop={{ top: 5, bottom: 5 }}
               style={styles.tab}
               onPress={() => switchMode('create-account')}
               disabled={busy}

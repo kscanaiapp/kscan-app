@@ -158,6 +158,7 @@ function WatchlistHomeContent() {
           <ActivityIndicator size="large" color={LUXURY.colors.plum} />
         </View>
       ) : watches.length === 0 ? (
+        error ? null : (
         <View style={styles.centerFill}>
           <EmptyStateCard
             title="Nothing on your Watchlist yet"
@@ -166,6 +167,7 @@ function WatchlistHomeContent() {
             testID="watchlist-empty-state"
           />
         </View>
+        )
       ) : (
         // LuxuryScreen keeps scrollable={false} so the header and the
         // refreshing/error banners above stay pinned (matching Looks and

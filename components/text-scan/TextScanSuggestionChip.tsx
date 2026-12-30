@@ -28,6 +28,7 @@ export function TextScanSuggestionChip({
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? `Use suggestion: ${label}`}
+      hitSlop={{ top: 3, bottom: 3 }}
     >
       <Text style={styles.sparkle}>✦</Text>
       <Text style={styles.label} numberOfLines={1}>
