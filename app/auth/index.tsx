@@ -578,6 +578,7 @@ export default function AuthScreen() {
               style={styles.forgotPasswordButton}
               accessibilityRole="link"
               accessibilityLabel="Forgot password"
+              hitSlop={{ top: 11, bottom: 11 }}
               accessibilityState={{ disabled: busy }}
             >
               <Text style={[styles.secondaryLinkAction, busy && styles.disabled]}>
@@ -593,6 +594,7 @@ export default function AuthScreen() {
           style={styles.secondaryLinkRow}
           accessibilityRole="button"
           accessibilityLabel={mode === 'sign-in' ? 'Create an account' : 'Sign in to existing account'}
+          hitSlop={{ top: 8, bottom: 8 }}
           accessibilityState={{ disabled: busy }}
         >
           <Text style={styles.secondaryLink}>
@@ -611,6 +613,7 @@ export default function AuthScreen() {
             onPress={() => void Linking.openURL('https://kscan.app/legal/privacy')}
             accessibilityRole="link"
             accessibilityLabel="Open Privacy Policy"
+            hitSlop={{ top: 15, bottom: 15 }}
           >
             <Text style={styles.legalLinkText}>Privacy Policy</Text>
           </Pressable>
@@ -619,6 +622,7 @@ export default function AuthScreen() {
             onPress={() => void Linking.openURL('https://kscan.app/legal/terms')}
             accessibilityRole="link"
             accessibilityLabel="Open Terms of Service"
+            hitSlop={{ top: 15, bottom: 15 }}
           >
             <Text style={styles.legalLinkText}>Terms</Text>
           </Pressable>
@@ -627,6 +631,7 @@ export default function AuthScreen() {
             onPress={() => void Linking.openURL('https://kscan.app/support')}
             accessibilityRole="link"
             accessibilityLabel="Open Support"
+            hitSlop={{ top: 15, bottom: 15 }}
           >
             <Text style={styles.legalLinkText}>Support</Text>
           </Pressable>

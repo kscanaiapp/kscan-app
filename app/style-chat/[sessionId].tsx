@@ -665,6 +665,7 @@ export default function StyleChatSessionScreen() {
         accessibilityLabel="Ask Elise to style this"
         style={styles.styleMeChip}
         testID="style-me-for-this"
+        hitSlop={{ top: 11, bottom: 11 }}
       >
         <Text style={styles.styleMeChipText}>STYLE THIS WITH ELISE</Text>
       </Pressable>
