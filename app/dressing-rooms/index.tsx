@@ -346,11 +346,11 @@ function SharedWithMeSection({
   onRemove: (room: SharedRoomMembershipSummary) => void;
   onClearRemoveError: () => void;
 }) {
+  const gridItemStyle = useRoomGridItemStyle();
   if (unauthenticated) {
     return null;
   }
 
-  const gridItemStyle = useRoomGridItemStyle();
   const presentation = getSharedWithMeSectionPresentation({
     phase,
     rooms,
