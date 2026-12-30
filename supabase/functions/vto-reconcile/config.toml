@@ -1,0 +1,4 @@
+# VTO reconciliation: server-to-server only, no JWT required. The caller is
+# authenticated by a constant-time compare against VTO_RECONCILE_SECRET. No
+# request field is read, so no caller can nominate an attempt. See handler.ts.
+verify_jwt = false

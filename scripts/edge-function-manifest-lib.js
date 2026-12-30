@@ -154,6 +154,8 @@ const GOVERNED_FUNCTIONS = [
   'reconcile-orphan-media',
   'purchase-import-extract',
   'option-c-confirmation',
+  // FIN-02 activation: one bounded, poll-only reconciliation pass over unresolved paid try-on attempts.
+  'vto-reconcile',
 ];
 
 const FUNCTIONS_ROOT = path.join('supabase', 'functions');

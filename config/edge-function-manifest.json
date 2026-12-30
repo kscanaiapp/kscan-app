@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-28T00:15:47.628Z",
-    "generatedFromGitSha": "22f7961b96581348e76a877435fc6f0309891e83"
+    "generatedAtUtc": "2026-12-29T22:23:09.116Z",
+    "generatedFromGitSha": "47ee6f96c8b4155b23655f9a4282c0388e442c71"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -40,7 +40,8 @@
       "stylechat-generate",
       "stylist-speech",
       "tryon-clothes-pro",
-      "vto-generate"
+      "vto-generate",
+      "vto-reconcile"
     ],
     "functions": [
       {
@@ -736,7 +737,7 @@
         "bundleFileCount": 67,
         "treeFileCount": 112,
         "bundleHash": "e4ebce896932b4e948d51221ac41a40ff871b69ad0bd50859cfa8118f52289d1",
-        "treeHash": "d9f116c9df32e39784881f1f98b52ac156775fbc02e4496eef7bca0d9c638324",
+        "treeHash": "31cddf25d2d5736c5a12ff1ba1d6099aa1cb1b4f8b0d37b823f5e6689c66bf53",
         "files": [
           {
             "path": "supabase/functions/_shared/brandSearchExpansion.ts",
@@ -1100,7 +1101,7 @@
           },
           {
             "path": "supabase/functions/scan-identify/phase2b4CrossPath.test.ts",
-            "sha256": "9ca956b7daf96d7ca0742249e3bcacc6bad18085b07ba3723dc03299ce6a41d4",
+            "sha256": "8197120f1cfd55a2b762cec4c0fec219f1da3fd8277f301cb58a2ef0cce8bf26",
             "bundle": false
           },
           {
@@ -3442,7 +3443,7 @@
         "bundleFileCount": 23,
         "treeFileCount": 38,
         "bundleHash": "37892528b217d65dbeb925d95f013fd124a8020d798818bb13a180a5874bc75a",
-        "treeHash": "770b86299a8b004c794fe2889921936d33d30ec3b3671dfb8ce95977d6635437",
+        "treeHash": "f2df22622d264971a64242041ad0e5f98ba69def1ec4b5274403937ce4d8d0ff",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3601,7 +3602,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/vtoReconciler.ts",
-            "sha256": "e3ea8ff2666f6f3d504d06471d4b44c6d56ee8124195824f424b683fcac1bf17",
+            "sha256": "5ebf4bd72eab4cc3c31eff67602e68b7f13b26a1873c4fe3fe919c80a0b96cbb",
             "bundle": false
           },
           {
@@ -4062,6 +4063,103 @@
           {
             "path": "supabase/functions/scan-identify/watchlistCapability.ts",
             "sha256": "caf6d8bd728fbd1bcf25770dddbee5e51f5bba10ffdd307856baa6b62d007277",
+            "bundle": true
+          }
+        ]
+      },
+      {
+        "name": "vto-reconcile",
+        "entry": "supabase/functions/vto-reconcile/index.ts",
+        "remoteSpecifiers": [
+          "node:dns",
+          "node:https",
+          "node:net",
+          "node:stream",
+          "npm:@supabase/supabase-js@2.105.4"
+        ],
+        "bundleFileCount": 14,
+        "treeFileCount": 16,
+        "bundleHash": "0b8dc9e86e89c06f14026a78243f8d7a75a62b306755664e5896dbde6fd0e179",
+        "treeHash": "0fc31651315ac991c4e681afe796e25ee8f068237a340394fefe045990f6267e",
+        "files": [
+          {
+            "path": "supabase/functions/_shared/deletion/common.ts",
+            "sha256": "7122dc18a8f27a382f8bb60bade2d22496fc2b6ac80002fee60ead3cf82bf29d",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/net/publicMediaFetch.ts",
+            "sha256": "95937350162613c331446d85ddc6f6a430c231ab338ae3a89b58589629f5e120",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/_shared/net/safeRemoteMedia.ts",
+            "sha256": "f9ff4812fac7aa886651c2001527d48676c697da37ca3cab1948bfbb414b29e5",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/providers/aiLabToolsProvider.ts",
+            "sha256": "1845e86c559a8722e6a05a034c9129f9cd6283f61c4ca5f6d2fe35ee325d754a",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/providers/index.ts",
+            "sha256": "38f551fd3eb86c79e454a3d205d6f2db43b82dff1a4e0bc537db8bb4cc68089a",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/providers/mockProvider.ts",
+            "sha256": "4fd3bd477deb79f1302d431ca652ba1126523ff19014a39e78a1e25669ad50f4",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/providers/mockResultAsset.ts",
+            "sha256": "e5bbb470d28744f343ebb34a70bf86ace04f5e0ed115fd776a3643a20e616a27",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/providers/remoteGarmentIntegrity.ts",
+            "sha256": "0f85241f3bef97d6d2316222ca79a9977d4e4c7f0cb387e795eb917ebe082e2f",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoContract.ts",
+            "sha256": "6bc1cc86f85d68882c60e6d395fa7141c1f6f59578cf10a671cf972728b4a788",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoFeatureControl.ts",
+            "sha256": "4f5fec58b3dccd23cc0c8ce364650b8080ab9f0ff095a5f0d9b0e74128e5eae0",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoReconciler.ts",
+            "sha256": "5ebf4bd72eab4cc3c31eff67602e68b7f13b26a1873c4fe3fe919c80a0b96cbb",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-generate/vtoReservation.ts",
+            "sha256": "2c375bcd66e8b258478786ecd5527467f711bc293cfe8076fcf5513278e49dce",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-reconcile/config.toml",
+            "sha256": "58056836f66b0c819f3113d9de5bd6028aac46586afec2598b18d2aa1e3b58d4",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/vto-reconcile/handler.test.ts",
+            "sha256": "9d672a72546fcde089a2854ad5a45f0d43d883713b9e809e764e32ef86acdb58",
+            "bundle": false
+          },
+          {
+            "path": "supabase/functions/vto-reconcile/handler.ts",
+            "sha256": "92b37ddaac447e6bca8059b1759270f5409ba5cb23fffca9276d0a853487d924",
+            "bundle": true
+          },
+          {
+            "path": "supabase/functions/vto-reconcile/index.ts",
+            "sha256": "6bc16daf03da93d5c384d5c032b2a087ba4ab0ffce28b695217a40774ea26b27",
             "bundle": true
           }
         ]

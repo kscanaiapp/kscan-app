@@ -1,0 +1,43 @@
+# Manual, Staging-only caller for `vto-reconcile` (FIN-02). One bounded pass:
+# polls tasks the provider already accepted; it cannot generate, release or refund.
+#
+# Mirrors staging-orphan-media-reconciler.yml: protected `staging` environment, a
+# dedicated secret sent from a file (never echoed), literal target, production
+# refused, counts-only output. There is deliberately no schedule.
+# Turn it off without a code change: app_config.vto_reconciliation.enabled = false.
+name: Staging VTO Reconciler
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: staging-vto-reconciler
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    name: Invoke one bounded reconciliation pass (staging only)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 5
+    steps:
+      - name: Invoke vto-reconcile
+        env:
+          VTO_RECONCILE_SECRET: ${{ secrets.VTO_RECONCILE_SECRET }}
+          # Literals, not inputs.
+          PROJECT_REF: yzqjvdfgefveprobvvyw
+          PRODUCTION_REF: wyyuqfdxucjksghsmhry
+        run: |
+          set -euo pipefail
+          if [ "${PROJECT_REF}" = "${PRODUCTION_REF}" ]; then echo "::error::production is refused"; exit 2; fi
+          if [ -z "${VTO_RECONCILE_SECRET}" ]; then echo "::error::VTO_RECONCILE_SECRET is not set on the staging environment"; exit 2; fi
+          HDR="$(mktemp)"; BODY="$(mktemp)"
+          trap 'rm -f "$HDR" "$BODY"' EXIT
+          printf 'x-vto-reconcile-secret: %s\n' "${VTO_RECONCILE_SECRET}" > "$HDR"
+          CODE="$(curl --silent --show-error --max-time 140 -X POST -H @"$HDR" -o "$BODY" -w '%{http_code}' \
+            "https://${PROJECT_REF}.supabase.co/functions/v1/vto-reconcile")"
+          node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const k=["status","error","limit","claimed","settledSucceeded","settledFailed","alreadySettled","pending","escalated","errors"];console.log(JSON.stringify(Object.fromEntries(k.filter(x=>x in b).map(x=>[x,b[x]]))))' "$BODY" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$CODE" = "200"
