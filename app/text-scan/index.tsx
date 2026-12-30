@@ -30,6 +30,7 @@ import {
   VoiceScanButton,
 } from '../../components/text-scan';
 import { LUXURY, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
+import { FORM_MAX_WIDTH } from '../../services/responsiveLayout';
 import {
   TEXTSCAN_BACKEND_ENABLED,
   TEXTSCAN_DEMO_RESULTS_ENABLED,
@@ -744,8 +745,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginBottom: SPACING.xl,
   },
+  // Full width on phones; capped and centered on regular widths.
   submitButton: {
-    alignSelf: 'stretch',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
     minWidth: undefined,
     marginBottom: SPACING.xxl,
   },
@@ -850,7 +854,9 @@ const styles = StyleSheet.create({
     marginRight: SPACING.md,
   },
   editSearchButton: {
-    alignSelf: 'stretch',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
     minWidth: undefined,
     marginTop: SPACING.lg,
     marginBottom: SPACING.xxl,

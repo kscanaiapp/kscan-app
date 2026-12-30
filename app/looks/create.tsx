@@ -36,6 +36,7 @@ import {
   PrimaryButton,
 } from '../../components/luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { AI_STYLIST_UI_ENABLED } from '../../constants/featureFlags';
 import { useFeatureFreeze } from '../../hooks/useFeatureFreeze';
 import { useOwnedClosetItems } from '../../hooks/useOwnedClosetItems';
@@ -178,6 +179,11 @@ function SelectedItemRow({
 }
 
 function CreateLookContent() {
+  const { isRegular, gridCellWidth } = useResponsiveLayout();
+  // Phones keep the three-up picker; regular widths fill the content column.
+  const pickTileWidth = isRegular
+    ? { width: gridCellWidth({ horizontalPadding: SPACING.xl, gap: SPACING.md, chromePadding: SPACING.lg, columns: 4 }) }
+    : null;
   const screenScope = useRef(captureActorScope()).current;
   const mountedRef = useRef(true);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
@@ -382,7 +388,7 @@ function CreateLookContent() {
               return (
                 <TouchableOpacity
                   key={key}
-                  style={[styles.pickTile, selected && styles.pickTileSelected, blocked && styles.pickTileBlocked]}
+                  style={[styles.pickTile, pickTileWidth, selected && styles.pickTileSelected, blocked && styles.pickTileBlocked]}
                   onPress={() => toggleSelect(item)}
                   disabled={blocked || saving}
                   accessibilityRole="button"

@@ -183,6 +183,7 @@ function EditRoomModal({
             <TextField label="Title" value={title} onChangeText={setTitle} maxLength={ROOM_TITLE_MAX_LENGTH} />
             <TextField label="Description" value={description} onChangeText={setDescription} multiline />
             {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View style={styles.modalActions}>
             <PrimaryButton
               title={saving ? 'Saving' : 'Save Changes'}
               onPress={handleSave}
@@ -196,6 +197,7 @@ function EditRoomModal({
               disabled={saving}
               accessibilityLabel="Cancel edit"
             />
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -252,6 +254,7 @@ function CreateLookModal({
             <TextField label="Title" value={title} onChangeText={setTitle} placeholder="Dinner Fit" />
             <TextField label="Description" value={description} onChangeText={setDescription} multiline />
             {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View style={styles.modalActions}>
             <PrimaryButton
               title={saving ? 'Creating' : 'Create Look'}
               onPress={handleCreate}
@@ -265,6 +268,7 @@ function CreateLookModal({
               disabled={saving}
               accessibilityLabel="Cancel create look"
             />
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -273,6 +277,7 @@ function CreateLookModal({
 }
 
 function DressingRoomDetailContent() {
+  const { isRegular } = useResponsiveLayout();
   const inspirationCardWidth = useInspirationCardWidth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isAuthenticated, user } = useAuthSession();
@@ -891,7 +896,7 @@ function DressingRoomDetailContent() {
             </View>
 
             {/* Room management */}
-            <View style={styles.actionGroup}>
+            <View style={[styles.actionGroup, isRegular && styles.actionGroupRegular]}>
               {isRoomOwner ? (
                 <SecondaryButton
                   title="Edit Room"
@@ -957,11 +962,11 @@ function DressingRoomDetailContent() {
                 body="Start adding items from your scans, uploads, or Closet."
               />
             ) : (
-              <View style={styles.items}>
+              <View style={[styles.items, isRegular && styles.itemsRegular]}>
                 {items.map((item) => {
                   const reactionItemId = normalizeReactionItemId(item.id);
 
-                  return (
+                  const tile = (
                     <ItemTile
                       key={item.id}
                       item={item}
@@ -980,6 +985,15 @@ function DressingRoomDetailContent() {
                         />
                       ) : null}
                     />
+                  );
+
+                  // Phones keep one full-width tile per row. Regular widths pair
+                  // tiles so a garment is not enlarged past the whole screen.
+                  if (!isRegular) return tile;
+                  return (
+                    <View key={item.id} style={{ width: inspirationCardWidth }}>
+                      {tile}
+                    </View>
                   );
                 })}
               </View>
@@ -1275,6 +1289,7 @@ const styles = StyleSheet.create({
     borderColor: LUXURY.colors.border,
     backgroundColor: LUXURY.colors.pearl,
     padding: SPACING.lg,
+    marginBottom: SPACING.sm,
     ...SHADOWS.editorialSmall,
   },
   noteText: {
@@ -1322,12 +1337,23 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
+  actionGroupRegular: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: SPACING.md,
+  },
   lookSection: {
     marginTop: SPACING.lg,
     marginBottom: SPACING.md,
   },
   items: {
     marginTop: SPACING.lg,
+  },
+  itemsRegular: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: INSPIRATION_CARD_GAP,
   },
   inspirationSection: {
     marginTop: SPACING.xxl,
@@ -1392,6 +1418,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.backdrop,
     padding: SPACING.xl,
   },
+  modalActions: {
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
   modalCard: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
@@ -1423,12 +1453,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   shareError: {
+    width: '100%',
     ...LUXURY.typography.bodyStrong,
     color: LUXURY.colors.error,
     marginTop: SPACING.sm,
     textAlign: 'center',
   },
   shareMessage: {
+    width: '100%',
     ...LUXURY.typography.bodyStrong,
     color: LUXURY.colors.graphite,
     marginTop: SPACING.sm,

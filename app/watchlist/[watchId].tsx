@@ -27,6 +27,7 @@ import {
 } from '../../components/luxury';
 import { KPlusGate } from '../../components/kplus/KPlusGate';
 import { LUXURY, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '../../constants/theme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { formatCommercePrice, openPersistedCommerceUrl } from '../../services/dressingRoomCommerce';
 import {
   fetchWatch,
@@ -96,6 +97,8 @@ function WatchDetailUnavailableScreen() {
 }
 
 function WatchDetailContent() {
+  const { isRegular } = useResponsiveLayout();
+  const actionStyle = isRegular ? undefined : styles.actionCompact;
   const { watchId } = useLocalSearchParams<{ watchId: string }>();
   // INT-KPLUS-003 — a Watch and its price-history events are actor-private.
   // This screen previously had no actor awareness whatsoever: `load` keyed only
@@ -246,10 +249,11 @@ function WatchDetailContent() {
       <StatusBar style="dark" />
       <KScanHeader title="Watch" onBack={() => goBackOrHome(router)} backLabel="Back" />
 
-      <View style={styles.hero}>
+      <View style={[styles.hero, isRegular && styles.heroRegular]}>
         {watch.displayImageUrl ? (
-          <Image source={{ uri: watch.displayImageUrl }} style={styles.heroImage} resizeMode="cover" />
+          <Image source={{ uri: watch.displayImageUrl }} style={[styles.heroImage, isRegular && styles.heroImageRegular]} resizeMode="cover" />
         ) : null}
+        <View style={[styles.heroBody, isRegular && styles.heroBodyRegular]}>
         <Text style={styles.title} numberOfLines={3}>
           {watch.displayTitle}
         </Text>
@@ -266,10 +270,11 @@ function WatchDetailContent() {
 
         <Text style={styles.statusLine}>{statusLine}</Text>
         <Text style={styles.checked}>Last checked {relativeTime(watch.lastCheckedAt)}</Text>
+        </View>
       </View>
 
-      <View style={styles.actionsRow}>
-        <SecondaryButton title="REFRESH" onPress={handleRefresh} loading={busy} disabled={busy} testID="watch-detail-refresh" />
+      <View style={[styles.actionsRow, isRegular && styles.actionsRowRegular]}>
+        <SecondaryButton title="REFRESH" onPress={handleRefresh} loading={busy} disabled={busy} testID="watch-detail-refresh" style={actionStyle} />
         {watch.status === 'paused' ? (
           <KPlusGate source="watchlist">
             {({ openUpgrade }) => (
@@ -277,15 +282,16 @@ function WatchDetailContent() {
                 title="RESUME"
                 onPress={() => handleResume(openUpgrade)}
                 loading={busy}
+                style={actionStyle}
                 disabled={busy}
                 testID="watch-detail-resume"
               />
             )}
           </KPlusGate>
         ) : (
-          <SecondaryButton title="PAUSE" onPress={handlePause} loading={busy} disabled={busy} testID="watch-detail-pause" />
+          <SecondaryButton title="PAUSE" onPress={handlePause} loading={busy} disabled={busy} testID="watch-detail-pause" style={actionStyle} />
         )}
-        <SecondaryButton title="DELETE" onPress={handleDelete} disabled={busy} testID="watch-detail-delete" />
+        <SecondaryButton title="DELETE" onPress={handleDelete} disabled={busy} testID="watch-detail-delete" style={actionStyle} />
       </View>
 
       <PrimaryButton title="VIEW ON RETAILER" onPress={handleOpenRetailer} testID="watch-detail-open-retailer" />
@@ -311,16 +317,27 @@ function WatchDetailContent() {
 const styles = StyleSheet.create({
   centerFill: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.lg },
   hero: { paddingHorizontal: SPACING.lg, alignItems: 'flex-start', gap: 4 },
+  heroBody: { alignSelf: 'stretch', alignItems: 'flex-start', gap: 4 },
+  // Regular widths: a square product image beside its facts, instead of a
+  // 220pt band cropped across the whole column.
+  heroRegular: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xl },
+  heroImageRegular: { width: 300, height: 300, marginBottom: 0 },
+  heroBodyRegular: { flex: 1, alignSelf: 'center' },
+  actionsRowRegular: { justifyContent: 'center' },
   heroImage: { width: '100%', height: 220, borderRadius: RADIUS.lg, marginBottom: SPACING.sm, backgroundColor: LUXURY.colors.ivory },
   title: { ...TYPOGRAPHY.title, color: LUXURY.colors.plum },
-  retailer: { ...TYPOGRAPHY.caption, color: LUXURY.colors.plumMuted, letterSpacing: 0.5 },
+  retailer: { ...TYPOGRAPHY.caption, color: LUXURY.colors.graphite, letterSpacing: 0.5 },
   currentPrice: { ...TYPOGRAPHY.headline, color: LUXURY.colors.plum, marginTop: SPACING.xs },
-  startedPrice: { ...TYPOGRAPHY.caption, color: LUXURY.colors.plumMuted },
+  startedPrice: { ...TYPOGRAPHY.caption, color: LUXURY.colors.graphite },
   intentPill: { marginTop: SPACING.sm },
   statusLine: { ...TYPOGRAPHY.bodyStrong, color: LUXURY.colors.plum, marginTop: SPACING.sm },
-  checked: { ...TYPOGRAPHY.caption, color: LUXURY.colors.plumMuted },
+  checked: { ...TYPOGRAPHY.caption, color: LUXURY.colors.graphite },
+  // Three 200pt-minimum buttons do not fit a phone: Pause was cut and Delete
+  // was off screen. Compact widths share the row and wrap at large text sizes.
+  actionCompact: { flexGrow: 1, minWidth: 96, paddingHorizontal: SPACING.sm },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     marginTop: SPACING.lg,
@@ -341,5 +358,5 @@ const styles = StyleSheet.create({
   },
   eventLabel: { ...TYPOGRAPHY.bodyStrong, color: LUXURY.colors.plum, flex: 1 },
   eventPrice: { ...TYPOGRAPHY.bodyStrong, color: LUXURY.colors.plum },
-  eventTime: { ...TYPOGRAPHY.caption, color: LUXURY.colors.plumMuted, marginLeft: SPACING.xs },
+  eventTime: { ...TYPOGRAPHY.caption, color: LUXURY.colors.graphite, marginLeft: SPACING.xs },
 });

@@ -42,6 +42,7 @@ function loadHeader(renderer, nav, handlers) {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0 }) },
     '../../constants/theme': { LUXURY: deepStub(), RADIUS: deepStub(), SPACING: deepStub() },
     '../../constants/styleChat': { STYLE_CHAT_COPY: {} },
+    '../../services/responsiveLayout': { CONTENT_MAX_WIDTH: 840 },
     '../../constants/elise': { ELISE_IDENTITY: {} },
     '../../hooks/useStylistIdentity': {},
     '../stylist/AnimatedStylistAvatar': {},

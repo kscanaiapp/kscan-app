@@ -34,6 +34,7 @@ function harness(route, httpLimit) {
     '../../components/luxury': Object.fromEntries(['LuxuryScreen','KScanHeader','SectionHeader','EmptyStateCard','InlineNotice','PrimaryButton','SecondaryButton'].map(x => [x,x])),
     '../../constants/theme': { LUXURY: deepStub(), SPACING: deepStub() },
     '../../services/responsiveLayout': { MODAL_MAX_WIDTH: 600 },
+    '../../hooks/useResponsiveLayout': { useResponsiveLayout: () => ({ isRegular: false, gridCellWidth: () => 0 }) },
     '../../constants/featureFlags': { AI_STYLIST_UI_ENABLED: true },
     '../../hooks/useFeatureFreeze': { useFeatureFreeze: () => ({ isFeatureEnabled: () => true, isLoading: false }) },
     '../../hooks/useOwnedClosetItems': { useOwnedClosetItems: () => ({ items: userId === A ? items : [], loading: false, localScans: [] }) },

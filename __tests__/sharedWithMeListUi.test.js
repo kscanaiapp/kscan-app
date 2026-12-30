@@ -257,7 +257,7 @@ test('loading state shows decorative, non-animated skeleton cards hidden from sc
   assert.match(skeletonComponent, /importantForAccessibility="no-hide-descendants"/);
   assert.match(skeletonComponent, /styles\.skeletonBlock/);
   assert.doesNotMatch(skeletonComponent, /Animated\./);
-  assert.match(screen, /<SharedRoomSkeletonCard style=\{styles\.gridItem\} \/>/);
+  assert.match(screen, /<SharedRoomSkeletonCard style=\{gridItemStyle\} \/>/);
 });
 
 test('skeleton cards render only during initial loading, not alongside real rooms', () => {

@@ -11,6 +11,7 @@ import { goBackOrHome } from '../../services/navigationExit';
 import { LuxuryScreen, KScanHeader, StatusPill, EmptyStateCard, InlineNotice } from '../../components/luxury';
 import { KScanIcon } from '../../components/icons/kscan';
 import { LUXURY, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '../../constants/theme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useWatchlist } from '../../hooks/useWatchlist';
 import { resolveWatchlistAvailable } from '../../services/watchlist/watchlistAvailability';
 import { formatCommercePrice } from '../../services/dressingRoomCommerce';
@@ -37,12 +38,17 @@ function statusPillFor(watch: CommerceWatch): { label: string; variant: 'success
 }
 
 function WatchRow({ watch }: { watch: CommerceWatch }) {
+  const { isRegular, gridCellWidth } = useResponsiveLayout();
+  // Phones keep one full-width row; regular widths pair rows.
+  const pairedWidth = isRegular
+    ? { width: gridCellWidth({ horizontalPadding: SPACING.lg, gap: SPACING.sm, chromePadding: SPACING.lg, columns: 2 }) }
+    : null;
   const price = formatCommercePrice(watch.currentPriceAmount, watch.currency);
   const pill = statusPillFor(watch);
   return (
     <Pressable
       testID={`watchlist-row-${watch.id}`}
-      style={styles.row}
+      style={[styles.row, pairedWidth]}
       onPress={() => router.push({ pathname: '/watchlist/[watchId]', params: { watchId: watch.id } })}
       accessibilityRole="button"
       // WL-10. The status pill is load-bearing — "Target reached" and "No longer
@@ -123,6 +129,7 @@ function WatchlistUnavailableScreen() {
 }
 
 function WatchlistHomeContent() {
+  const { isRegular } = useResponsiveLayout();
   const { watches, loading, error, refreshing } = useWatchlist();
 
   return (
@@ -166,7 +173,7 @@ function WatchlistHomeContent() {
         // watchlist longer than one screenful stays reachable.
         <ScrollView
           style={styles.listScroll}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, isRegular && styles.listRegular]}
           showsVerticalScrollIndicator={false}
           testID="watchlist-list"
         >
@@ -199,7 +206,7 @@ const styles = StyleSheet.create({
   },
   refreshingText: {
     ...TYPOGRAPHY.caption,
-    color: LUXURY.colors.plumMuted,
+    color: LUXURY.colors.graphite,
   },
   listScroll: {
     flex: 1,
@@ -208,6 +215,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.xxxl,
     gap: SPACING.sm,
+  },
+  listRegular: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
   row: {
     flexDirection: 'row',
@@ -240,7 +251,7 @@ const styles = StyleSheet.create({
   },
   rowRetailer: {
     ...TYPOGRAPHY.caption,
-    color: LUXURY.colors.plumMuted,
+    color: LUXURY.colors.graphite,
     letterSpacing: 0.5,
   },
   rowMetaLine: {
@@ -253,11 +264,11 @@ const styles = StyleSheet.create({
   },
   rowTarget: {
     ...TYPOGRAPHY.caption,
-    color: LUXURY.colors.plumMuted,
+    color: LUXURY.colors.graphite,
   },
   rowChecked: {
     ...TYPOGRAPHY.caption,
-    color: LUXURY.colors.plumMuted,
+    color: LUXURY.colors.graphite,
   },
   rowPill: {
     alignSelf: 'flex-start',

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
+import { CONTENT_MAX_WIDTH } from '../../services/responsiveLayout';
 
 export interface ScanRoomHeaderProps {
   style?: ViewStyle;
@@ -48,8 +49,11 @@ export function ScanRoomHeader({
 }
 
 const styles = StyleSheet.create({
+  // Capped to the shared content column on regular widths; inert on phones.
   root: {
-    alignSelf: 'stretch',
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     alignItems: 'center',
     paddingBottom: SPACING.lg,
   },

@@ -33,6 +33,7 @@ import {
 } from '../../components/luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../services/responsiveLayout';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { AI_STYLIST_UI_ENABLED, STYLECHAT_ATTACHMENTS_ENABLED } from '../../constants/featureFlags';
 import { ELISE_IDENTITY } from '../../constants/elise';
 import { setAttachmentHandoff } from '../../services/style-chat/styleChatAttachmentStore';
@@ -144,6 +145,11 @@ function EditLookModal({
 }
 
 function LookDetailContent() {
+  const { isRegular, gridCellWidth } = useResponsiveLayout();
+  // Phones keep one full-width item per row; regular widths pair them.
+  const itemStyle = isRegular
+    ? { width: gridCellWidth({ horizontalPadding: SPACING.xl, gap: SPACING.md, chromePadding: SPACING.lg, columns: 2 }) }
+    : undefined;
   const { id } = useLocalSearchParams<{ id: string }>();
   const lookId = String(id || '');
   const [look, setLook] = useState<Look | null>(null);
@@ -246,6 +252,7 @@ function LookDetailContent() {
                 <ReportOutfitReason targetId={`look:${look.id}`} />
               </View>
             ) : null}
+            <View style={[styles.actions, isRegular && styles.actionsRegular]}>
             <SecondaryButton
               title="Edit Look"
               onPress={() => {
@@ -302,11 +309,12 @@ function LookDetailContent() {
                 accessibilityLabel="Style again"
               />
             ) : null}
+            </View>
           </View>
 
           <SectionHeader title="Items" subtitle={`${items.length} saved item${items.length === 1 ? '' : 's'}`} />
 
-          <View style={styles.items}>
+          <View style={[styles.items, isRegular && styles.itemsRegular]}>
             {items.map((item) => (
               <SavedLookCard
                 key={item.id}
@@ -316,6 +324,7 @@ function LookDetailContent() {
                 tags={[item.category].filter(Boolean) as string[]}
                 status="Item"
                 accessibilityLabel={`${item.title || 'Untitled item'} look item`}
+                style={itemStyle}
               />
             ))}
           </View>
@@ -411,8 +420,20 @@ const styles = StyleSheet.create({
     ...LUXURY.typography.body,
     color: LUXURY.colors.graphite,
   },
+  actions: {
+    gap: SPACING.md,
+  },
+  actionsRegular: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
   items: {
     gap: SPACING.md,
+  },
+  itemsRegular: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
   modalKeyboardAvoider: {
     flex: 1,

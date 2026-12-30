@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { LUXURY, RADIUS, SPACING } from '../../constants/theme';
-import { CONVERSATION_MAX_WIDTH } from '../../services/responsiveLayout';
+import { CONTENT_MAX_WIDTH, CONVERSATION_MAX_WIDTH } from '../../services/responsiveLayout';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { STYLE_CHAT_COPY } from '../../constants/styleChat';
 import { ELISE_COMPLETE_THE_LOOK_COPY, ELISE_IDENTITY, STYLE_MEMORY_COPY } from '../../constants/elise';
@@ -970,7 +970,7 @@ export default function StyleChatSessionScreen() {
             : 'This session is unavailable.'
         }
       />
-      <View style={[styles.sessionMeta, horizontalSafePadding]}>
+      <View style={[styles.sessionMeta, styles.headerColumn, horizontalSafePadding]}>
         <Text style={styles.sessionLabel} numberOfLines={1}>
           {session?.title ?? 'SESSION'} · {sessionId?.slice(-8).toUpperCase()}
         </Text>
@@ -996,6 +996,7 @@ export default function StyleChatSessionScreen() {
         </Pressable>
       </View>
       {SIGNATURE_STYLE_ENABLED && userKey ? (
+        <View style={styles.headerColumn}>
         <StyleChatSignatureStyleCard
           summary={signatureStyleSummary}
           summaryText={signatureStyleSummaryText}
@@ -1004,6 +1005,7 @@ export default function StyleChatSessionScreen() {
           learnFromFeedback={signatureStylePreferences.learnFromFeedback}
           onReset={handleResetSignatureStyle}
         />
+        </View>
       ) : null}
       <KeyboardAvoidingView
         style={styles.flex}
@@ -1088,6 +1090,13 @@ const styles = StyleSheet.create({
   },
   composerWrap: {
     flexShrink: 0,
+  },
+  // Session bar and Signature Style row line up with the header column on
+  // regular widths; inert on phones.
+  headerColumn: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   // Readable conversation column: inert on phones, caps and centers messages
   // and composer on regular-width iPad windows.
