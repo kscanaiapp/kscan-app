@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -118,12 +117,13 @@ function EditLookModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {/* iOS: Description is multiline, so return adds a line instead of
+      {/* Description is multiline, so return adds a line instead of
           closing the keyboard, which covered the field and the Save / Cancel
-          buttons of this bottom-anchored sheet. Android is unchanged. */}
+          buttons of this bottom-anchored sheet. Android needs it
+          too: edge-to-edge windows no longer resize for the keyboard. */}
       <KeyboardAvoidingView
         style={styles.modalKeyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>

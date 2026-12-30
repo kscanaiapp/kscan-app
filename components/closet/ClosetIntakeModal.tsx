@@ -18,6 +18,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
   Image,
@@ -337,77 +338,86 @@ export function ClosetIntakeModal({
         style={styles.container}
         edges={Platform.OS === 'android' ? ['top'] : []}
       >
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.heading}>Add to Closet</Text>
-          <Text style={styles.sub}>
-            {stagingActive
-              ? "Items you own. We'll identify the photo and hold it for your review — nothing is added to your Closet yet."
-              : 'Items you own. No prices, no shopping — just your wardrobe.'}
-          </Text>
+        <KeyboardAvoidingView
+          style={styles.keyboardAvoider}
+          behavior={Platform.OS === 'android' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.heading}>Add to Closet</Text>
+            <Text style={styles.sub}>
+              {stagingActive
+                ? "Items you own. We'll identify the photo and hold it for your review — nothing is added to your Closet yet."
+                : 'Items you own. No prices, no shopping — just your wardrobe.'}
+            </Text>
 
-          {error ? <InlineNotice variant="error" body={error} testID="closet-intake-error" /> : null}
+            {error ? <InlineNotice variant="error" body={error} testID="closet-intake-error" /> : null}
 
-          {step === 'choose' ? (
-            <View style={styles.actions}>
-              <PrimaryButton
-                title="Take Photo"
-                onPress={pickFromCamera}
-                accessibilityLabel="Take a photo to add to your Closet"
-                testID="closet-intake-camera"
-              />
-              <SecondaryButton
-                title={batchIntakeActive ? 'Choose up to 8 from Library' : 'Choose from Library'}
-                onPress={pickFromLibrary}
-                accessibilityLabel="Choose a photo from your library to add to your Closet"
-                testID="closet-intake-library"
-              />
-              {onImportPurchase ? (
-                <SecondaryButton
-                  title="Import from an Order"
-                  onPress={onImportPurchase}
-                  accessibilityLabel="Import items from an order confirmation or receipt"
-                  accessibilityHint="Opens a review screen. Nothing is added until you confirm."
-                  testID="closet-intake-import-purchase"
+            {step === 'choose' ? (
+              <View style={styles.actions}>
+                <PrimaryButton
+                  title="Take Photo"
+                  onPress={pickFromCamera}
+                  accessibilityLabel="Take a photo to add to your Closet"
+                  testID="closet-intake-camera"
                 />
-              ) : null}
-              <SecondaryButton title="Cancel" onPress={onClose} testID="closet-intake-cancel" />
-            </View>
-          ) : null}
-
-          {step === 'details' || step === 'saving' ? (
-            <View style={styles.actions}>
-              {imageUri ? (
-                <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="cover" />
-              ) : null}
-              <TextField
-                label="Name (optional)"
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Navy wool coat"
-                maxLength={200}
-              />
-              <TextField
-                label="Category (optional)"
-                value={category}
-                onChangeText={setCategory}
-                placeholder="Outerwear"
-                maxLength={80}
-              />
-              {step === 'saving' ? (
-                <ActivityIndicator size="large" color={LUXURY.colors.plum} />
-              ) : (
-                <>
-                  <PrimaryButton
-                    title={stagingActive ? 'Add for review' : 'Save to Closet'}
-                    onPress={handleSave}
-                    testID="closet-intake-save"
+                <SecondaryButton
+                  title={batchIntakeActive ? 'Choose up to 8 from Library' : 'Choose from Library'}
+                  onPress={pickFromLibrary}
+                  accessibilityLabel="Choose a photo from your library to add to your Closet"
+                  testID="closet-intake-library"
+                />
+                {onImportPurchase ? (
+                  <SecondaryButton
+                    title="Import from an Order"
+                    onPress={onImportPurchase}
+                    accessibilityLabel="Import items from an order confirmation or receipt"
+                    accessibilityHint="Opens a review screen. Nothing is added until you confirm."
+                    testID="closet-intake-import-purchase"
                   />
-                  <SecondaryButton title="Cancel" onPress={onClose} testID="closet-intake-cancel" />
-                </>
-              )}
-            </View>
-          ) : null}
-        </ScrollView>
+                ) : null}
+                <SecondaryButton title="Cancel" onPress={onClose} testID="closet-intake-cancel" />
+              </View>
+            ) : null}
+
+            {step === 'details' || step === 'saving' ? (
+              <View style={styles.actions}>
+                {imageUri ? (
+                  <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="cover" />
+                ) : null}
+                <TextField
+                  label="Name (optional)"
+                  value={title}
+                  onChangeText={setTitle}
+                  placeholder="Navy wool coat"
+                  maxLength={200}
+                />
+                <TextField
+                  label="Category (optional)"
+                  value={category}
+                  onChangeText={setCategory}
+                  placeholder="Outerwear"
+                  maxLength={80}
+                />
+                {step === 'saving' ? (
+                  <ActivityIndicator size="large" color={LUXURY.colors.plum} />
+                ) : (
+                  <>
+                    <PrimaryButton
+                      title={stagingActive ? 'Add for review' : 'Save to Closet'}
+                      onPress={handleSave}
+                      testID="closet-intake-save"
+                    />
+                    <SecondaryButton title="Cancel" onPress={onClose} testID="closet-intake-cancel" />
+                  </>
+                )}
+              </View>
+            ) : null}
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
@@ -415,6 +425,7 @@ export function ClosetIntakeModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: LUXURY.colors.ivory },
+  keyboardAvoider: { flex: 1 },
   content: { padding: SPACING.xl, gap: SPACING.md },
   heading: {
     fontSize: 24,

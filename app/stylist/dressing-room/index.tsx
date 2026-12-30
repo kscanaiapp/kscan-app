@@ -1271,7 +1271,7 @@ export default function PrivateDressingRoomScreen() {
             B35-IOS-KB-01. Android keeps its existing behaviour (inert). */}
         <KeyboardAvoidingView
           style={styles.keyboardAvoider}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={styles.sheetBackdrop}>
             <View style={sheetStyle} testID="elise-occasion-sheet">

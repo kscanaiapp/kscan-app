@@ -15,6 +15,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
   Image,
@@ -320,77 +321,82 @@ export function StyleChatPhotoIntake({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => {} : handleCancel}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Upload a Photo</Text>
+      <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding">
+        <View style={styles.backdrop}>
+          <View style={styles.card}>
+            <Text style={styles.title}>Upload a Photo</Text>
 
-          {busy ? (
-            <View style={styles.busyWrap}>
-              <ActivityIndicator size="large" color={LUXURY.colors.plum} />
-              <Text style={styles.busyText}>
-                {step === 'sanitizing'
-                  ? 'Checking image…'
-                  : step === 'identifying'
-                    ? 'Identifying this item…'
-                    : 'Saving to your Closet…'}
-              </Text>
-            </View>
-          ) : null}
+            {busy ? (
+              <View style={styles.busyWrap}>
+                <ActivityIndicator size="large" color={LUXURY.colors.plum} />
+                <Text style={styles.busyText}>
+                  {step === 'sanitizing'
+                    ? 'Checking image…'
+                    : step === 'identifying'
+                      ? 'Identifying this item…'
+                      : 'Saving to your Closet…'}
+                </Text>
+              </View>
+            ) : null}
 
-          {step === 'sanitizer_rejected' ? (
-            <>
-              <InlineNotice
-                variant="error"
-                title="Image"
-                body="This image couldn’t be processed. Please try a clearer photo of the item."
-              />
-              <PrimaryButton title="Try Again" onPress={resetState} accessibilityLabel="Try again" />
-              <SecondaryButton title="Cancel" onPress={handleCancel} />
-            </>
-          ) : null}
+            {step === 'sanitizer_rejected' ? (
+              <>
+                <InlineNotice
+                  variant="error"
+                  title="Image"
+                  body="This image couldn’t be processed. Please try a clearer photo of the item."
+                />
+                <PrimaryButton title="Try Again" onPress={resetState} accessibilityLabel="Try again" />
+                <SecondaryButton title="Cancel" onPress={handleCancel} />
+              </>
+            ) : null}
 
-          {step === 'identify_failed' ? (
-            <>
-              <InlineNotice
-                variant="info"
-                title="Identification"
-                body="I couldn’t identify this item. You can add basic details or try another photo."
-              />
-              <PrimaryButton
-                title="Add Details Manually"
-                onPress={() => setStep('manual_details')}
-                accessibilityLabel="Add details manually"
-              />
-              <SecondaryButton title="Try Another Photo" onPress={resetState} />
-              <SecondaryButton title="Cancel" onPress={handleCancel} />
-            </>
-          ) : null}
+            {step === 'identify_failed' ? (
+              <>
+                <InlineNotice
+                  variant="info"
+                  title="Identification"
+                  body="I couldn’t identify this item. You can add basic details or try another photo."
+                />
+                <PrimaryButton
+                  title="Add Details Manually"
+                  onPress={() => setStep('manual_details')}
+                  accessibilityLabel="Add details manually"
+                />
+                <SecondaryButton title="Try Another Photo" onPress={resetState} />
+                <SecondaryButton title="Cancel" onPress={handleCancel} />
+              </>
+            ) : null}
 
-          {step === 'review' || step === 'manual_details' ? (
-            <ScrollView style={styles.reviewScroll} showsVerticalScrollIndicator={false}>
-              {imageUri ? <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="cover" /> : null}
-              <TextField label="Title" value={title} onChangeText={setTitle} />
-              <TextField label="Category" value={category} onChangeText={setCategory} />
-              {step === 'review' ? <TextField label="Color" value={color} onChangeText={setColor} /> : null}
-              {saveError ? <InlineNotice variant="error" title="Save" body={saveError} /> : null}
-              <PrimaryButton
-                title="Save to Closet & Attach"
-                onPress={handleSaveAndAttach}
-                disabled={!title.trim() || !category.trim()}
-                accessibilityLabel="Save to closet and attach"
-                testID="save-and-attach-button"
-              />
-              <SecondaryButton title="Try Another Photo" onPress={resetState} />
-              <SecondaryButton title="Cancel" onPress={handleCancel} />
-            </ScrollView>
-          ) : null}
+            {step === 'review' || step === 'manual_details' ? (
+              <ScrollView style={styles.reviewScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                {imageUri ? <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="cover" /> : null}
+                <TextField label="Title" value={title} onChangeText={setTitle} />
+                <TextField label="Category" value={category} onChangeText={setCategory} />
+                {step === 'review' ? <TextField label="Color" value={color} onChangeText={setColor} /> : null}
+                {saveError ? <InlineNotice variant="error" title="Save" body={saveError} /> : null}
+                <PrimaryButton
+                  title="Save to Closet & Attach"
+                  onPress={handleSaveAndAttach}
+                  disabled={!title.trim() || !category.trim()}
+                  accessibilityLabel="Save to closet and attach"
+                  testID="save-and-attach-button"
+                />
+                <SecondaryButton title="Try Another Photo" onPress={resetState} />
+                <SecondaryButton title="Cancel" onPress={handleCancel} />
+              </ScrollView>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardAvoider: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',

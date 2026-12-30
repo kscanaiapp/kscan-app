@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ViewStyle,
   KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LUXURY, SPACING } from '../../constants/theme';
@@ -51,7 +50,7 @@ export function LuxuryScreen({
   backgroundColor = LUXURY.colors.ivory,
   scrollable = true,
   safeArea = true,
-  keyboardAvoiding = Platform.OS === 'ios',
+  keyboardAvoiding = true,
   bottomPadding = SPACING.xxxl,
   maxContentWidth = CONTENT_MAX_WIDTH,
   style,
@@ -120,7 +119,7 @@ export function LuxuryScreen({
     return (
       <KeyboardAvoidingView
         style={[styles.keyboard, { backgroundColor }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         keyboardVerticalOffset={0}
       >
         {content}

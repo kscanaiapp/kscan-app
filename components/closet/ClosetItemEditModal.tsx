@@ -18,7 +18,7 @@
 //   - a failed save keeps the user's edits on screen so they are not retyped
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Image, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TextField } from '../StyleObjectCards';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
@@ -150,44 +150,53 @@ export function ClosetItemEditModal({
       testID="closet-item-edit-modal"
     >
       <View style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.heading}>Edit Item</Text>
-          <Text style={styles.sub}>
-            Change how this piece is named and filed. Your photo and your scans are not affected.
-          </Text>
+        <KeyboardAvoidingView
+          style={styles.keyboardAvoider}
+          behavior={Platform.OS === 'android' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.heading}>Edit Item</Text>
+            <Text style={styles.sub}>
+              Change how this piece is named and filed. Your photo and your scans are not affected.
+            </Text>
 
-          {error ? <InlineNotice variant="error" body={error} testID="closet-item-edit-error" /> : null}
+            {error ? <InlineNotice variant="error" body={error} testID="closet-item-edit-error" /> : null}
 
-          {previewUri ? (
-            <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="cover" />
-          ) : null}
+            {previewUri ? (
+              <Image source={{ uri: previewUri }} style={styles.preview} resizeMode="cover" />
+            ) : null}
 
-          <TextField
-            label="Name"
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Navy wool coat"
-            maxLength={200}
-            testID="closet-item-edit-title"
-          />
-          <TextField
-            label="Category (optional)"
-            value={category}
-            onChangeText={setCategory}
-            placeholder="Outerwear"
-            maxLength={80}
-            testID="closet-item-edit-category"
-          />
+            <TextField
+              label="Name"
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Navy wool coat"
+              maxLength={200}
+              testID="closet-item-edit-title"
+            />
+            <TextField
+              label="Category (optional)"
+              value={category}
+              onChangeText={setCategory}
+              placeholder="Outerwear"
+              maxLength={80}
+              testID="closet-item-edit-category"
+            />
 
-          {saving ? (
-            <ActivityIndicator size="large" color={LUXURY.colors.plum} />
-          ) : (
-            <>
-              <PrimaryButton title="Save Changes" onPress={save} testID="closet-item-edit-save" />
-              <SecondaryButton title="Cancel" onPress={cancel} testID="closet-item-edit-cancel" />
-            </>
-          )}
-        </ScrollView>
+            {saving ? (
+              <ActivityIndicator size="large" color={LUXURY.colors.plum} />
+            ) : (
+              <>
+                <PrimaryButton title="Save Changes" onPress={save} testID="closet-item-edit-save" />
+                <SecondaryButton title="Cancel" onPress={cancel} testID="closet-item-edit-cancel" />
+              </>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -195,6 +204,7 @@ export function ClosetItemEditModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: LUXURY.colors.ivory },
+  keyboardAvoider: { flex: 1 },
   content: { padding: SPACING.xl, gap: SPACING.md },
   heading: { fontSize: 24, color: LUXURY.colors.ink, fontWeight: '600' },
   sub: { fontSize: 14, color: LUXURY.colors.graphite, marginBottom: SPACING.sm },

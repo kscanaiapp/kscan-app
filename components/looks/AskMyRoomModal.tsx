@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   ActivityIndicator,
   Modal,
   ScrollView,
@@ -135,99 +136,107 @@ export function AskMyRoomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={sharing ? () => {} : onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Ask My Room</Text>
-          <Text style={styles.subtitle}>
-            {lookIds.length > 1
-              ? `Share ${lookIds.length} options for your room to vote on.`
-              : 'Share this Look for your room to weigh in.'}
-          </Text>
+      <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding">
+        <View style={styles.backdrop}>
+          <View style={styles.card}>
+            <Text style={styles.title}>Ask My Room</Text>
+            <Text style={styles.subtitle}>
+              {lookIds.length > 1
+                ? `Share ${lookIds.length} options for your room to vote on.`
+                : 'Share this Look for your room to weigh in.'}
+            </Text>
 
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            <Text style={styles.sectionLabel}>DRESSING ROOM</Text>
-            {loadingRooms ? (
-              <ActivityIndicator color={LUXURY.colors.plum} />
-            ) : (
+            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.sectionLabel}>DRESSING ROOM</Text>
+              {loadingRooms ? (
+                <ActivityIndicator color={LUXURY.colors.plum} />
+              ) : (
+                <View style={styles.chipWrap}>
+                  {rooms.map((room) => {
+                    const selected = !creatingNewRoom && selectedRoomId === room.id;
+                    return (
+                      <TouchableOpacity
+                        key={room.id}
+                        style={[styles.chip, selected && styles.chipSelected]}
+                        onPress={() => {
+                          setCreatingNewRoom(false);
+                          setSelectedRoomId(room.id);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`Share to ${room.title}`}
+                        hitSlop={{ top: 7, bottom: 7 }}
+                      >
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
+                          {room.title}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <TouchableOpacity
+                    style={[styles.chip, creatingNewRoom && styles.chipSelected]}
+                    onPress={() => setCreatingNewRoom(true)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: creatingNewRoom }}
+                    accessibilityLabel="Create a new Dressing Room"
+                    hitSlop={{ top: 7, bottom: 7 }}
+                  >
+                    <Text style={[styles.chipText, creatingNewRoom && styles.chipTextSelected]}>
+                      + New Room
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {creatingNewRoom ? (
+                <TextField label="New room name" value={newRoomTitle} onChangeText={setNewRoomTitle} />
+              ) : null}
+
+              <Text style={styles.sectionLabel}>QUESTION</Text>
               <View style={styles.chipWrap}>
-                {rooms.map((room) => {
-                  const selected = !creatingNewRoom && selectedRoomId === room.id;
+                {[...DECISION_QUESTION_PRESETS, CUSTOM_QUESTION].map((preset) => {
+                  const selected = questionChoice === preset;
                   return (
                     <TouchableOpacity
-                      key={room.id}
+                      key={preset}
                       style={[styles.chip, selected && styles.chipSelected]}
-                      onPress={() => {
-                        setCreatingNewRoom(false);
-                        setSelectedRoomId(room.id);
-                      }}
+                      onPress={() => setQuestionChoice(preset)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      accessibilityLabel={`Share to ${room.title}`}
+                      accessibilityLabel={`Question: ${preset}`}
+                      hitSlop={{ top: 7, bottom: 7 }}
                     >
-                      <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
-                        {room.title}
-                      </Text>
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{preset}</Text>
                     </TouchableOpacity>
                   );
                 })}
-                <TouchableOpacity
-                  style={[styles.chip, creatingNewRoom && styles.chipSelected]}
-                  onPress={() => setCreatingNewRoom(true)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: creatingNewRoom }}
-                  accessibilityLabel="Create a new Dressing Room"
-                >
-                  <Text style={[styles.chipText, creatingNewRoom && styles.chipTextSelected]}>
-                    + New Room
-                  </Text>
-                </TouchableOpacity>
               </View>
-            )}
 
-            {creatingNewRoom ? (
-              <TextField label="New room name" value={newRoomTitle} onChangeText={setNewRoomTitle} />
-            ) : null}
+              {questionChoice === CUSTOM_QUESTION ? (
+                <TextField label="Your question" value={customQuestion} onChangeText={setCustomQuestion} />
+              ) : null}
 
-            <Text style={styles.sectionLabel}>QUESTION</Text>
-            <View style={styles.chipWrap}>
-              {[...DECISION_QUESTION_PRESETS, CUSTOM_QUESTION].map((preset) => {
-                const selected = questionChoice === preset;
-                return (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                    onPress={() => setQuestionChoice(preset)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`Question: ${preset}`}
-                  >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{preset}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              {error ? <InlineNotice variant="error" title="Could not share" body={error} /> : null}
+            </ScrollView>
 
-            {questionChoice === CUSTOM_QUESTION ? (
-              <TextField label="Your question" value={customQuestion} onChangeText={setCustomQuestion} />
-            ) : null}
-
-            {error ? <InlineNotice variant="error" title="Could not share" body={error} /> : null}
-          </ScrollView>
-
-          <PrimaryButton
-            title={sharing ? 'Sharing' : 'Share to Room'}
-            onPress={handleShare}
-            disabled={!canShare}
-            accessibilityLabel="Share to room"
-          />
-          <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
+            <PrimaryButton
+              title={sharing ? 'Sharing' : 'Share to Room'}
+              onPress={handleShare}
+              disabled={!canShare}
+              accessibilityLabel="Share to room"
+            />
+            <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardAvoider: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -269,7 +278,8 @@ const styles = StyleSheet.create({
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    columnGap: SPACING.sm,
+    rowGap: 14,
   },
   chip: {
     borderRadius: 18,

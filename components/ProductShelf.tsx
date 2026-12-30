@@ -1051,7 +1051,7 @@ function WatchThisModalContent({
           existing behaviour (no avoidance, back and the action key dismiss). */}
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard} accessibilityViewIsModal>

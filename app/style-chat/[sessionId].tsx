@@ -689,6 +689,7 @@ export default function StyleChatSessionScreen() {
         accessibilityHint={ELISE_COMPLETE_THE_LOOK_COPY.accessibilityHint}
         style={styles.styleMeChip}
         testID="complete-the-look-chip"
+        hitSlop={{ top: 11, bottom: 11 }}
       >
         <Text style={styles.styleMeChipText}>{ELISE_COMPLETE_THE_LOOK_COPY.chip}</Text>
       </Pressable>
@@ -1108,7 +1109,7 @@ const styles = StyleSheet.create({
   },
   styleMeWrap: {
     alignItems: 'center',
-    paddingVertical: SPACING.xs,
+    paddingVertical: 11,
   },
   styleMeChip: {
     borderRadius: RADIUS.pill,

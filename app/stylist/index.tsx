@@ -916,7 +916,8 @@ const styles = StyleSheet.create({
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    columnGap: SPACING.sm,
+    rowGap: 14,
   },
   chip: {
     borderRadius: 18,
