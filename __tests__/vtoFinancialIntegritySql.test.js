@@ -16,6 +16,7 @@ const MIGRATIONS = [
   '20261123183230_vto_fence_accepted_task_replay.sql',
   '20261221190000_vto_financial_release_guard.sql',
   '20261221190500_vto_reconciliation_escalation.sql',
+  '20261229180000_vto_reconciliation_interrupted_last_claim.sql',
 ];
 const migration = (f) => readFileSync(join(__dirname, '../supabase/migrations', f), 'utf8');
 
@@ -114,6 +115,26 @@ test('FIN-02: reconciliation records evidence, backs off, escalates and never re
   assert.equal(await w.settle('synthetic-reconcile-task', withTask.attempt_id, 'succeeded'), false, 'exactly once');
   assert.equal(await record('synthetic-reconcile-task', withTask.attempt_id, 'settled_succeeded'), 'recorded');
   assert.equal(await record('synthetic-reconcile-task', withTask.attempt_id, 'still_processing'), 'not_found', 'a settled attempt is never reopened');
+});
+
+test('FIN-02: an attempt interrupted after its last claim is escalated, never stranded or released', async (t) => {
+  const w = await world(t);
+  const r = await w.reserve('synthetic-interrupted-last-claim');
+  await w.one("select public.record_vto_task_v2($1, 'synthetic-interrupted-last-claim', $2, 'task-9', 'test')", [ACTOR, r.attempt_id]);
+  const claim = async () => {
+    await w.db.query("update public.vto_generation_requests set reconcile_after = now() - interval '1 minute' where reconcile_after is not null");
+    return (await w.db.query('select * from public.claim_vto_reconciliation_v2(10)')).rows.length;
+  };
+  for (let i = 0; i < 6; i++) assert.equal(await claim(), 1);
+  // The worker stops here: record_vto_reconciliation_v2 never runs for the sixth claim.
+  assert.equal(await claim(), 0, 'no seventh claim');
+  const row = await w.row('synthetic-interrupted-last-claim');
+  assert.ok(row.reconciliation_escalated_at, 'escalated to an operator');
+  assert.equal(row.reconcile_after, null);
+  assert.equal(row.status, 'in_flight');
+  assert.equal(row.reconciliation_attempts, 6);
+  assert.equal(row.attempts, 1, 'quota unchanged');
+  assert.equal(await w.settle('synthetic-interrupted-last-claim', r.attempt_id, 'release'), false);
 });
 
 test('FIN-01/FIN-02 static: grants and signatures', () => {

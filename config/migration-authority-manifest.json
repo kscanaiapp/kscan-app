@@ -851,6 +851,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261221190500"],
             "evidence": "B42-RECOVERY-02. Read-only listing function only: list_orphan_owner_media also attributes ownerless media older than 30 days to a deleted account by its {userId}/{folder} path, and never lists anything in a live account folder. Same signature and service_role-only grants. Deletes nothing. Source only; same governed Staging-first approval path."
+          },
+          {
+            "localVersion": "20261229180000",
+            "logicalName": "vto_reconciliation_interrupted_last_claim",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190500"],
+            "evidence": "FIN-02 follow-up. Replaces only claim_vto_reconciliation_v2: an attempt whose worker stopped after the sixth claim is escalated on the next pass instead of being stranded. Same signature, owner, grants, claim limit and backoff. Never settles, releases, polls or changes quota. Schedules nothing. Source only; same governed Staging-first approval path."
           }
         ]
       },
@@ -1736,6 +1743,13 @@
             "disposition": "KNOWN_FUTURE_UNAPPLIED",
             "applyAfter": ["20261221190500"],
             "evidence": "B42-RECOVERY-02. Read-only listing function only: list_orphan_owner_media also attributes ownerless media older than 30 days to a deleted account by its {userId}/{folder} path, and never lists anything in a live account folder. Same signature and service_role-only grants. Deletes nothing. Source only; same governed Staging-first approval path."
+          },
+          {
+            "localVersion": "20261229180000",
+            "logicalName": "vto_reconciliation_interrupted_last_claim",
+            "disposition": "KNOWN_FUTURE_UNAPPLIED",
+            "applyAfter": ["20261221190500"],
+            "evidence": "FIN-02 follow-up. Replaces only claim_vto_reconciliation_v2: an attempt whose worker stopped after the sixth claim is escalated on the next pass instead of being stranded. Same signature, owner, grants, claim limit and backoff. Never settles, releases, polls or changes quota. Schedules nothing. Source only; same governed Staging-first approval path."
           }
         ],
         "remoteOnly": [
