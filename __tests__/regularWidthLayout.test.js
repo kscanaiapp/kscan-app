@@ -124,3 +124,15 @@ test('tablet-only styles are applied only behind the width class', () => {
     }
   }
 });
+
+test('TextScan input: the footer wraps, so Voice Scan stays on screen with large text', () => {
+  const renderer = createRenderer();
+  const { TextScanInput } = runModule('components/text-scan/TextScanInput.tsx', {
+    ...renderer.runtimeModules,
+    'react-native': createReactNativeStub(),
+    '../../constants/theme': theme,
+  });
+  const tree = renderer.render(renderer.jsx(TextScanInput, { value: '', onChangeText() {}, rightAccessory: 'mic' }));
+  const footer = findAll(tree, (node) => flat(node.props?.style).justifyContent === 'space-between')[0];
+  assert.equal(flat(footer.props.style).flexWrap, 'wrap');
+});
