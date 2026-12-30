@@ -231,6 +231,31 @@ test('ROLLBACK-10 interruption recovery works from private reference with no run
   assert.match(workflow, /RESTORE PRODUCTION CAPTURE/);
 });
 
+test('ROLLBACK-11 interruption recovery puts the exact serving bytes back and rebuilds only when it cannot', async (t) => {
+  const f = await fixture(t);
+  const body = Buffer.from('EZBR exact serving bytes');
+  const manifest = { ...f.manifest, prior_bundle_hash: f.recovery.recoveryHash(body) };
+  const capturePath = path.join(f.root, 'exact.json');
+  fs.writeFileSync(capturePath, JSON.stringify({ ...f.capture, ezbr_sha256: manifest.prior_bundle_hash }));
+  fs.cpSync(path.join(f.original, 'files'), path.join(f.root, 'files'), { recursive: true });
+  const settings = { verify_jwt: false, entrypoint_path: 'file:///old/index.ts' };
+  const bytes = f.recovery.packRecovery(manifest, capturePath, { body, ...settings });
+  assert.throws(() => f.recovery.packRecovery(manifest, capturePath, { body: Buffer.from('other'), ...settings }), /identity mismatch/);
+  const reference = { ...f.reference, sha256: f.recovery.recoveryHash(bytes) };
+  const { recover } = await load('scripts/recover-production-function.mjs');
+  const attempt = async (name, confirmed) => {
+    const seen = { rollbacks: 0 };
+    const result = await recover(reference, { store: { download: async () => bytes }, destination: path.join(f.root, name),
+      restoreExact: async (exact) => { seen.exact = exact; return confirmed; }, rollback: async () => { seen.rollbacks += 1; } });
+    return { ...seen, method: result.method };
+  };
+  const exact = await attempt('exact', true);
+  assert.deepEqual([exact.method, exact.rollbacks], ['exact_prior_artifact', 0]);
+  assert.deepEqual([exact.exact.body, exact.exact.verifyJwt, exact.exact.entrypointPath], [body, false, 'file:///old/index.ts']);
+  const rebuilt = await attempt('rebuilt', false);
+  assert.deepEqual([rebuilt.method, rebuilt.rollbacks], ['captured_source', 1]);
+});
+
 test('safe pre-write refusals do not restore an untouched function', async (t) => {
   const f = await fixture(t); let restored = 0;
   await assert.rejects(f.recovery.recoverAfterFailure({ attempted: () => false,
@@ -511,7 +536,8 @@ test('actual deployment rejects stale candidate and rolls back; exact same sourc
   // B42-GATE-01: a deployed artifact that is not the gate-certified bundle is
   // rolled back even when its source matches, and no deployment starts
   // without the certified digest.
-  for (const mode of ['stale-candidate', 'same-source', 'changed-success', 'artifact-mismatch', 'missing-digest']) {
+  for (const mode of ['stale-candidate', 'same-source', 'changed-success', 'artifact-mismatch', 'missing-digest',
+    'isolation-failure', 'unknown-outcome', 'recapture', 'restore-refused']) {
     const result = spawnSync(process.execPath, ['--experimental-vm-modules',
       path.join(ROOT, '__tests__/helpers/productionDeployMainProbe.mjs'), ROOT, mode], { encoding: 'utf8' });
     assert.equal(result.status, 0, `${mode}: ${result.stdout}\n${result.stderr}`);

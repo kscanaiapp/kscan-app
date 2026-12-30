@@ -60,7 +60,7 @@ test('failed, skipped or canceled verification cannot report success after recov
 test('durable private recovery and independently protected interruption recovery are retained', () => {
   const deployer = fs.readFileSync(path.join(ROOT, 'scripts/deploy-production-function.mjs'), 'utf8');
   const capture = deployer.indexOf('await store.upload');
-  const replace = deployer.indexOf('runSupabaseProduction(deployArgs)');
+  const replace = deployer.indexOf('await upload({ body: artifact.body');
   assert.ok(capture >= 0 && replace > capture, 'recovery must precede replacement');
   assert.match(source, /production-function-recovery/);
   const recovery = yaml.load(fs.readFileSync(path.join(ROOT, '.github/workflows/production-function-recovery.yml'), 'utf8'));

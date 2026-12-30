@@ -47,7 +47,16 @@ export async function managedRecoveryStore({ token, anonKey, prepare = false, fe
   return store;
 }
 
-export function packRecovery(manifest, capturePath) {
+/** The serving bytes and the settings that go with them, or a refusal. */
+function exactArtifact({ body, verify_jwt, entrypoint_path, import_map_path }, manifest) {
+  if (recoveryHash(body) !== manifest.prior_bundle_hash || typeof verify_jwt !== 'boolean' || !entrypoint_path) {
+    throw new Error('Exact prior artifact identity mismatch');
+  }
+  return { body, ezbrSha256: manifest.prior_bundle_hash, functionName: manifest.function_name, verifyJwt: verify_jwt,
+    entrypointPath: entrypoint_path, importMapPath: import_map_path ?? null };
+}
+
+export function packRecovery(manifest, capturePath, exact = null) {
   const capture = capturePath ? JSON.parse(fs.readFileSync(capturePath, 'utf8')) : null;
   const captureRoot = capturePath ? path.join(path.dirname(capturePath), 'files') : null;
   const plan = planRollback({ manifest, capture, captureRoot, expected });
@@ -59,7 +68,9 @@ export function packRecovery(manifest, capturePath) {
   const files = capture ? capture.files.map(({ path: relative }) => ({
     path: relative, bytes: fs.readFileSync(path.join(captureRoot, relative)).toString('base64'),
   })) : [];
-  return Buffer.from(JSON.stringify({ schema: 'production-private-recovery-v1', manifest: portable, capture, files }));
+  if (exact) exactArtifact(exact, manifest);
+  return Buffer.from(JSON.stringify({ schema: 'production-private-recovery-v1', manifest: portable, capture, files,
+    ...(exact ? { exact: { ...exact, body: exact.body.toString('base64') } } : {}) }));
 }
 
 export function unpackRecovery(bytes, destination, reference) {
@@ -77,6 +88,7 @@ export function unpackRecovery(bytes, destination, reference) {
   if (!Array.isArray(pkg.files) || pkg.files.length !== (pkg.capture?.file_count ?? 0)) {
     throw new Error('Private recovery file inventory failed');
   }
+  const exact = pkg.exact ? exactArtifact({ ...pkg.exact, body: Buffer.from(String(pkg.exact.body), 'base64') }, pkg.manifest) : null;
   // Validate every path before writing anything; refuse duplicates and platform-specific escapes.
   const paths = new Set();
   for (const file of pkg.files) {
@@ -102,7 +114,7 @@ export function unpackRecovery(bytes, destination, reference) {
   fs.writeFileSync(manifestPath, JSON.stringify({ ...pkg.manifest,
     capture_path: pkg.capture ? path.join(destination, 'capture', 'capture.json') : null,
   }), { mode: 0o600 });
-  return { manifestPath, plan };
+  return { manifestPath, plan, exact };
 }
 
 export function privateRecoveryStore({ key, anonKey, fetchImpl = fetch } = {}) {
