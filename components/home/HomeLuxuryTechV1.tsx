@@ -20,6 +20,7 @@ import {
   createStyleChatSessionLaunchGuard,
   launchStyleChatSession,
 } from '../../services/style-chat/sessionLaunchGuard';
+import { clearStyleChatHandoffContext } from '../../services/style-chat/styleChatHandoffContext';
 import { resolvePreferredName } from '../../services/userFirstName';
 import type { StylePick } from '../../types/stylePicks';
 import {
@@ -219,6 +220,9 @@ export default function HomeLuxuryTechV1() {
   useFocusEffect(
     useCallback(() => {
       screenActiveRef.current = true;
+      // Back at Home, a scan nobody took to Elise is over: opening her from here must
+      // never start a conversation about it.
+      clearStyleChatHandoffContext();
       textScanNavigationInFlightRef.current = false;
       setTextScanNavigating(false);
       sessionLaunchGuardRef.current?.resetOnFocus();

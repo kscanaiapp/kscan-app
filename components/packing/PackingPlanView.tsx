@@ -20,6 +20,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { LUXURY, RADIUS, SHADOWS, SPACING } from '../../constants/theme';
 import { selectionTick } from '../../services/haptics';
 import { SectionHeader } from '../luxury';
+import { ReportOutfitReason } from '../stylist/ReportOutfitReason';
 import {
   PACKING_ACTIVITY_LABELS,
   type PackingGeneralGuide,
@@ -446,6 +447,7 @@ export function PackingPlanView({
           </View>
         </>
       ) : null}
+      <ReportOutfitReason targetId={`packing_plan:${plan.planId}`} />
     </View>
   );
 }

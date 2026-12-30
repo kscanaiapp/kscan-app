@@ -30,6 +30,7 @@ import { StatusBar } from 'expo-status-bar';
 import { FeatureFreezeFallback } from '../../components/FeatureFreezeFallback';
 import { TextField } from '../../components/StyleObjectCards';
 import { AskMyRoomModal } from '../../components/looks/AskMyRoomModal';
+import { ReportOutfitReason } from '../../components/stylist/ReportOutfitReason';
 import {
   LuxuryScreen,
   KScanHeader,
@@ -635,6 +636,7 @@ function StylistContent() {
                 <View style={styles.whyCard}>
                   <Text style={styles.whyLabel}>WHY IT WORKS</Text>
                   <Text style={styles.whyText}>{suggestion.reason}</Text>
+                  <ReportOutfitReason targetId={`stylist_outfit:${suggestion.suggestionId}`} />
                 </View>
                 <View style={styles.resultActions}>
                   {STYLECHAT_ATTACHMENTS_ENABLED ? (

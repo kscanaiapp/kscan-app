@@ -18,7 +18,7 @@ const {
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const LABEL = /AI VISUALIZATION — NOT A PHOTO/;
 
-function world({ status = 'success', requestId = 'vtoreq_1_abc', signedIn = true, insertError = null } = {}) {
+function world({ status = 'success', requestId = 'vtoreq_1_abc', signedIn = true, insertError = null, failure = null } = {}) {
   const renderer = createRenderer();
   const inserts = [];
   const calls = { generate: 0, network: 0 };
@@ -67,7 +67,7 @@ function world({ status = 'success', requestId = 'vtoreq_1_abc', signedIn = true
   const garment = { productRef: 'p1', imageUrl: 'https://example.test/a.png', category: 'tops' };
   const generate = () => { calls.generate += 1; };
   const vto = {
-    status, requestId, garment, failure: null, canGenerate: true, isBusy: false,
+    status, requestId, garment, failure, canGenerate: true, isBusy: false,
     person: { sanitizedUri: 'file:///me.jpg' },
     result: status === 'success' ? { requestId, dataUri: 'data:image/png;base64,AAAA' } : null,
     generate, retry: generate, cancel() {}, dismiss() {}, clearPerson() {}, selectPerson() {},
@@ -207,4 +207,14 @@ test('VAL-11: the AI label is the first line of the result, above the picture', 
   const order = findAll(tree, (n) => ['vto-ai-label', 'vto-result-image'].includes(n.props?.testID)).map((n) => n.props.testID);
   assert.deepEqual(order, ['vto-ai-label', 'vto-result-image']);
   assert.equal(label.props.numberOfLines, undefined, 'larger text wraps instead of being cut');
+});
+
+test('VT-10: before spending a try-on the customer is told the whole picture is used', () => {
+  const tree = world({ status: 'ready', requestId: null }).render();
+  const order = findAll(tree, (n) => n.props?.testID === 'vto-whole-photo-notice' || n.props?.title === 'Try it on')
+    .map((n) => n.props.testID || n.props.title);
+  assert.equal(order[0], 'vto-whole-photo-notice', 'the notice comes before the button');
+  assert.equal(order.length, 2, 'one notice, one button');
+  assert.match(textContent(byTestId(tree, 'vto-whole-photo-notice')[0]), /Other pieces in it may appear in your result/);
+  assert.equal(world().has('vto-whole-photo-notice'), false, 'a finished result does not repeat it');
 });

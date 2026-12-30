@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 
 import { InlineNotice, SectionHeader } from '../luxury';
+import { ReportOutfitReason } from '../stylist/ReportOutfitReason';
 import { LUXURY, SPACING } from '../../constants/theme';
 import {
   castOutfitDecisionVote,
@@ -105,9 +106,12 @@ function OptionCard({
       </View>
 
       {option.explanation ? (
-        <Text style={styles.explanation} numberOfLines={3}>
-          {option.explanation}
-        </Text>
+        <>
+          <Text style={styles.explanation} numberOfLines={3}>
+            {option.explanation}
+          </Text>
+          <ReportOutfitReason targetId={`outfit_decision_option:${option.id}`} />
+        </>
       ) : null}
 
       <View style={styles.optionFooter}>
