@@ -98,6 +98,17 @@ test('Watchlist text meets WCAG AA contrast on its card', () => {
   assert.doesNotMatch(readSource('app/watchlist/[watchId].tsx'), /[^d]color: LUXURY\.colors\.plumMuted/);
 });
 
+test('Watch detail keeps Refresh, Pause/Resume and Delete on screen at phone widths', () => {
+  const source = readSource('app/watchlist/[watchId].tsx');
+  const min = Number(source.match(/actionCompact:\s*\{[^}]*minWidth: (\d+)/)[1]);
+  // One row from 375pt up; at 320pt two fit and flexWrap moves the third down.
+  assert.ok(3 * min + 2 * SPACING.sm <= 375 - 2 * SPACING.lg);
+  assert.ok(2 * min + SPACING.sm <= 320 - 2 * SPACING.lg);
+  assert.match(source, /const actionStyle = isRegular \? undefined : styles\.actionCompact;/);
+  assert.equal((source.match(/style=\{actionStyle\}/g) ?? []).length, 4, 'refresh, resume, pause and delete');
+  assert.match(source, /actionsRow:\s*\{[^}]*flexWrap: 'wrap'/);
+});
+
 test('tablet-only styles are applied only behind the width class', () => {
   for (const [file, names] of [
     ['app/dressing-rooms/[id].tsx', ['actionGroupRegular', 'itemsRegular']],

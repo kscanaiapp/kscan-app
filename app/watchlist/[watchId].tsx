@@ -98,6 +98,7 @@ function WatchDetailUnavailableScreen() {
 
 function WatchDetailContent() {
   const { isRegular } = useResponsiveLayout();
+  const actionStyle = isRegular ? undefined : styles.actionCompact;
   const { watchId } = useLocalSearchParams<{ watchId: string }>();
   // INT-KPLUS-003 — a Watch and its price-history events are actor-private.
   // This screen previously had no actor awareness whatsoever: `load` keyed only
@@ -273,7 +274,7 @@ function WatchDetailContent() {
       </View>
 
       <View style={[styles.actionsRow, isRegular && styles.actionsRowRegular]}>
-        <SecondaryButton title="REFRESH" onPress={handleRefresh} loading={busy} disabled={busy} testID="watch-detail-refresh" />
+        <SecondaryButton title="REFRESH" onPress={handleRefresh} loading={busy} disabled={busy} testID="watch-detail-refresh" style={actionStyle} />
         {watch.status === 'paused' ? (
           <KPlusGate source="watchlist">
             {({ openUpgrade }) => (
@@ -281,15 +282,16 @@ function WatchDetailContent() {
                 title="RESUME"
                 onPress={() => handleResume(openUpgrade)}
                 loading={busy}
+                style={actionStyle}
                 disabled={busy}
                 testID="watch-detail-resume"
               />
             )}
           </KPlusGate>
         ) : (
-          <SecondaryButton title="PAUSE" onPress={handlePause} loading={busy} disabled={busy} testID="watch-detail-pause" />
+          <SecondaryButton title="PAUSE" onPress={handlePause} loading={busy} disabled={busy} testID="watch-detail-pause" style={actionStyle} />
         )}
-        <SecondaryButton title="DELETE" onPress={handleDelete} disabled={busy} testID="watch-detail-delete" />
+        <SecondaryButton title="DELETE" onPress={handleDelete} disabled={busy} testID="watch-detail-delete" style={actionStyle} />
       </View>
 
       <PrimaryButton title="VIEW ON RETAILER" onPress={handleOpenRetailer} testID="watch-detail-open-retailer" />
@@ -330,8 +332,12 @@ const styles = StyleSheet.create({
   intentPill: { marginTop: SPACING.sm },
   statusLine: { ...TYPOGRAPHY.bodyStrong, color: LUXURY.colors.plum, marginTop: SPACING.sm },
   checked: { ...TYPOGRAPHY.caption, color: LUXURY.colors.graphite },
+  // Three 200pt-minimum buttons do not fit a phone: Pause was cut and Delete
+  // was off screen. Compact widths share the row and wrap at large text sizes.
+  actionCompact: { flexGrow: 1, minWidth: 96, paddingHorizontal: SPACING.sm },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     marginTop: SPACING.lg,
