@@ -15,6 +15,7 @@ import { LUXURY } from '../../constants/theme';
 import { useStyleChatSessions } from '../../hooks/useStyleChatSessions';
 import { useGenderStylingContext } from '../../hooks/useGenderStylingContext';
 import { getStyleChatHandoffContext, scanConversationTicket, bindScanConversation } from '../../services/style-chat/styleChatHandoffContext';
+import { peekAttachmentHandoff } from '../../services/style-chat/styleChatAttachmentStore';
 import { hasEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
 import {
   bindEliseProductStylingHandoff,
@@ -34,7 +35,8 @@ function openedAboutSomething(): boolean {
   return Boolean(getStyleChatHandoffContext())
     || Boolean(scanConversationTicket(actorKey))
     || hasPendingEliseProductStylingHandoff(actorKey)
-    || hasEliseComposerSeed(actorKey);
+    || hasEliseComposerSeed(actorKey)
+    || Boolean(peekAttachmentHandoff());
 }
 
 export default function StyleChatIndexScreen() {

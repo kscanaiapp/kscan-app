@@ -54,7 +54,7 @@ function loadHeader(renderer, nav, handlers) {
 const paramsOf = (nav) => Object.fromEntries(new URLSearchParams(nav.stack.at(-1).split('?')[1] ?? ''));
 
 /** Open the Elise list the way a screen does, with or without something to talk about. */
-async function openElise(nav, { handoff = false, firstTime = false, createSession = async () => ({ id: 'new' }) } = {}) {
+async function openElise(nav, { handoff = false, attachment = false, firstTime = false, createSession = async () => ({ id: 'new' }) } = {}) {
   const renderer = createRenderer();
   const handlers = [];
   const sessions = [{ id: 'old' }];
@@ -82,6 +82,7 @@ async function openElise(nav, { handoff = false, firstTime = false, createSessio
       scanConversationTicket: () => null,
       bindScanConversation() {},
     },
+    '../../services/style-chat/styleChatAttachmentStore': { peekAttachmentHandoff: () => (attachment ? { summary: {} } : null) },
     '../../services/style-chat/eliseComposerSeed': { hasEliseComposerSeed: () => false },
     '../../services/style-chat/eliseProductStylingHandoff': { hasPendingEliseProductStylingHandoff: () => false, bindEliseProductStylingHandoff() {} },
     '../../services/actorScope': { currentActorScopeKey: () => 'A#1' },
@@ -143,6 +144,20 @@ test('NG-1: Back before the conversation has opened, or after it could not be, r
     const nav = createStack('/', '/scan', '/style-chat');
     (await openElise(nav, { handoff: true, createSession })).pressAndroidBack();
     assert.deepEqual(nav.stack, ['/', '/scan']);
+  }
+});
+
+test('EL-02: Back returns to the saved look, outfit or closet piece Elise was opened about', async () => {
+  for (const origin of ['/looks/1', '/stylist', '/library']) {
+    for (const firstTime of [true, false]) {
+      const nav = createStack('/', origin, '/style-chat');
+      (await openElise(nav, { attachment: true, firstTime })).pressAndroidBack();
+      assert.deepEqual(nav.stack, ['/', origin]);
+    }
+    const nav = createStack('/', origin, '/style-chat');
+    (await openElise(nav, { attachment: true })).list.props.onSelectSession({ id: 'old' });
+    pressAndroidBack(nav);
+    assert.deepEqual(nav.stack, ['/', origin, '/style-chat'], 'the list first, then the look');
   }
 });
 
