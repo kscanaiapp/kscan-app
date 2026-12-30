@@ -15,7 +15,7 @@ import { LUXURY } from '../../constants/theme';
 import { useStyleChatSessions } from '../../hooks/useStyleChatSessions';
 import { useGenderStylingContext } from '../../hooks/useGenderStylingContext';
 import { getStyleChatHandoffContext, scanConversationTicket, bindScanConversation } from '../../services/style-chat/styleChatHandoffContext';
-import { peekAttachmentHandoff } from '../../services/style-chat/styleChatAttachmentStore';
+import { discardAttachmentHandoff, peekAttachmentHandoff } from '../../services/style-chat/styleChatAttachmentStore';
 import { hasEliseComposerSeed } from '../../services/style-chat/eliseComposerSeed';
 import {
   bindEliseProductStylingHandoff,
@@ -54,6 +54,14 @@ export default function StyleChatIndexScreen() {
   const [returnToOrigin] = useState(() => params.returnToOrigin === '1' || openedAboutSomething());
   useStyleChatHomeBackHandler(isDeleteDialogOpenRef, returnToOrigin);
 
+  // Left without opening a conversation: the waiting look, outfit or closet piece must
+  // not attach itself to an unrelated conversation later.
+  const [waitingAttachment] = useState(peekAttachmentHandoff);
+  const openedConversationRef = useRef(false);
+  useEffect(() => () => {
+    if (waitingAttachment && !openedConversationRef.current) discardAttachmentHandoff(waitingAttachment);
+  }, [waitingAttachment]);
+
   const { sessions, loading, error, createSession, deleteSession } = useStyleChatSessions();
   const [isCreating, setIsCreating] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
@@ -75,6 +83,7 @@ export default function StyleChatIndexScreen() {
 
   /** Over the list: Back comes to the list first, and from there to where Elise was opened. */
   const openFromList = useCallback((sessionId: string) => {
+    openedConversationRef.current = true;
     router.push(returnToOrigin ? `/style-chat/${sessionId}?returnToOrigin=1` : `/style-chat/${sessionId}`);
   }, [returnToOrigin]);
 
@@ -95,6 +104,7 @@ export default function StyleChatIndexScreen() {
           bindEliseProductStylingHandoff({ actorKey: currentActorScopeKey(), sessionId });
         }
         if (options?.returnToOrigin) {
+          openedConversationRef.current = true;
           // Opened about a scan or a look: take this list's place, so Back returns
           // to where the customer came from.
           router.replace(`/style-chat/${sessionId}?returnToOrigin=1`);
