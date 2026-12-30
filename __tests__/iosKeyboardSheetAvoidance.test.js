@@ -36,13 +36,12 @@ const BEHAVIOR = 'behavior="padding"';
 // `anchor` identifies the sheet's own <Modal>; `input` is the JSX of the field
 // that traps the keyboard (both occur once per file, outside comments).
 const SHEETS = [
-  { file: 'components/ProductShelf.tsx', anchor: 'testID="watch-intent-just-watching"', input: 'keyboardType="decimal-pad"' },
+  { file: 'components/ProductShelf.tsx', anchor: 'testID="watch-intent-just-watching"', input: 'keyboardType="decimal-pad"', scrolls: true },
+  { file: 'components/ProductShelf.tsx', anchor: 'testID="add-to-room-create"', input: 'placeholder="Vacation Capsule"', scrolls: true },
   { file: 'components/InspirationUploadModal.tsx', anchor: "'Add to Room Inspiration'", input: 'placeholder="Add a note (optional)"', scrolls: true },
-  { file: 'app/dressing-rooms/[id].tsx', anchor: '>Edit Dressing Room<', input: 'label="Description" value={description} onChangeText={setDescription} multiline' },
-  { file: 'app/dressing-rooms/[id].tsx', anchor: '>Create Look<', input: 'label="Description" value={description} onChangeText={setDescription} multiline' },
-  { file: 'app/looks/[id].tsx', anchor: '>Edit Look<', input: 'label="Description" value={description} onChangeText={setDescription} multiline' },
-  { file: 'components/looks/AskMyRoomModal.tsx', anchor: '>Ask My Room<', input: 'label="New room name"', scrolls: true },
-  { file: 'components/style-chat/StyleChatPhotoIntake.tsx', anchor: '>Upload a Photo<', input: '<TextField label="Title"', scrolls: true },
+  { file: 'app/dressing-rooms/[id].tsx', anchor: '>Edit Dressing Room<', input: 'label="Description" value={description} onChangeText={setDescription} multiline', scrolls: true },
+  { file: 'app/dressing-rooms/[id].tsx', anchor: '>Create Look<', input: 'label="Description" value={description} onChangeText={setDescription} multiline', scrolls: true },
+  { file: 'app/looks/[id].tsx', anchor: '>Edit Look<', input: 'label="Description" value={description} onChangeText={setDescription} multiline', scrolls: true },
   { file: 'app/stylist/dressing-room/index.tsx', anchor: 'testID="elise-occasion-sheet"', input: 'testID="elise-occasion-input"' },
 ];
 
@@ -105,6 +104,18 @@ test('no KeyboardAvoidingView is switched off on Android, and the shared screen 
   assert.match(fs.readFileSync(path.join(ROOT, 'components/luxury/LuxuryScreen.tsx'), 'utf8'), /keyboardAvoiding = true,/);
 });
 
+test('every dialog with a text field handles the keyboard', () => {
+  const files = ['app', 'components'].flatMap((dir) =>
+    fs.readdirSync(path.join(ROOT, dir), { recursive: true })
+      .filter((name) => /\.(tsx|jsx|js)$/.test(name))
+      .map((name) => path.join(dir, name)));
+  const unhandled = files.flatMap((file) =>
+    [...fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(/<Modal\b[\s\S]*?<\/Modal>/g)]
+      .filter(([modal]) => /<(TextInput|TextField)\b/.test(modal) && !modal.includes('<KeyboardAvoidingView'))
+      .map(() => file));
+  assert.deepEqual(unhandled, []);
+});
+
 for (const name of ['ClosetItemEditModal', 'ClosetIntakeModal', 'ClosetCandidateManualClassifyModal']) {
   // iOS presents these as a page sheet, whose offset KeyboardAvoidingView cannot
   // see, so iOS uses the ScrollView's own keyboard insets instead.
@@ -112,6 +123,21 @@ for (const name of ['ClosetItemEditModal', 'ClosetIntakeModal', 'ClosetCandidate
     const source = fs.readFileSync(path.join(ROOT, `components/closet/${name}.tsx`), 'utf8');
     assert.match(source, /<KeyboardAvoidingView\s+style=\{styles\.keyboardAvoider\}\s+behavior=\{Platform\.OS === 'android' \? 'padding' : undefined\}\s*>\s*<ScrollView\s+contentContainerStyle=\{styles\.content\}\s+automaticallyAdjustKeyboardInsets\s+keyboardShouldPersistTaps="handled"/);
     assert.match(source, /<\/ScrollView>\s*<\/KeyboardAvoidingView>/);
+  });
+}
+
+// Shrinking these two squeezed the focused field out of view on a small screen, so
+// the sheet scrolls as a whole: iOS insets the ScrollView and brings the field into
+// view, Android pads the avoider and its ScrollView keeps the focused child visible.
+for (const [file, scroll] of [
+  ['components/looks/AskMyRoomModal.tsx', 'style={styles.sheetScroll}'],
+  ['components/style-chat/StyleChatPhotoIntake.tsx', 'style={styles.reviewScroll}'],
+]) {
+  test(`${file}: the focused field scrolls into view on both platforms`, () => {
+    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.match(openingTag(source, source.indexOf('<KeyboardAvoidingView')), /behavior=\{Platform\.OS === 'android' \? 'padding' : undefined\}/);
+    const tag = openingTag(source, source.lastIndexOf('<ScrollView', source.indexOf(scroll)));
+    assert.ok(tag.includes(scroll) && tag.includes('automaticallyAdjustKeyboardInsets') && tag.includes('keyboardShouldPersistTaps="handled"'), tag);
   });
 }
 
@@ -125,7 +151,7 @@ test('negative control: a sheet without the avoider is reported', () => {
 });
 
 test('negative control: the tall Inspiration sheet without its scroll container is reported', () => {
-  const sheet = SHEETS[1];
+  const sheet = SHEETS.find(({ file }) => file === 'components/InspirationUploadModal.tsx');
   const modal = modalContaining(fs.readFileSync(path.join(ROOT, sheet.file), 'utf8'), sheet.anchor);
   const stripped = modal.replace('<ScrollView', '<View');
   assert.deepEqual(keyboardProblems(stripped, sheet), ['the tall sheet has no scroll container around its input']);

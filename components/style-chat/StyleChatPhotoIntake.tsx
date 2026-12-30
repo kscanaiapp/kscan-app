@@ -16,6 +16,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ActivityIndicator,
   Alert,
   Image,
@@ -321,7 +322,10 @@ export function StyleChatPhotoIntake({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => {} : handleCancel}>
-      <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding">
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoider}
+        behavior={Platform.OS === 'android' ? 'padding' : undefined}
+      >
         <View style={styles.backdrop}>
           <View style={styles.card}>
             <Text style={styles.title}>Upload a Photo</Text>
@@ -369,7 +373,12 @@ export function StyleChatPhotoIntake({
             ) : null}
 
             {step === 'review' || step === 'manual_details' ? (
-              <ScrollView style={styles.reviewScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <ScrollView
+                style={styles.reviewScroll}
+                automaticallyAdjustKeyboardInsets
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
                 {imageUri ? <Image source={{ uri: imageUri }} style={styles.preview} resizeMode="cover" /> : null}
                 <TextField label="Title" value={title} onChangeText={setTitle} />
                 <TextField label="Category" value={category} onChangeText={setCategory} />

@@ -178,7 +178,12 @@ function EditRoomModal({
         style={styles.modalKeyboardAvoider}
         behavior="padding"
       >
-        <View style={styles.modalBackdrop}>
+        <ScrollView
+          style={styles.modalScroll}
+          contentContainerStyle={styles.modalScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Dressing Room</Text>
             <TextField label="Title" value={title} onChangeText={setTitle} maxLength={ROOM_TITLE_MAX_LENGTH} />
@@ -200,7 +205,7 @@ function EditRoomModal({
             />
             </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -249,7 +254,12 @@ function CreateLookModal({
         style={styles.modalKeyboardAvoider}
         behavior="padding"
       >
-        <View style={styles.modalBackdrop}>
+        <ScrollView
+          style={styles.modalScroll}
+          contentContainerStyle={styles.modalScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Create Look</Text>
             <Text style={styles.modalNote}>{selectedCount} selected item{selectedCount === 1 ? '' : 's'}</Text>
@@ -272,7 +282,7 @@ function CreateLookModal({
             />
             </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -1414,10 +1424,13 @@ const styles = StyleSheet.create({
   modalKeyboardAvoider: {
     flex: 1,
   },
-  modalBackdrop: {
+  modalScroll: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: COLORS.backdrop,
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     padding: SPACING.xl,
   },
   modalActions: {

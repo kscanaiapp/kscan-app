@@ -108,7 +108,7 @@ export function InspirationUploadModal({
       {/* iOS: the note is multiline, so return adds a line instead of closing
           the keyboard, and nothing else dismisses it. The keyboard covered the
           note and the Upload / Cancel buttons of this bottom-anchored sheet.
-          The content now scrolls, and on iOS it rises above the keyboard. */}
+          The content now scrolls, and it rises above the keyboard. */}
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}
         behavior="padding"

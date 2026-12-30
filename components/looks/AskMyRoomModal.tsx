@@ -9,6 +9,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
   ActivityIndicator,
   Modal,
   ScrollView,
@@ -53,6 +55,7 @@ export function AskMyRoomModal({
   const [rooms, setRooms] = useState<DressingRoom[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [creatingNewRoom, setCreatingNewRoom] = useState(false);
   const [newRoomTitle, setNewRoomTitle] = useState('');
   const [questionChoice, setQuestionChoice] = useState<string>(DECISION_QUESTION_PRESETS[0]);
@@ -136,8 +139,17 @@ export function AskMyRoomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={sharing ? () => {} : onClose}>
-      <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding">
-        <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoider}
+        behavior={Platform.OS === 'android' ? 'padding' : undefined}
+      >
+        <ScrollView
+          style={styles.sheetScroll}
+          contentContainerStyle={styles.sheetScrollContent}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.card}>
             <Text style={styles.title}>Ask My Room</Text>
             <Text style={styles.subtitle}>
@@ -146,7 +158,12 @@ export function AskMyRoomModal({
                 : 'Share this Look for your room to weigh in.'}
             </Text>
 
-            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              style={{ maxHeight: windowHeight * 0.4 }}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.sectionLabel}>DRESSING ROOM</Text>
               {loadingRooms ? (
                 <ActivityIndicator color={LUXURY.colors.plum} />
@@ -227,7 +244,7 @@ export function AskMyRoomModal({
             />
             <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -237,10 +254,13 @@ const styles = StyleSheet.create({
   keyboardAvoider: {
     flex: 1,
   },
-  backdrop: {
+  sheetScroll: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: LUXURY.colors.plumDeep + 'C2',
+  },
+  sheetScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     padding: SPACING.xl,
   },
   card: {
@@ -250,7 +270,6 @@ const styles = StyleSheet.create({
     backgroundColor: LUXURY.colors.pearl,
     padding: SPACING.xl,
     gap: SPACING.md,
-    maxHeight: '86%',
     // Inert on phones; caps the sheet on regular-width iPad windows.
     width: '100%',
     maxWidth: MODAL_MAX_WIDTH,
@@ -264,9 +283,6 @@ const styles = StyleSheet.create({
   subtitle: {
     ...LUXURY.typography.body,
     color: LUXURY.colors.graphite,
-  },
-  scroll: {
-    flexGrow: 0,
   },
   sectionLabel: {
     ...LUXURY.typography.caption,
