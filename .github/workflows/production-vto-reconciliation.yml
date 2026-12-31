@@ -1,0 +1,47 @@
+name: Production VTO reconciliation
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type RUN-VTO for one protected pass
+        type: string
+        required: true
+  schedule:
+    - cron: '3-58/5 * * * *'
+permissions: {}
+concurrency:
+  group: production-vto-reconciliation-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.repository == 'kscanaiapp/kscan-app' && github.ref == 'refs/heads/master' && ((github.event_name == 'schedule' && vars.VTO_SCHEDULE_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.confirm == 'RUN-VTO'))
+    environment: ${{ github.event_name == 'schedule' && 'production-vto-recovery' || 'production' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Run a single bounded pass
+        env:
+          VTO_RECONCILE_SECRET: ${{ secrets.VTO_RECONCILE_SECRET }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {appendFileSync} from 'node:fs';
+          const secret = process.env.VTO_RECONCILE_SECRET;
+          if (!secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret)) throw Error('Missing or malformed dedicated credential');
+          const res = await fetch('https://wyyuqfdxucjksghsmhry.supabase.co/functions/v1/vto-reconcile', {
+            method:'POST', redirect:'error', signal:AbortSignal.timeout(140000),
+            headers:{'x-vto-reconcile-secret':secret}
+          });
+          if(res.status !== 200) throw Error('Reconciliation HTTP ' + res.status);
+          const b = await res.json().catch(()=>null);
+          const outcomes = ['settledSucceeded','settledFailed','alreadySettled','pending','escalated','errors'];
+          const keys = ['limit','claimed',...outcomes];
+          if(b?.status !== 'completed' || b.claimUnavailable !== false ||
+             !keys.every(k=>Number.isSafeInteger(b[k]) && b[k]>=0 && b[k]<=5) ||
+             b.limit<1 || b.claimed>b.limit || outcomes.reduce((n,k)=>n+b[k],0)!==b.claimed)
+            throw Error('Disabled or invalid reconciliation result');
+          const summary = JSON.stringify(Object.fromEntries(keys.map(k=>[k,b[k]])));
+          console.log(summary);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary+'\n');
+          if(b.errors || b.escalated) throw Error('Operator review required');
+          JS
