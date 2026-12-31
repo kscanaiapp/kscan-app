@@ -199,3 +199,40 @@ jobs:
             echo "- Account deletion worker: unchanged / required OFF"
             echo "- Migration ledger: required unchanged"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+  # Separate approval after config activation. No job is scheduled unless
+  # an operator arms this exact commit and then this individual run ID.
+  prove-one:
+    name: One paid synthetic VTO generation (no retry)
+    needs: activate
+    if: github.run_attempt == '1' && vars.VTO_PROOF_SHA == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    environment: production
+    steps:
+      - name: Checkout exact approved commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Require current governed tip and check the proof offline
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "$GOVERNED_BRANCH"
+          git fetch origin "$GOVERNED_BRANCH" --quiet
+          test "$(git rev-parse "origin/$GOVERNED_BRANCH")" = "$GITHUB_SHA"
+          node --test __tests__/productionVtoProof.test.js
+      - name: Require the approved run ID and verify one reservation
+        env:
+          VTO_PROOF_AUTHORIZATION: ${{ vars.VTO_PROOF_AUTHORIZATION }}
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_EMAIL: ${{ secrets.PRODUCTION_REVIEW_EMAIL }}
+          REVIEW_PASSWORD: ${{ secrets.PRODUCTION_REVIEW_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PRODUCTION_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF }}
+          SUPABASE_PRODUCTION_URL: ${{ vars.SUPABASE_PRODUCTION_URL }}
+          SUPABASE_PRODUCTION_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PRODUCTION_PUBLISHABLE_KEY }}
+        run: node scripts/production-vto-proof.mjs
