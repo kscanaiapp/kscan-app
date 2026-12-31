@@ -18,7 +18,7 @@ export interface LuxuryScreenProps {
   scrollable?: boolean;
   /** Whether to respect safe-area insets. Defaults to true. */
   safeArea?: boolean;
-  /** Whether to use a KeyboardAvoidingView wrapper. Defaults to true on iOS. */
+  /** Whether to use a KeyboardAvoidingView wrapper. Defaults to true. */
   keyboardAvoiding?: boolean;
   /** Extra bottom padding to clear floating CTAs or home indicator. */
   bottomPadding?: number;
