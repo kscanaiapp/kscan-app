@@ -15,8 +15,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   Alert,
   Image,
@@ -30,6 +28,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../services/responsiveLayout';
@@ -322,10 +321,7 @@ export function StyleChatPhotoIntake({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? () => {} : handleCancel}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'android' ? 'padding' : undefined}
-      >
+      <AndroidKeyboardPadding>
         <View style={styles.backdrop}>
           <View style={styles.card}>
             <Text style={styles.title}>Upload a Photo</Text>
@@ -397,15 +393,12 @@ export function StyleChatPhotoIntake({
             ) : null}
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </AndroidKeyboardPadding>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardAvoider: {
-    flex: 1,
-  },
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',

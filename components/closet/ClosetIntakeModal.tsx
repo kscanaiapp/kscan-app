@@ -18,7 +18,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
   Image,
@@ -33,6 +32,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { hasUsablePhotoLibraryAccess } from '../../services/photoLibraryAccess';
@@ -338,10 +338,7 @@ export function ClosetIntakeModal({
         style={styles.container}
         edges={Platform.OS === 'android' ? ['top'] : []}
       >
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoider}
-          behavior={Platform.OS === 'android' ? 'padding' : undefined}
-        >
+        <AndroidKeyboardPadding>
           <ScrollView
             contentContainerStyle={styles.content}
             automaticallyAdjustKeyboardInsets
@@ -417,7 +414,7 @@ export function ClosetIntakeModal({
               </View>
             ) : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </AndroidKeyboardPadding>
       </SafeAreaView>
     </Modal>
   );
@@ -425,7 +422,6 @@ export function ClosetIntakeModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: LUXURY.colors.ivory },
-  keyboardAvoider: { flex: 1 },
   content: { padding: SPACING.xl, gap: SPACING.md },
   heading: {
     fontSize: 24,

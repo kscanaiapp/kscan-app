@@ -8,8 +8,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   useWindowDimensions,
   ActivityIndicator,
   Modal,
@@ -21,6 +19,7 @@ import {
 } from 'react-native';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../services/responsiveLayout';
@@ -139,10 +138,7 @@ export function AskMyRoomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={sharing ? () => {} : onClose}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'android' ? 'padding' : undefined}
-      >
+      <AndroidKeyboardPadding>
         <ScrollView
           style={styles.sheetScroll}
           contentContainerStyle={styles.sheetScrollContent}
@@ -245,15 +241,12 @@ export function AskMyRoomModal({
             <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AndroidKeyboardPadding>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardAvoider: {
-    flex: 1,
-  },
   sheetScroll: {
     flex: 1,
     backgroundColor: LUXURY.colors.plumDeep + 'C2',

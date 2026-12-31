@@ -17,7 +17,6 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   ActivityIndicator,
   Modal,
   Platform,
@@ -29,6 +28,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 
@@ -130,10 +130,7 @@ export function ClosetCandidateManualClassifyModal({
         style={styles.container}
         edges={Platform.OS === 'android' ? ['top'] : []}
       >
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoider}
-          behavior={Platform.OS === 'android' ? 'padding' : undefined}
-        >
+        <AndroidKeyboardPadding>
           <ScrollView
             contentContainerStyle={styles.content}
             automaticallyAdjustKeyboardInsets
@@ -195,7 +192,7 @@ export function ClosetCandidateManualClassifyModal({
               </View>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </AndroidKeyboardPadding>
       </SafeAreaView>
     </Modal>
   );
@@ -203,7 +200,6 @@ export function ClosetCandidateManualClassifyModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: LUXURY.colors.ivory },
-  keyboardAvoider: { flex: 1 },
   content: { padding: SPACING.xl, gap: SPACING.md },
   heading: {
     fontSize: 24,

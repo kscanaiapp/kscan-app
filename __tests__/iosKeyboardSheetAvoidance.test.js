@@ -111,7 +111,9 @@ test('every dialog with a text field handles the keyboard', () => {
       .map((name) => path.join(dir, name)));
   const unhandled = files.flatMap((file) =>
     [...fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(/<Modal\b[\s\S]*?<\/Modal>/g)]
-      .filter(([modal]) => /<(TextInput|TextField)\b/.test(modal) && !modal.includes('<KeyboardAvoidingView'))
+      .filter(([modal]) => /<(TextInput|TextField)\b/.test(modal) 
+        && !modal.includes('<KeyboardAvoidingView')
+        && !(modal.includes('<AndroidKeyboardPadding>') && modal.includes('automaticallyAdjustKeyboardInsets')))
       .map(() => file));
   assert.deepEqual(unhandled, []);
 });
@@ -121,8 +123,8 @@ for (const name of ['ClosetItemEditModal', 'ClosetIntakeModal', 'ClosetCandidate
   // see, so iOS uses the ScrollView's own keyboard insets instead.
   test(`${name}: the form scrolls clear of the keyboard on both platforms`, () => {
     const source = fs.readFileSync(path.join(ROOT, `components/closet/${name}.tsx`), 'utf8');
-    assert.match(source, /<KeyboardAvoidingView\s+style=\{styles\.keyboardAvoider\}\s+behavior=\{Platform\.OS === 'android' \? 'padding' : undefined\}\s*>\s*<ScrollView\s+contentContainerStyle=\{styles\.content\}\s+automaticallyAdjustKeyboardInsets\s+keyboardShouldPersistTaps="handled"/);
-    assert.match(source, /<\/ScrollView>\s*<\/KeyboardAvoidingView>/);
+    assert.match(source, /<AndroidKeyboardPadding>\s*<ScrollView\s+contentContainerStyle=\{styles\.content\}\s+automaticallyAdjustKeyboardInsets\s+keyboardShouldPersistTaps="handled"/);
+    assert.match(source, /<\/ScrollView>\s*<\/AndroidKeyboardPadding>/);
   });
 }
 
@@ -135,7 +137,7 @@ for (const [file, scroll] of [
 ]) {
   test(`${file}: the focused field scrolls into view on both platforms`, () => {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    assert.match(openingTag(source, source.indexOf('<KeyboardAvoidingView')), /behavior=\{Platform\.OS === 'android' \? 'padding' : undefined\}/);
+    assert.ok(source.includes('<AndroidKeyboardPadding>'));
     const tag = openingTag(source, source.lastIndexOf('<ScrollView', source.indexOf(scroll)));
     assert.ok(tag.includes(scroll) && tag.includes('automaticallyAdjustKeyboardInsets') && tag.includes('keyboardShouldPersistTaps="handled"'), tag);
   });

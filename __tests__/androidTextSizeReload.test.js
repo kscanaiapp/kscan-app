@@ -6,7 +6,7 @@ function install(os, startedWith = 1) {
   const reloads = [];
   const listeners = [];
   runModule('services/androidTextSizeReload.ts', {
-    expo: { reloadAppAsync: async (reason) => { reloads.push(reason); } },
+    'expo-modules-core': { reloadAppAsync: async (reason) => { reloads.push(reason); } },
     'react-native': {
       Platform: { OS: os },
       PixelRatio: { getFontScale: () => startedWith },

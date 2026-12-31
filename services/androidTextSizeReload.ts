@@ -1,4 +1,4 @@
-import { reloadAppAsync } from 'expo';
+import { reloadAppAsync } from 'expo-modules-core';
 import { Dimensions, PixelRatio, Platform } from 'react-native';
 
 /**

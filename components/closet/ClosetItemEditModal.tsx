@@ -18,9 +18,10 @@
 //   - a failed save keeps the user's edits on screen so they are not retyped
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ActivityIndicator, Image, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 
@@ -150,10 +151,7 @@ export function ClosetItemEditModal({
       testID="closet-item-edit-modal"
     >
       <View style={styles.container}>
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoider}
-          behavior={Platform.OS === 'android' ? 'padding' : undefined}
-        >
+        <AndroidKeyboardPadding>
           <ScrollView
             contentContainerStyle={styles.content}
             automaticallyAdjustKeyboardInsets
@@ -196,7 +194,7 @@ export function ClosetItemEditModal({
               </>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </AndroidKeyboardPadding>
       </View>
     </Modal>
   );
@@ -204,7 +202,6 @@ export function ClosetItemEditModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: LUXURY.colors.ivory },
-  keyboardAvoider: { flex: 1 },
   content: { padding: SPACING.xl, gap: SPACING.md },
   heading: { fontSize: 24, color: LUXURY.colors.ink, fontWeight: '600' },
   sub: { fontSize: 14, color: LUXURY.colors.graphite, marginBottom: SPACING.sm },
