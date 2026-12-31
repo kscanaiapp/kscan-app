@@ -17,7 +17,7 @@ function check(graph) {
     'set -euo pipefail', 'test "$FN" = vto-reconcile', 'test "$JWT" = false',
     'test -z "$MIGRATION"', 'test "$APPROVAL" = NO',
     'node --test __tests__/staging/gate01PreServing.test.js __tests__/staging/vtoFirstInstall.test.js',
-    'node scripts/verify-candidate-isolation.mjs "$RUNNER_TEMP/edge-bundle-gate-source-validation.json" "$RUNNER_TEMP/pre-serving" vto-reconcile',
+    'node scripts/verify-candidate-isolation.mjs "$RUNNER_TEMP/edge-bundle-gate-source-validation.json" "$RUNNER_TEMP/certified-bundle" vto-reconcile',
   ]);
   const script = fs.readFileSync('scripts/deploy-production-function.mjs','utf8');
   assert.ok(script.includes("if (prior) fail('GATE-01: existing recovery function cannot be replaced')"));

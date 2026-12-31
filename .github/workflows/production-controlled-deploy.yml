@@ -572,7 +572,7 @@ jobs:
           FN: ${{ needs.preflight.outputs.function_name }}
         run: |
           set -euo pipefail
-          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --keep-bundles "$RUNNER_TEMP/pre-serving" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
+          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --keep-bundles "$RUNNER_TEMP/certified-bundle" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
 
       # No serving revision may be replaced. The protected deployer repeats
       # isolation and requires absence, disabled controls and create-only POST.
@@ -589,7 +589,7 @@ jobs:
           test -z "$MIGRATION"
           test "$APPROVAL" = NO
           node --test __tests__/staging/gate01PreServing.test.js __tests__/staging/vtoFirstInstall.test.js
-          node scripts/verify-candidate-isolation.mjs "$RUNNER_TEMP/edge-bundle-gate-source-validation.json" "$RUNNER_TEMP/pre-serving" vto-reconcile
+          node scripts/verify-candidate-isolation.mjs "$RUNNER_TEMP/edge-bundle-gate-source-validation.json" "$RUNNER_TEMP/certified-bundle" vto-reconcile
 
   deploy-one-function:
     name: Execute approved scoped deployment
