@@ -244,6 +244,11 @@ export function consumeAttachmentHandoff(): PendingAttachmentHandoff | null {
   return handoff;
 }
 
+/** Drops this handoff, and only this one, when the customer leaves without a conversation. */
+export function discardAttachmentHandoff(handoff: PendingAttachmentHandoff): void {
+  if (pendingHandoff === handoff) pendingHandoff = null;
+}
+
 export function peekAttachmentHandoff(): PendingAttachmentHandoff | null {
   return pendingHandoff;
 }

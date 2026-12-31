@@ -101,6 +101,7 @@ export function HomeStylistCard({
             style={styles.personalizeLink}
             accessibilityRole="button"
             accessibilityLabel={`Personalize ${displayName}`}
+            hitSlop={{ top: 10, bottom: 10 }}
           >
             <Text
               style={styles.personalizeLinkText}
@@ -148,6 +149,7 @@ export function HomeStylistCard({
               ]}
               accessibilityRole="button"
               accessibilityLabel={`Example prompt: ${prompt}`}
+              hitSlop={{ top: 3, bottom: 3 }}
             >
               <Text style={styles.promptChipText} numberOfLines={2}>
                 {prompt}

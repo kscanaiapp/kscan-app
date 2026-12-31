@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -118,14 +117,20 @@ function EditLookModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {/* iOS: Description is multiline, so return adds a line instead of
+      {/* Description is multiline, so return adds a line instead of
           closing the keyboard, which covered the field and the Save / Cancel
-          buttons of this bottom-anchored sheet. Android is unchanged. */}
+          buttons of this bottom-anchored sheet. Android needs it
+          too: edge-to-edge windows no longer resize for the keyboard. */}
       <KeyboardAvoidingView
         style={styles.modalKeyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <View style={styles.modalBackdrop}>
+        <ScrollView
+          style={styles.modalScroll}
+          contentContainerStyle={styles.modalScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Look</Text>
             <TextField label="Title" value={title} onChangeText={setTitle} />
@@ -138,7 +143,7 @@ function EditLookModal({
             />
             <SecondaryButton title="Cancel" onPress={onClose} disabled={saving} />
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -438,10 +443,13 @@ const styles = StyleSheet.create({
   modalKeyboardAvoider: {
     flex: 1,
   },
-  modalBackdrop: {
+  modalScroll: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: LUXURY.colors.plumDeep + 'C2',
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     padding: SPACING.xl,
   },
   modalCard: {

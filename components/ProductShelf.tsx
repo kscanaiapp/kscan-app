@@ -780,110 +780,117 @@ export function AddToRoomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
-        {/*
-          accessibilityViewIsModal keeps VoiceOver inside the card while it is
-          open instead of letting focus wander into the shelf behind it. On this
-          platform it is the load-bearing half of the modal contract. No
-          programmatic focus is moved: nothing here proved it was needed, and
-          forcing focus is the brittle part of modal a11y.
-        */}
-        <View style={styles.modalCard} accessibilityViewIsModal>
-          <Text style={styles.modalTitle} accessibilityRole="header">
-            Add to Dressing Room
-          </Text>
-          <Text style={styles.modalItemName} numberOfLines={2}>
-            {getProductTitle(product) || 'Catalog item'}
-          </Text>
+      <KeyboardAvoidingView style={styles.keyboardAvoider} behavior="padding">
+        <ScrollView
+          style={styles.modalScroll}
+          contentContainerStyle={styles.modalScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/*
+            accessibilityViewIsModal keeps VoiceOver inside the card while it is
+            open instead of letting focus wander into the shelf behind it. On this
+            platform it is the load-bearing half of the modal contract. No
+            programmatic focus is moved: nothing here proved it was needed, and
+            forcing focus is the brittle part of modal a11y.
+          */}
+          <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text style={styles.modalTitle} accessibilityRole="header">
+              Add to Dressing Room
+            </Text>
+            <Text style={styles.modalItemName} numberOfLines={2}>
+              {getProductTitle(product) || 'Catalog item'}
+            </Text>
 
-          {unsupported ? (
-            <Text style={styles.modalMessage}>This item can't be saved to a Dressing Room yet.</Text>
-          ) : loading ? (
-            <View style={styles.modalLoading}>
-              <ActivityIndicator color={COLORS.accent} />
-              <Text style={styles.modalMessage}>Loading Dressing Rooms...</Text>
-            </View>
-          ) : error ? (
-            <Text style={styles.modalMessage}>{error}</Text>
-          ) : (
-            <>
-              <ScrollView style={styles.roomList} contentContainerStyle={styles.roomListContent}>
-                {rooms.length === 0 ? (
-                  <View style={styles.modalEmptyState}>
-                    <Text style={styles.modalMessage}>No Dressing Rooms yet.</Text>
-                    <Text style={styles.modalSubMessage}>
-                      Create one below to save this item and revisit it later.
-                    </Text>
-                  </View>
-                ) : (
-                  rooms.map((room) => (
-                    <TouchableOpacity
-                      key={room.id}
-                      style={styles.roomChoice}
-                      onPress={() => handleAdd(room.id)}
-                      disabled={saving}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${room.title}, ${room.itemCount ?? 0} items`}
-                      accessibilityHint="Saves this item to that Dressing Room"
-                      accessibilityState={{ disabled: saving }}
-                      testID={`add-to-room-choice-${room.id}`}
-                    >
-                      <Text style={styles.roomChoiceTitle}>{room.title}</Text>
-                      <Text style={styles.roomChoiceMeta}>{room.itemCount ?? 0} ITEMS</Text>
-                      {saving ? <ActivityIndicator color={COLORS.accent} /> : null}
-                    </TouchableOpacity>
-                  ))
-                )}
-              </ScrollView>
-
-              <View style={styles.quickCreate}>
-                <Text style={styles.quickCreateLabel}>NEW ROOM</Text>
-                <TextInput
-                  value={newRoomTitle}
-                  onChangeText={setNewRoomTitle}
-                  placeholder="Vacation Capsule"
-                  placeholderTextColor={COLORS.editorialTextMuted}
-                  style={styles.quickCreateInput}
-                />
+            {unsupported ? (
+              <Text style={styles.modalMessage}>This item can't be saved to a Dressing Room yet.</Text>
+            ) : loading ? (
+              <View style={styles.modalLoading}>
+                <ActivityIndicator color={COLORS.accent} />
+                <Text style={styles.modalMessage}>Loading Dressing Rooms...</Text>
               </View>
-            </>
-          )}
+            ) : error ? (
+              <Text style={styles.modalMessage}>{error}</Text>
+            ) : (
+              <>
+                <ScrollView nestedScrollEnabled style={styles.roomList} contentContainerStyle={styles.roomListContent}>
+                  {rooms.length === 0 ? (
+                    <View style={styles.modalEmptyState}>
+                      <Text style={styles.modalMessage}>No Dressing Rooms yet.</Text>
+                      <Text style={styles.modalSubMessage}>
+                        Create one below to save this item and revisit it later.
+                      </Text>
+                    </View>
+                  ) : (
+                    rooms.map((room) => (
+                      <TouchableOpacity
+                        key={room.id}
+                        style={styles.roomChoice}
+                        onPress={() => handleAdd(room.id)}
+                        disabled={saving}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${room.title}, ${room.itemCount ?? 0} items`}
+                        accessibilityHint="Saves this item to that Dressing Room"
+                        accessibilityState={{ disabled: saving }}
+                        testID={`add-to-room-choice-${room.id}`}
+                      >
+                        <Text style={styles.roomChoiceTitle}>{room.title}</Text>
+                        <Text style={styles.roomChoiceMeta}>{room.itemCount ?? 0} ITEMS</Text>
+                        {saving ? <ActivityIndicator color={COLORS.accent} /> : null}
+                      </TouchableOpacity>
+                    ))
+                  )}
+                </ScrollView>
 
-          {!unsupported ? (
-            <View style={styles.newRoomControls}>
-              <TouchableOpacity
-                style={[styles.modalPrimaryButton, (!newRoomTitle.trim() || saving) && styles.modalButtonDisabled]}
-                onPress={handleCreateAndAdd}
-                disabled={!newRoomTitle.trim() || saving}
-                accessibilityRole="button"
-                accessibilityLabel="Create Dressing Room and add this item"
-                accessibilityState={{ disabled: !newRoomTitle.trim() || saving, busy: saving }}
-                testID="add-to-room-create"
-              >
-                {saving ? (
-                  <ActivityIndicator color={COLORS.textInverse} />
-                ) : (
-                  <Text style={styles.modalPrimaryText}>CREATE + ADD</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          ) : null}
+                <View style={styles.quickCreate}>
+                  <Text style={styles.quickCreateLabel}>NEW ROOM</Text>
+                  <TextInput
+                    value={newRoomTitle}
+                    onChangeText={setNewRoomTitle}
+                    placeholder="Vacation Capsule"
+                    placeholderTextColor={COLORS.editorialTextMuted}
+                    style={styles.quickCreateInput}
+                  />
+                </View>
+              </>
+            )}
 
-          {message ? <Text style={styles.modalMessage}>{message}</Text> : null}
-          <TouchableOpacity
-            style={styles.modalSecondaryButton}
-            onPress={onClose}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes without saving to a Dressing Room"
-            accessibilityState={{ disabled: saving }}
-            testID="add-to-room-close"
-          >
-            <Text style={styles.modalSecondaryText}>CLOSE</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            {!unsupported ? (
+              <View style={styles.newRoomControls}>
+                <TouchableOpacity
+                  style={[styles.modalPrimaryButton, (!newRoomTitle.trim() || saving) && styles.modalButtonDisabled]}
+                  onPress={handleCreateAndAdd}
+                  disabled={!newRoomTitle.trim() || saving}
+                  accessibilityRole="button"
+                  accessibilityLabel="Create Dressing Room and add this item"
+                  accessibilityState={{ disabled: !newRoomTitle.trim() || saving, busy: saving }}
+                  testID="add-to-room-create"
+                >
+                  {saving ? (
+                    <ActivityIndicator color={COLORS.textInverse} />
+                  ) : (
+                    <Text style={styles.modalPrimaryText}>CREATE + ADD</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {message ? <Text style={styles.modalMessage}>{message}</Text> : null}
+            <TouchableOpacity
+              style={styles.modalSecondaryButton}
+              onPress={onClose}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              accessibilityHint="Closes without saving to a Dressing Room"
+              accessibilityState={{ disabled: saving }}
+              testID="add-to-room-close"
+            >
+              <Text style={styles.modalSecondaryText}>CLOSE</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1047,13 +1054,18 @@ function WatchThisModalContent({
       onRequestClose={handleClose} onDismiss={presentMembership}>
       {/* iOS: the decimal pad has no return key and nothing else dismisses it,
           so without this the keyboard covers the target price and the WATCH /
-          CANCEL buttons of this bottom-anchored sheet. Android keeps its
-          existing behaviour (no avoidance, back and the action key dismiss). */}
+          CANCEL buttons of this bottom-anchored sheet. Android needs it
+          too: edge-to-edge windows no longer resize for the keyboard. */}
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <View style={styles.modalBackdrop}>
+        <ScrollView
+          style={styles.modalScroll}
+          contentContainerStyle={styles.modalScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.modalCard} accessibilityViewIsModal>
             <Text style={styles.modalTitle} accessibilityRole="header">
               Watch this listing
@@ -1125,7 +1137,7 @@ function WatchThisModalContent({
               <Text style={styles.modalSecondaryText}>CANCEL</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -1548,10 +1560,13 @@ const styles = StyleSheet.create({
   keyboardAvoider: {
     flex: 1,
   },
-  modalBackdrop: {
+  modalScroll: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: COLORS.backdrop,
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     padding: SPACING.xl,
   },
   modalCard: {

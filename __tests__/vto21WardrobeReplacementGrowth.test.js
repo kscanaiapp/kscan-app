@@ -627,6 +627,10 @@ function intakeModal(r, { picker, onSave, onClose, stagingActive = false, alerts
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '../StyleObjectCards': { TextField: 'TextField' },
     '../luxury': { InlineNotice: 'InlineNotice', PrimaryButton: 'PrimaryButton', SecondaryButton: 'SecondaryButton' },
+    '../luxury/AndroidKeyboardPadding': runModule('components/luxury/AndroidKeyboardPadding.tsx', {
+      ...r.runtimeModules,
+      'react-native': { ...rnStub(), KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' } },
+    }),
     '../../constants/theme': { ...THEME, SPACING: { ...THEME.SPACING, xl: 24, xxl: 32 } },
     '../../services/photoLibraryAccess': { hasUsablePhotoLibraryAccess: () => true },
     '../../services/vto/vtoClosetGrowth': growth,

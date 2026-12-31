@@ -33,6 +33,7 @@ import {
 import { traceAuthLifecycle } from '../services/authLifecycleTrace';
 import ErrorBoundary from '../src/components/ErrorBoundary';
 import { logError } from '../src/utils/errorLogger';
+import { installAndroidTextSizeReload } from '../services/androidTextSizeReload';
 import { cleanupOrphanedStylistSpeechFiles } from '../services/avatars/stylistSpeechFiles';
 import { sweepOrphanedVtoMedia } from '../services/vto/vtoMediaCache';
 import {
@@ -69,6 +70,8 @@ if (rnGlobal.ErrorUtils && !rnGlobal.__KSCAN_ERROR_UTILS_ATTACHED__) {
 
   rnGlobal.__KSCAN_ERROR_UTILS_ATTACHED__ = true;
 }
+
+installAndroidTextSizeReload();
 
 function AuthGate() {
   const pathname = usePathname();

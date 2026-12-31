@@ -106,6 +106,7 @@ function OptionChips({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               accessibilityLabel={`${label}: ${option.label}`}
+              hitSlop={{ top: 7, bottom: 7 }}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
             </TouchableOpacity>
@@ -597,7 +598,8 @@ const styles = StyleSheet.create({
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    columnGap: SPACING.sm,
+    rowGap: 14,
   },
   chip: {
     borderRadius: 18,

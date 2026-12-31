@@ -204,6 +204,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(45, 31, 94, 0.18)',
     backgroundColor: 'rgba(232, 228, 240, 0.46)',
     ...SHADOWS.editorialSmall,
+    elevation: 0,
   },
   rowLeft: {
     flex: 1,

@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  useWindowDimensions,
   ActivityIndicator,
   Modal,
   ScrollView,
@@ -18,6 +19,7 @@ import {
 } from 'react-native';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 import { MODAL_MAX_WIDTH } from '../../services/responsiveLayout';
@@ -52,6 +54,7 @@ export function AskMyRoomModal({
   const [rooms, setRooms] = useState<DressingRoom[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [creatingNewRoom, setCreatingNewRoom] = useState(false);
   const [newRoomTitle, setNewRoomTitle] = useState('');
   const [questionChoice, setQuestionChoice] = useState<string>(DECISION_QUESTION_PRESETS[0]);
@@ -135,103 +138,122 @@ export function AskMyRoomModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={sharing ? () => {} : onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          <Text style={styles.title}>Ask My Room</Text>
-          <Text style={styles.subtitle}>
-            {lookIds.length > 1
-              ? `Share ${lookIds.length} options for your room to vote on.`
-              : 'Share this Look for your room to weigh in.'}
-          </Text>
+      <AndroidKeyboardPadding>
+        <ScrollView
+          style={styles.sheetScroll}
+          contentContainerStyle={styles.sheetScrollContent}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.card}>
+            <Text style={styles.title}>Ask My Room</Text>
+            <Text style={styles.subtitle}>
+              {lookIds.length > 1
+                ? `Share ${lookIds.length} options for your room to vote on.`
+                : 'Share this Look for your room to weigh in.'}
+            </Text>
 
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            <Text style={styles.sectionLabel}>DRESSING ROOM</Text>
-            {loadingRooms ? (
-              <ActivityIndicator color={LUXURY.colors.plum} />
-            ) : (
+            <ScrollView
+              style={{ maxHeight: windowHeight * 0.4 }}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.sectionLabel}>DRESSING ROOM</Text>
+              {loadingRooms ? (
+                <ActivityIndicator color={LUXURY.colors.plum} />
+              ) : (
+                <View style={styles.chipWrap}>
+                  {rooms.map((room) => {
+                    const selected = !creatingNewRoom && selectedRoomId === room.id;
+                    return (
+                      <TouchableOpacity
+                        key={room.id}
+                        style={[styles.chip, selected && styles.chipSelected]}
+                        onPress={() => {
+                          setCreatingNewRoom(false);
+                          setSelectedRoomId(room.id);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`Share to ${room.title}`}
+                        hitSlop={{ top: 7, bottom: 7 }}
+                      >
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
+                          {room.title}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <TouchableOpacity
+                    style={[styles.chip, creatingNewRoom && styles.chipSelected]}
+                    onPress={() => setCreatingNewRoom(true)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: creatingNewRoom }}
+                    accessibilityLabel="Create a new Dressing Room"
+                    hitSlop={{ top: 7, bottom: 7 }}
+                  >
+                    <Text style={[styles.chipText, creatingNewRoom && styles.chipTextSelected]}>
+                      + New Room
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {creatingNewRoom ? (
+                <TextField label="New room name" value={newRoomTitle} onChangeText={setNewRoomTitle} />
+              ) : null}
+
+              <Text style={styles.sectionLabel}>QUESTION</Text>
               <View style={styles.chipWrap}>
-                {rooms.map((room) => {
-                  const selected = !creatingNewRoom && selectedRoomId === room.id;
+                {[...DECISION_QUESTION_PRESETS, CUSTOM_QUESTION].map((preset) => {
+                  const selected = questionChoice === preset;
                   return (
                     <TouchableOpacity
-                      key={room.id}
+                      key={preset}
                       style={[styles.chip, selected && styles.chipSelected]}
-                      onPress={() => {
-                        setCreatingNewRoom(false);
-                        setSelectedRoomId(room.id);
-                      }}
+                      onPress={() => setQuestionChoice(preset)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      accessibilityLabel={`Share to ${room.title}`}
+                      accessibilityLabel={`Question: ${preset}`}
+                      hitSlop={{ top: 7, bottom: 7 }}
                     >
-                      <Text style={[styles.chipText, selected && styles.chipTextSelected]} numberOfLines={1}>
-                        {room.title}
-                      </Text>
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{preset}</Text>
                     </TouchableOpacity>
                   );
                 })}
-                <TouchableOpacity
-                  style={[styles.chip, creatingNewRoom && styles.chipSelected]}
-                  onPress={() => setCreatingNewRoom(true)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: creatingNewRoom }}
-                  accessibilityLabel="Create a new Dressing Room"
-                >
-                  <Text style={[styles.chipText, creatingNewRoom && styles.chipTextSelected]}>
-                    + New Room
-                  </Text>
-                </TouchableOpacity>
               </View>
-            )}
 
-            {creatingNewRoom ? (
-              <TextField label="New room name" value={newRoomTitle} onChangeText={setNewRoomTitle} />
-            ) : null}
+              {questionChoice === CUSTOM_QUESTION ? (
+                <TextField label="Your question" value={customQuestion} onChangeText={setCustomQuestion} />
+              ) : null}
 
-            <Text style={styles.sectionLabel}>QUESTION</Text>
-            <View style={styles.chipWrap}>
-              {[...DECISION_QUESTION_PRESETS, CUSTOM_QUESTION].map((preset) => {
-                const selected = questionChoice === preset;
-                return (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[styles.chip, selected && styles.chipSelected]}
-                    onPress={() => setQuestionChoice(preset)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`Question: ${preset}`}
-                  >
-                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{preset}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              {error ? <InlineNotice variant="error" title="Could not share" body={error} /> : null}
+            </ScrollView>
 
-            {questionChoice === CUSTOM_QUESTION ? (
-              <TextField label="Your question" value={customQuestion} onChangeText={setCustomQuestion} />
-            ) : null}
-
-            {error ? <InlineNotice variant="error" title="Could not share" body={error} /> : null}
-          </ScrollView>
-
-          <PrimaryButton
-            title={sharing ? 'Sharing' : 'Share to Room'}
-            onPress={handleShare}
-            disabled={!canShare}
-            accessibilityLabel="Share to room"
-          />
-          <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
-        </View>
-      </View>
+            <PrimaryButton
+              title={sharing ? 'Sharing' : 'Share to Room'}
+              onPress={handleShare}
+              disabled={!canShare}
+              accessibilityLabel="Share to room"
+            />
+            <SecondaryButton title="Cancel" onPress={onClose} disabled={sharing} />
+          </View>
+        </ScrollView>
+      </AndroidKeyboardPadding>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  sheetScroll: {
     flex: 1,
-    justifyContent: 'flex-end',
     backgroundColor: LUXURY.colors.plumDeep + 'C2',
+  },
+  sheetScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     padding: SPACING.xl,
   },
   card: {
@@ -241,7 +263,6 @@ const styles = StyleSheet.create({
     backgroundColor: LUXURY.colors.pearl,
     padding: SPACING.xl,
     gap: SPACING.md,
-    maxHeight: '86%',
     // Inert on phones; caps the sheet on regular-width iPad windows.
     width: '100%',
     maxWidth: MODAL_MAX_WIDTH,
@@ -256,9 +277,6 @@ const styles = StyleSheet.create({
     ...LUXURY.typography.body,
     color: LUXURY.colors.graphite,
   },
-  scroll: {
-    flexGrow: 0,
-  },
   sectionLabel: {
     ...LUXURY.typography.caption,
     color: LUXURY.colors.goldBrushed,
@@ -269,7 +287,8 @@ const styles = StyleSheet.create({
   chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    columnGap: SPACING.sm,
+    rowGap: 14,
   },
   chip: {
     borderRadius: 18,

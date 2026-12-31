@@ -1268,10 +1268,10 @@ export default function PrivateDressingRoomScreen() {
         {/* iOS: this Modal is its own window, so nothing resizes it for the
             keyboard, and the sheet is shorter than the keyboard -- the field
             being typed into, Ask Elise and Cancel all sat behind it.
-            B35-IOS-KB-01. Android keeps its existing behaviour (inert). */}
+            B35-IOS-KB-01. Android needs it too (edge-to-edge). */}
         <KeyboardAvoidingView
           style={styles.keyboardAvoider}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={styles.sheetBackdrop}>
             <View style={sheetStyle} testID="elise-occasion-sheet">

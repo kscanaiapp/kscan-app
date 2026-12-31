@@ -61,6 +61,7 @@ export function ScannerMediaChoicesSection() {
           <Text style={styles.rowTitle}>{key === 'camera' ? 'Scanner Camera' : 'Scanner Photos'}</Text>
           <Switch
             testID={`privacy-scanner-${key}-toggle`}
+            style={{ minHeight: 48, minWidth: 48 }}
             value={choices?.[key] ?? false}
             disabled={busy || !choices}
             onValueChange={(value) => void change(key, value)}

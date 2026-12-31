@@ -28,6 +28,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextField } from '../StyleObjectCards';
+import { AndroidKeyboardPadding } from '../luxury/AndroidKeyboardPadding';
 import { InlineNotice, PrimaryButton, SecondaryButton } from '../luxury';
 import { LUXURY, SPACING } from '../../constants/theme';
 
@@ -129,63 +130,69 @@ export function ClosetCandidateManualClassifyModal({
         style={styles.container}
         edges={Platform.OS === 'android' ? ['top'] : []}
       >
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.heading}>Add details</Text>
-          <Text style={styles.sub}>
-            Tell us what this is. It stays in your review queue — nothing is added to
-            your Closet yet.
-          </Text>
+        <AndroidKeyboardPadding>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.heading}>Add details</Text>
+            <Text style={styles.sub}>
+              Tell us what this is. It stays in your review queue — nothing is added to
+              your Closet yet.
+            </Text>
 
-          {error ? (
-            <InlineNotice variant="error" body={error} testID="closet-candidate-manual-error" />
-          ) : null}
+            {error ? (
+              <InlineNotice variant="error" body={error} testID="closet-candidate-manual-error" />
+            ) : null}
 
-          <TextField
-            label="Category"
-            value={category}
-            onChangeText={setCategory}
-            placeholder="Outerwear"
-            maxLength={80}
-          />
-          <TextField
-            label="Clothing type (optional)"
-            value={clothingType}
-            onChangeText={setClothingType}
-            placeholder="Coat"
-            maxLength={80}
-          />
-          <TextField
-            label="Subtype (optional)"
-            value={subtype}
-            onChangeText={setSubtype}
-            placeholder="Trench coat"
-            maxLength={80}
-          />
-          <TextField
-            label="Main color (optional)"
-            value={primaryColor}
-            onChangeText={setPrimaryColor}
-            placeholder="Navy"
-            maxLength={60}
-          />
+            <TextField
+              label="Category"
+              value={category}
+              onChangeText={setCategory}
+              placeholder="Outerwear"
+              maxLength={80}
+            />
+            <TextField
+              label="Clothing type (optional)"
+              value={clothingType}
+              onChangeText={setClothingType}
+              placeholder="Coat"
+              maxLength={80}
+            />
+            <TextField
+              label="Subtype (optional)"
+              value={subtype}
+              onChangeText={setSubtype}
+              placeholder="Trench coat"
+              maxLength={80}
+            />
+            <TextField
+              label="Main color (optional)"
+              value={primaryColor}
+              onChangeText={setPrimaryColor}
+              placeholder="Navy"
+              maxLength={60}
+            />
 
-          {saving ? (
-            <ActivityIndicator size="large" color={LUXURY.colors.plum} />
-          ) : (
-            <View style={styles.actions}>
-              <PrimaryButton
-                title="Save details"
-                onPress={handleSubmit}
-                testID="closet-candidate-manual-save"
-              />
-              <SecondaryButton
-                title="Cancel"
-                onPress={onClose}
-                testID="closet-candidate-manual-cancel"
-              />
-            </View>
-          )}
-        </ScrollView>
+            {saving ? (
+              <ActivityIndicator size="large" color={LUXURY.colors.plum} />
+            ) : (
+              <View style={styles.actions}>
+                <PrimaryButton
+                  title="Save details"
+                  onPress={handleSubmit}
+                  testID="closet-candidate-manual-save"
+                />
+                <SecondaryButton
+                  title="Cancel"
+                  onPress={onClose}
+                  testID="closet-candidate-manual-cancel"
+                />
+              </View>
+            )}
+          </ScrollView>
+        </AndroidKeyboardPadding>
       </SafeAreaView>
     </Modal>
   );

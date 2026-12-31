@@ -54,7 +54,7 @@ function loadHeader(renderer, nav, handlers) {
 const paramsOf = (nav) => Object.fromEntries(new URLSearchParams(nav.stack.at(-1).split('?')[1] ?? ''));
 
 /** Open the Elise list the way a screen does, with or without something to talk about. */
-async function openElise(nav, { handoff = false, firstTime = false, createSession = async () => ({ id: 'new' }) } = {}) {
+async function openElise(nav, { handoff = false, attachment = false, attachments = null, firstTime = false, createSession = async () => ({ id: 'new' }) } = {}) {
   const renderer = createRenderer();
   const handlers = [];
   const sessions = [{ id: 'old' }];
@@ -82,6 +82,7 @@ async function openElise(nav, { handoff = false, firstTime = false, createSessio
       scanConversationTicket: () => null,
       bindScanConversation() {},
     },
+    '../../services/style-chat/styleChatAttachmentStore': attachments ?? { peekAttachmentHandoff: () => (attachment ? { summary: {} } : null), discardAttachmentHandoff() {} },
     '../../services/style-chat/eliseComposerSeed': { hasEliseComposerSeed: () => false },
     '../../services/style-chat/eliseProductStylingHandoff': { hasPendingEliseProductStylingHandoff: () => false, bindEliseProductStylingHandoff() {} },
     '../../services/actorScope': { currentActorScopeKey: () => 'A#1' },
@@ -95,6 +96,7 @@ async function openElise(nav, { handoff = false, firstTime = false, createSessio
   return {
     list: byType(tree, 'SessionList')[0],
     question: byType(tree, 'Prompt')[0],
+    leave() { renderer.unmount(); },
     pressAndroidBack() { if (!handlers.at(-1)()) nav.router.back(); },
   };
 }
@@ -144,6 +146,56 @@ test('NG-1: Back before the conversation has opened, or after it could not be, r
     (await openElise(nav, { handoff: true, createSession })).pressAndroidBack();
     assert.deepEqual(nav.stack, ['/', '/scan']);
   }
+});
+
+test('EL-02: Back returns to the saved look, outfit or closet piece Elise was opened about', async () => {
+  for (const origin of ['/looks/1', '/stylist', '/library']) {
+    for (const firstTime of [true, false]) {
+      const nav = createStack('/', origin, '/style-chat');
+      (await openElise(nav, { attachment: true, firstTime })).pressAndroidBack();
+      assert.deepEqual(nav.stack, ['/', origin]);
+    }
+    const nav = createStack('/', origin, '/style-chat');
+    (await openElise(nav, { attachment: true })).list.props.onSelectSession({ id: 'old' });
+    pressAndroidBack(nav);
+    assert.deepEqual(nav.stack, ['/', origin, '/style-chat'], 'the list first, then the look');
+  }
+});
+
+const LOOK = { resolved: { attachmentType: 'look', lookId: '1' }, summary: { title: 'Look' }, createdAt: '' };
+const loadAttachments = () => runModule('services/style-chat/styleChatAttachmentStore.ts', {});
+
+test('EL-02: a look left without opening a conversation never reaches a later one', async () => {
+  const attachments = loadAttachments();
+  attachments.setAttachmentHandoff({ ...LOOK });
+  const nav = createStack('/', '/looks/1', '/style-chat');
+  const elise = await openElise(nav, { attachments });
+  elise.pressAndroidBack();
+  elise.leave();
+  assert.equal(attachments.peekAttachmentHandoff(), null);
+  const later = createStack('/', '/library', '/style-chat');
+  (await openElise(later, { attachments })).pressAndroidBack();
+  assert.deepEqual(later.stack, ['/'], 'ordinary Elise entry leaves to Home again');
+});
+
+test('EL-02: a conversation opened from the list still receives the look', async () => {
+  const attachments = loadAttachments();
+  attachments.setAttachmentHandoff({ ...LOOK });
+  const elise = await openElise(createStack('/', '/looks/1', '/style-chat'), { attachments });
+  elise.list.props.onSelectSession({ id: 'old' });
+  elise.leave();
+  assert.equal(attachments.consumeAttachmentHandoff()?.resolved.lookId, '1');
+});
+
+test('EL-02: leaving an earlier list never drops a newer look, and signing out drops any', async () => {
+  const attachments = loadAttachments();
+  attachments.setAttachmentHandoff({ ...LOOK });
+  const first = await openElise(createStack('/', '/looks/1', '/style-chat'), { attachments });
+  attachments.setAttachmentHandoff({ ...LOOK, resolved: { attachmentType: 'look', lookId: '2' } });
+  first.leave();
+  assert.equal(attachments.peekAttachmentHandoff()?.resolved.lookId, '2');
+  attachments.resetAttachmentStore();
+  assert.equal(attachments.peekAttachmentHandoff(), null);
 });
 
 test('Elise opened by itself still leaves to Home, for first-time and returning customers', async () => {

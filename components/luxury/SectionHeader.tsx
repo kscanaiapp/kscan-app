@@ -67,6 +67,7 @@ export function SectionHeader({
           style={[styles.action, actionVariant === 'pill' && styles.actionPill]}
           accessibilityRole="button"
           accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+          hitSlop={{ top: 7, bottom: 7 }}
         >
           <Text style={[styles.actionLabel, actionVariant === 'pill' && styles.actionPillLabel]}>
             {actionLabel}

@@ -290,6 +290,7 @@ function ItemTileBase({
           onPress={onViewDetail}
           accessibilityRole="button"
           accessibilityLabel={`View detail for ${accessibleItemName}`}
+          hitSlop={{ top: 12, bottom: 12 }}
         >
           <Text style={styles.viewDetailText}>View Detail</Text>
         </TouchableOpacity>
