@@ -272,6 +272,9 @@ jobs:
           export STATIC_PREFLIGHT_JSON="$RUNNER_TEMP/production-preflight.json"
 
           node scripts/production-deploy-preflight.mjs --static --json | tee "$STATIC_PREFLIGHT_JSON"
+          if [ "$DEPLOY_FUNCTIONS" = "vto-reconcile" ]; then
+            echo "First install only. Provision and verify dedicated VTO authentication. Generation and reconciliation must both remain off." >> "$GITHUB_STEP_SUMMARY"
+          fi
           {
             echo "## Production deployment plan"
             echo
@@ -569,15 +572,24 @@ jobs:
           FN: ${{ needs.preflight.outputs.function_name }}
         run: |
           set -euo pipefail
-          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
+          node scripts/verify-edge-bundle-dependencies.js --function "$FN" --keep-bundles "$RUNNER_TEMP/certified-bundle" --report "$RUNNER_TEMP/edge-bundle-gate-source-validation.json"
 
-      # The CLI replaces the serving revision before returning its bundle
-      # receipt. Keep the previous revision live until the same governed
-      # workflow can certify an isolated revision and atomically select it.
-      - name: GATE-01 refuse unverified serving replacement
+      # No serving revision may be replaced. The protected deployer repeats
+      # isolation and requires absence, disabled controls and create-only POST.
+      - name: GATE-01 verify inert VTO first install and hold replacements
+        env:
+          FN: ${{ needs.preflight.outputs.function_name }}
+          JWT: ${{ needs.preflight.outputs.verify_jwt }}
+          MIGRATION: ${{ needs.preflight.outputs.migration_version }}
+          APPROVAL: ${{ inputs.approve_migration }}
         run: |
-          echo "::error::GATE-01 requires pre-serving verification. Production function deployment held."
-          exit 1
+          set -euo pipefail
+          test "$FN" = vto-reconcile
+          test "$JWT" = false
+          test -z "$MIGRATION"
+          test "$APPROVAL" = NO
+          node --test __tests__/staging/gate01PreServing.test.js __tests__/staging/vtoFirstInstall.test.js
+          node scripts/verify-candidate-isolation.mjs "$RUNNER_TEMP/edge-bundle-gate-source-validation.json" "$RUNNER_TEMP/certified-bundle" vto-reconcile
 
   deploy-one-function:
     name: Execute approved scoped deployment
@@ -693,7 +705,7 @@ jobs:
                 REVENUECAT_SYNC_ENABLED
               )
               ;;
-            vto-generate)
+            vto-reconcile|vto-generate)
               # The production kill switch remains OFF during deployment, but
               # the real provider credential must already exist before the
               # shipping VTO authority can be considered production-ready.
@@ -924,6 +936,7 @@ jobs:
           FUNCTION_NAME: ${{ needs.preflight.outputs.function_name }}
           EXPECTED_VERIFY_JWT: ${{ needs.preflight.outputs.verify_jwt }}
           EXPECTED_EZBR_SHA256: ${{ steps.deploy_bundle_gate.outputs.expected_ezbr_sha256 }}
+          VTO_RECONCILE_SECRET: ${{ secrets.VTO_RECONCILE_SECRET }}
           CERTIFIED_BUNDLE_PATH: ${{ runner.temp }}/certified-bundle/${{ needs.preflight.outputs.function_name }}.eszip
           APPROVED_MIGRATION_VERSION: ''
           SKIP_PREFLIGHT_REMOTE: 'false'

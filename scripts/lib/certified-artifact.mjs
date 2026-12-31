@@ -114,10 +114,11 @@ export async function uploadArtifact({ projectRef, token, functionName, body, ez
   let response;
   try {
     response = await fetchImpl(`${endpoint(projectRef, exists ? `/${functionName}` : '')}?${query}`, {
-      method: exists ? 'PATCH' : 'POST', body, signal: AbortSignal.timeout(120000),
+      method: exists ? 'PATCH' : 'POST', body, redirect: 'error', signal: AbortSignal.timeout(120000),
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/vnd.denoland.eszip' } });
   } catch { throw new Error('Artifact upload outcome is unknown'); }
   if (response.status !== (exists ? 200 : 201)) throw new Error(`Artifact upload answered ${response.status}`);
+  if (!exists && functionName === 'vto-reconcile') return response.json();
 }
 
 /** Puts exact bytes back. True only when the platform then reports those bytes and settings as active. */

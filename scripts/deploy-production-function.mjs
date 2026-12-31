@@ -58,6 +58,8 @@ import { loadCertifiedArtifact, proveInIsolation, uploadArtifact, fetchServedArt
 const DEFAULT_GOVERNED_BRANCH = 'rebuild/backend-authority-v2';
 const BUNDLE_HASH_FIELDS = ['ezbr_sha256', 'sha256', 'bundle_sha256', 'hash'];
 
+import { prepare, verifyDisabled, validateScope, ownsInstall } from './lib/vto-first-install.mjs';
+
 export function parseFunctionInventory(out) {
   const parsed = JSON.parse(out);
   const rows = Array.isArray(parsed) ? parsed : parsed?.functions;
@@ -200,6 +202,11 @@ async function main() {
   runSupabaseProduction(['link', '--project-ref', PRODUCTION_PROJECT_REF, '--yes']);
   const beforeList = listFunctions();
   const prior = findFunction(beforeList, fnName);
+  const firstVto = fnName === 'vto-reconcile';
+  if (firstVto) {
+    validateScope(process.env);
+    if (prior) fail('GATE-01: existing recovery function cannot be replaced');
+  }
   const priorVersion = prior?.version ?? prior?.id ?? null;
   const priorBundleHash = readBundleHash(prior);
 
@@ -278,6 +285,8 @@ async function main() {
   console.log(JSON.stringify({ phase: 'private-recovery-ready', recovery: reference }));
   writeJsonArtifact(manifestPath, { ...priorManifest, recovery: reference, replacement_attempted: false });
   let replacementAttempted = false;
+  let createdId;
+  if (firstVto) await prepare(process.env);
   await recoverAfterFailure({
     attempted: () => replacementAttempted,
     record: (result) => {
@@ -293,11 +302,24 @@ async function main() {
       }
       replacementAttempted = true;
       writeJsonArtifact(manifestPath, { ...priorManifest, recovery: reference, replacement_attempted: true });
-      await upload({ body: artifact.body, ezbrSha256: artifact.ezbrSha256, verifyJwt, exists: Boolean(prior),
-        entrypointPath: pathToFileURL(path.join(process.cwd(), 'supabase', 'functions', fnName, 'index.ts')).href });
+      const receipt = await upload({ body: artifact.body, ezbrSha256: artifact.ezbrSha256, verifyJwt, exists: Boolean(prior),
+        entrypointPath: firstVto ? 'file:///work/supabase/functions/vto-reconcile/index.ts'
+          : pathToFileURL(path.join(process.cwd(), 'supabase', 'functions', fnName, 'index.ts')).href });
+      if (firstVto) {
+        createdId = receipt?.id;
+        if (!ownsInstall(receipt, { created_function_id: createdId, expected_bundle_hash: expectedEzbrSha256 }))
+          throw Error('Unknown first-install receipt');
+        writeJsonArtifact(manifestPath, { ...priorManifest, recovery: reference, replacement_attempted: true,
+          created_function_id: createdId, expected_bundle_hash: expectedEzbrSha256 });
+      }
 
       const afterList = listFunctions();
       const deployed = findFunction(afterList, fnName);
+      if (firstVto) {
+        if (!ownsInstall(deployed, { created_function_id: createdId, expected_bundle_hash: expectedEzbrSha256 }))
+          throw Error('Unexpected VTO serving revision');
+        await verifyDisabled(process.env);
+      }
       const newVersion = deployed?.version ?? deployed?.id ?? null;
       const status = deployed?.status || deployed?.function_status || 'UNKNOWN';
       const deployedBundleHash = readBundleHash(deployed);
@@ -330,6 +352,7 @@ async function main() {
         // still perform an exact restore.
         capture_path: capturePath,
         new_version: newVersion,
+        created_function_id: createdId,
         new_source_commit: commit,
         new_source_hash: sourceHash,
         new_bundle_hash: deployedBundleHash,
@@ -360,6 +383,9 @@ async function main() {
         '__tests__/staging/productionRecoverySafety.test.js'], { encoding: 'utf8', stdio: 'inherit' });
     },
     recover: async () => {
+      if (firstVto && !ownsInstall(findFunction(listFunctions(), fnName),
+        { created_function_id: createdId, expected_bundle_hash: expectedEzbrSha256 }))
+        throw Error('Unknown create outcome. Leave both controls disabled for operator review.');
       if (priorBody) {
         try {
           await upload({ body: priorBody, ezbrSha256: priorBundleHash, verifyJwt: prior.verify_jwt, exists: true,
