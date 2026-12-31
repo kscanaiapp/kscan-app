@@ -104,6 +104,7 @@ try {
       recoverAfterFailure: recovery.recoverAfterFailure, RECOVERY_BUCKET: recovery.RECOVERY_BUCKET },
     './lib/production-contract-check.mjs': { checkProductionContract: async () => ({ ok: true }) },
     './lib/private-function-capture.mjs': { runPrivateCapture: () => ++captures === 1 ? original : makeCapture(path.join(root, 'after'), afterFiles, live) },
+    './lib/vto-first-install.mjs': await load('scripts/lib/vto-first-install.mjs'),
     './lib/production-candidate-identity.mjs': { verifyCandidateIdentity: candidate.verifyCandidateIdentity },
   };
   const source = fs.readFileSync(path.join(repo, 'scripts/deploy-production-function.mjs'), 'utf8') + '\nexport {main as probeMain};';

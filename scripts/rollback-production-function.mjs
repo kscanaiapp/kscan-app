@@ -136,6 +136,7 @@ function restoreCapturedBundle({ functionName, captureRoot, files, verifyJwt, bu
   return { args, fileCount: files.length };
 }
 
+import { ownsInstall } from './lib/vto-first-install.mjs';
 function liveVerifyJwt(functionName) {
   try {
     const out = runSupabaseProduction([
@@ -279,6 +280,14 @@ async function main() {
     }
   } else {
     try {
+      if (fnName === 'vto-reconcile') {
+        const live = JSON.parse(runSupabaseProduction([
+          'functions', 'list', '--project-ref', PRODUCTION_PROJECT_REF, '--output-format', 'json',
+        ]));
+        const rows = (Array.isArray(live) ? live : live.functions).filter(row => row.slug === fnName);
+        if (rows.length !== 1 || !ownsInstall(rows[0], manifest))
+          throw Error('Cannot verify ownership of VTO revision. Removal refused.');
+      }
       runSupabaseProduction(['functions', 'delete', fnName, '--project-ref', PRODUCTION_PROJECT_REF, '--yes']);
       const inventory = JSON.parse(runSupabaseProduction([
         'functions', 'list', '--project-ref', PRODUCTION_PROJECT_REF, '--output-format', 'json',
