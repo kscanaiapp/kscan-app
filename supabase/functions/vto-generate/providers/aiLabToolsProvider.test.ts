@@ -891,3 +891,32 @@ Deno.test('VTO-004: recovering accepted task polls by identity and never POSTs',
   assertEquals(callsTo(calls, '/portrait/editing/try-on-clothes-pro').length, 0);
   assertEquals(callsTo(calls, '/api/rapidapi/query-async-task-result').length, 1);
 });
+
+Deno.test('Recovery keeps ambiguous lookup errors pending and never resubmits', async () => {
+  for (const [status, body] of [
+    [404, {}], [408, { message: 'moderation gateway unavailable' }],
+    [400, { error_code: 99999 }], [200, { error_code: 99999 }],
+    [200, { error_code: 'unknown', task_status: 2 }],
+    [200, { task_id: 'other', task_status: 2 }],
+  ] as const) {
+    const { fn, calls } = scriptedFetch({ poll: () => jsonResponse(body, status) });
+    const p = createAiLabToolsProvider({ apiKey: 'k', fetchImpl: fn });
+    const result = await p.recover!('t1', { signal: signal() });
+    assert(!result.ok);
+    assertEquals(result.failure, 'provider_unavailable');
+    assertEquals(result.billable, true);
+    assertEquals(calls.length, 1);
+    assertEquals(callsTo(calls, '/api/rapidapi/query-async-task-result').length, 1);
+  }
+});
+
+Deno.test('Recovery recognizes the documented processing rejection for an accepted task', async () => {
+  const { fn } = scriptedFetch({ poll: () => jsonResponse({
+    error_code: 413, error_code_str: 'FILE_SIZE_EXCEEDS_LIMIT',
+  }, 413) });
+  const p = createAiLabToolsProvider({ apiKey: 'k', fetchImpl: fn });
+  const result = await p.recover!('t1', { signal: signal() });
+  assert(!result.ok);
+  assertEquals(result.failure, 'provider_rejected_input');
+  assertEquals(result.billable, true);
+});

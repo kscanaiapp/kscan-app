@@ -448,9 +448,19 @@ export function createAiLabToolsProvider(options: AiLabToolsAdapterOptions): Vto
       }
       const body = await response.json().catch(() => null) as Record<string, unknown> | null;
       const errorCode = body?.error_code;
-      if (!response.ok || typeof errorCode === 'number' && errorCode !== 0) {
-        return { ...mapSubmitFailure(response.status, body, response.headers), billable: true };
+      // A failed GET is not a rejected submission. Only a documented processing
+      // verdict may close an accepted attempt. Unknown errors consume the
+      // existing bounded recovery budget and then go to operator review.
+      const unknown = { ok: false, failure: 'provider_unavailable',
+        detail: 'receipt_poll_unverified', billable: true } as const;
+      if (!body || typeof body !== 'object' || Array.isArray(body) ||
+          ('task_id' in body && body.task_id !== taskId)) return unknown;
+      if (response.status === 413 && errorCode === 413 &&
+          body.error_code_str === 'FILE_SIZE_EXCEEDS_LIMIT' && body.task_status !== 2) {
+        return { ok: false, failure: 'provider_rejected_input',
+          detail: 'receipt_file_size_exceeded', billable: true };
       }
+      if (!response.ok || (errorCode !== undefined && errorCode !== 0)) return unknown;
       if (body?.task_status !== 2) return {
         ok: false, failure: 'provider_busy',
         detail: 'accepted_task_still_processing', billable: true,

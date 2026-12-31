@@ -1,8 +1,8 @@
 {
   "provenance": {
     "note": "Informational only. Excluded from every parity comparison because it differs per branch.",
-    "generatedAtUtc": "2026-12-29T22:23:09.116Z",
-    "generatedFromGitSha": "47ee6f96c8b4155b23655f9a4282c0388e442c71"
+    "generatedAtUtc": "2026-12-31T12:20:32.801Z",
+    "generatedFromGitSha": "a7fad57ab75a8a712af1cbbe8674cff8e1f0aa84"
   },
   "parity": {
     "manifestVersion": "edge-function-manifest-v1",
@@ -3442,8 +3442,8 @@
         ],
         "bundleFileCount": 23,
         "treeFileCount": 38,
-        "bundleHash": "37892528b217d65dbeb925d95f013fd124a8020d798818bb13a180a5874bc75a",
-        "treeHash": "f2df22622d264971a64242041ad0e5f98ba69def1ec4b5274403937ce4d8d0ff",
+        "bundleHash": "0c1c8c5a901dab72a751d95314996bf3dc02a065e0020f17a0a7fb9e5d5a789a",
+        "treeHash": "d701623912f1907fad5c67538a594d161101cf02ed76f7fb54a0f831b04220b8",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -3482,12 +3482,12 @@
           },
           {
             "path": "supabase/functions/vto-generate/providers/aiLabToolsProvider.test.ts",
-            "sha256": "3c0206171f686d67f1d5c1aa5cbb2ba0fa50fcf7a160f7ea74987046a402beb1",
+            "sha256": "d7de5b61cc6b0927527e7cdb61f04b0070c95d7dde7695d212339a68328f0814",
             "bundle": false
           },
           {
             "path": "supabase/functions/vto-generate/providers/aiLabToolsProvider.ts",
-            "sha256": "1845e86c559a8722e6a05a034c9129f9cd6283f61c4ca5f6d2fe35ee325d754a",
+            "sha256": "42062bac4c0224bac254e6fed2294310e78a1864461dae7b3b84dfd5e5c57777",
             "bundle": true
           },
           {
@@ -4079,8 +4079,8 @@
         ],
         "bundleFileCount": 14,
         "treeFileCount": 16,
-        "bundleHash": "0b8dc9e86e89c06f14026a78243f8d7a75a62b306755664e5896dbde6fd0e179",
-        "treeHash": "0fc31651315ac991c4e681afe796e25ee8f068237a340394fefe045990f6267e",
+        "bundleHash": "e0832baa2ff96646b1877a2c77999b0e20c71891030299d154d7b07479d856cb",
+        "treeHash": "c2264b91d9f52616d5fab9fcba37619270f2e1f8d6c5929772fb82ad35bab660",
         "files": [
           {
             "path": "supabase/functions/_shared/deletion/common.ts",
@@ -4099,7 +4099,7 @@
           },
           {
             "path": "supabase/functions/vto-generate/providers/aiLabToolsProvider.ts",
-            "sha256": "1845e86c559a8722e6a05a034c9129f9cd6283f61c4ca5f6d2fe35ee325d754a",
+            "sha256": "42062bac4c0224bac254e6fed2294310e78a1864461dae7b3b84dfd5e5c57777",
             "bundle": true
           },
           {
